@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en" tools:ignore="MissingTranslation">
+    <!-- English fallback applies outside the English, German and Spanish first wave. -->
+    <string name="android_account_verify_title">Verify your phone number</string>
+    <string name="android_account_phone_number">Phone number</string>
+    <string name="android_account_phone_disclosure">We’ll verify your number for sign-in. Where supported, we’ll also verify it for outgoing caller ID. People who know your number can find you on Basstok.</string>
+    <string name="android_account_security_code">Verification code</string>
+    <string name="android_account_verify">Verify</string>
+    <string name="android_account_continue">Continue</string>
+    <string name="android_account_send_new_code">Send a new code</string>
+    <string name="android_account_change_phone">Change phone number</string>
+    <string name="android_account_other_sign_in">Other ways to sign in</string>
+    <string name="android_account_join_community">Join a community</string>
+    <string name="android_account_address">Account address or link</string>
+    <string name="android_account_terms_intro">Review the terms and privacy policy to continue.</string>
+    <string name="android_account_agree_continue">Agree and continue</string>
+    <string name="android_account_continue_error">Couldn’t continue. Try again.</string>
+    <string name="android_account_phone_unavailable">Text-message verification is unavailable on Android.</string>
+    <string name="android_account_profile">Profile</string>
+    <string name="android_account_subscription">Subscription</string>
+    <string name="android_account_add_to_basstok">Add to Basstok</string>
+    <string name="android_account_other_mail">Other Mail Account</string>
+    <string name="android_account_verified_phone">Verified phone number</string>
+    <string name="android_account_delete">Delete account</string>
+    <string name="android_account_leave">Leave community</string>
+    <string name="android_account_remove_device">Remove from this device</string>
+    <string name="android_account_remove_explanation">This signs you out on this device. Your account and its data stay available.</string>
+    <string name="android_account_delete_explanation">Enter %1$s to confirm. Access ends immediately and stored data is removed in the background. Independent backups remain.</string>
+    <string name="android_account_membership_delete_explanation">This requests deletion of your membership and its associated data and ends your access. Limited records may be retained for legal, security or safety reasons.</string>
+    <string name="android_account_terms_changed">The terms changed. Review them again to continue.</string>
+</resources>

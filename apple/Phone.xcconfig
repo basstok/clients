@@ -1,0 +1,8 @@
+PHONE_DEPENDENCIES[sdk=iphoneos*] = $(SRCROOT)/../.cache/phone-dependencies/ios-arm64
+PHONE_DEPENDENCIES[sdk=iphonesimulator*] = $(SRCROOT)/../.cache/phone-dependencies/ios-simulator-arm64
+NUMBERING_DEPENDENCIES[sdk=iphoneos*] = $(SRCROOT)/../.cache/numbering/ios-arm64
+NUMBERING_DEPENDENCIES[sdk=iphonesimulator*] = $(SRCROOT)/../.cache/numbering/ios-simulator-arm64
+ARCHS = arm64
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks
+SWIFT_OBJC_BRIDGING_HEADER = Basstok/Core/PhoneBridge.h
+OTHER_LDFLAGS = $(inherited) "$(NUMBERING_DEPENDENCIES)/libbasstok_numbering_bundle.a" -lc++ "$(PHONE_DEPENDENCIES)/build/libbasstok_phone_endpoint.a" "$(PHONE_DEPENDENCIES)/build/baresip/libbaresip.a" "$(PHONE_DEPENDENCIES)/build/re/libre.a" "$(PHONE_DEPENDENCIES)/openssl/lib/libssl.a" "$(PHONE_DEPENDENCIES)/openssl/lib/libcrypto.a" -lresolv -framework SystemConfiguration -framework CoreFoundation -framework CoreAudio -framework AudioToolbox -framework AVFoundation

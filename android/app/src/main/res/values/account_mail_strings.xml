@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en" tools:ignore="MissingTranslation">
+    <string name="account_mail_read_failed">Couldn’t read your mail settings.</string>
+    <string name="account_mail_browser_failed">Couldn’t open the sign-in page.</string>
+    <string name="account_mail_signin_unconfirmed">Sign-in hasn’t been confirmed. Check its status before trying again.</string>
+    <string name="account_mail_finish_browser">Finish signing in in your browser.</string>
+    <string name="account_mail_connected_receiving">Receiving account connected</string>
+    <string name="account_mail_connected_sending">Sending account connected</string>
+    <string name="account_mail_open_email">Open Email</string>
+    <string name="account_mail_other_pending">Finish or cancel the pending provider sign-in first.</string>
+    <string name="account_mail_continue_browser">Continue sign-in</string>
+    <string name="account_mail_check">Check sign-in</string>
+    <string name="account_mail_cancel_signin">Cancel sign-in</string>
+    <string name="account_mail_provider_unavailable">Browser sign-in is unavailable for this provider.</string>
+    <string name="account_mail_provider_read_disclosure">Allow Basstok to read email on your provider’s consent screen. Sending is optional.</string>
+    <string name="account_mail_also_send">Also send from this address</string>
+    <string name="account_mail_signin_start_failed">Couldn’t start sign-in. Check its status before trying again.</string>
+    <string name="account_mail_signin">Sign in with %1$s</string>
+    <string name="account_mail_receiving">Receive email</string>
+    <string name="account_mail_sending">Send email</string>
+    <string name="account_mail_smtp_disclosure">Use your provider’s encrypted SMTP settings. Setup checks the sender without sending an email.</string>
+    <string name="account_mail_imap_disclosure">Connect to copy supported source folders except Junk and keep checking for new mail. Use encrypted IMAP and an app password if your provider offers one.</string>
+    <string name="account_mail_find_settings">Find server settings</string>
+    <string name="account_mail_save_unconfirmed">Saving wasn’t confirmed. Check the connection before trying again.</string>
+    <string name="account_mail_connect">Connect</string>
+    <string name="account_mail_smtp_server">SMTP server</string>
+    <string name="account_mail_imap_server">IMAP server</string>
+    <string name="account_mail_app_password">App password or password</string>
+</resources>

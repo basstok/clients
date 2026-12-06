@@ -1,0 +1,39 @@
+Original-carrier logo artwork
+
+Movistar, O2 and Vivo isotypes from Telefónica Mística.
+https://github.com/Telefonica/mistica-web/tree/566063c9a90c7ea4063c7066a08e62cfc0c838a6
+
+The MIT License (MIT)
+
+Copyright (c) 2021 Telefonica Digital España S.L.U.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+Brand names and marks identify original number allocation only; no endorsement or current-provider claim is made.
+
+Additional pinned Wikimedia Commons artwork:
+Claro (author/source: Claro / claro.com), file-page revision1275987876.
+https://commons.wikimedia.org/w/index.php?title=File:Logo_de_Claro.svg&oldid=1275987876
+Vodafone (author/source: Vodafone Group / vodafone.com), revision1275993764.
+https://commons.wikimedia.org/w/index.php?title=File:Vodafone_logo_2017.svg&oldid=1275993764
+These two file pages state PD-textlogo; this records their source claim, not a blanket trademark or endorsement grant.
+Tigo (source: tigo.com.co; author credited as Tigo Hispanoamérica), revision1114973949.
+https://commons.wikimedia.org/w/index.php?title=File:Tigo_white_logo.svg&oldid=1114973949
+File-page license claim: CC0 1.0 Universal Public Domain Dedication.
+https://creativecommons.org/publicdomain/zero/1.0/
+Changes for native templates: editor/CSS metadata removed; existing paths, transforms and viewBox retained, fills bound to black. No artwork is redrawn.

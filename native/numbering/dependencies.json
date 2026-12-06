@@ -1,0 +1,42 @@
+{
+  "libphonenumber": {
+    "version": "9.0.41",
+    "url": "https://codeload.github.com/google/libphonenumber/tar.gz/refs/tags/v9.0.41",
+    "sha256": "5a5021295990c7ec36c639ab1b0e24ef54faa5571ba1cabcd59fa034563aad4d",
+    "patch": "libphonenumber-empty-append.patch",
+    "patch_sha256": "ab1af1b56191a07d60396ba685c8f055047a588155333afdd5e97f5a3d881b06"
+  },
+  "protobuf": {
+    "version": "36.2",
+    "url": "https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protobuf-36.2.tar.gz",
+    "sha256": "3d9642a662d10e68ebae5e53f14dcce5105684212d5078f8e0d47d1ab3ae6b64"
+  },
+  "abseil": {
+    "version": "20260817.0",
+    "url": "https://github.com/abseil/abseil-cpp/releases/download/20260817.0/abseil-cpp-20260817.0.tar.gz",
+    "sha256": "f7e05179df39c45434cad433f5783840bb3788ef322976f9138bc6b72b3a107d",
+    "patch_sha256": "4a1c526b34b5e387530dba52b8296626d9e787eb72ac0b2eac35a90218fd1b7e",
+    "patch": "abseil-gcc-ubsan.patch"
+  },
+  "icu": {
+    "version": "78.3",
+    "url": "https://github.com/unicode-org/icu/releases/download/release-78.3/icu4c-78.3-sources.tgz",
+    "sha256": "3a2e7a47604ba702f345878308e6fefeca612ee895cf4a5f222e7955fabfe0c0"
+  },
+  "protoc_linux_arm64": {
+    "url": "https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-linux-aarch_64.zip",
+    "sha256": "8b8f18bd2b30346efbc698dd5a73dd7c805f3ef8380f6dfc95c768f3f1852f6a"
+  },
+  "protoc_darwin_arm64": {
+    "url": "https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-osx-aarch_64.zip",
+    "sha256": "9cd98a532c5c5e0c4161314de0225de27e4c8a323917b6ea7b1b714d3ae23466"
+  },
+  "protoc_linux_x86_64": {
+    "url": "https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-linux-x86_64.zip",
+    "sha256": "121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278"
+  },
+  "protoc_darwin_x86_64": {
+    "url": "https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-osx-x86_64.zip",
+    "sha256": "228cc7add4616cc14ca5e80dee83209d44449a7aee95a914ae748fa374efb078"
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSContactsUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basstok saves the contacts you allow privately in your Basstok account, so you can call or message from your devices. Your device contacts stay unchanged."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basstok speichert die von dir freigegebenen Kontakte privat in deinem Basstok-Konto, damit du von deinen Geräten aus anrufen und Nachrichten senden kannst. Die Kontakte auf deinen Geräten bleiben unverändert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basstok guarda en privado los contactos que autorices en tu cuenta de Basstok para que puedas llamar o enviar mensajes desde tus dispositivos. Los contactos de tus dispositivos no se modifican."
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take a photo or video to send, or join a video call."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst Fotos und Videos zum Senden aufnehmen oder an Videoanrufen teilnehmen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toma una foto o graba un video para enviarlo, o únete a una videollamada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basstok utilise la caméra uniquement lorsque vous choisissez d’enregistrer une vidéo ou de rejoindre un appel vidéo."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Basstok usa a câmera apenas quando você escolhe gravar vídeo ou participar de uma chamada de vídeo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basstokは、動画を撮影するかビデオ通話に参加する場合にのみカメラを使用します。"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅当你选择录制视频或加入视频通话时，Basstok 才会使用摄像头。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تستخدم Basstok الكاميرا فقط عندما تختار تسجيل فيديو أو الانضمام إلى مكالمة فيديو."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basstok uses the microphone only when you choose to record audio or join a call."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basstok verwendet das Mikrofon nur, wenn du Audio aufnimmst oder an einem Anruf teilnimmst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basstok usa el micrófono solo cuando eliges grabar audio o unirte a una llamada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basstok utilise le microphone uniquement lorsque vous choisissez d’enregistrer de l’audio ou de rejoindre un appel."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Basstok usa o microfone apenas quando você escolhe gravar áudio ou participar de uma chamada."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basstokは、音声を録音するか通話に参加する場合にのみマイクを使用します。"
+          }
+        },
+        "zh": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅当你选择录制音频或加入通话时，Basstok 才会使用麦克风。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تستخدم Basstok الميكروفون فقط عندما تختار تسجيل صوت أو الانضمام إلى مكالمة."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use location only when you choose to share it in a message or enable Nearby news. Nearby uses approximate location on this device only."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwende den Standort nur, wenn du ihn in einer Nachricht teilen oder „Nachrichten in der Nähe“ aktivieren möchtest. Der ungefähre Standort bleibt dabei auf diesem Gerät."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa la ubicación solo cuando decidas compartirla en un mensaje o activar «Noticias cerca de ti». La ubicación aproximada se usa solo en este dispositivo."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

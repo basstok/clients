@@ -1,0 +1,200 @@
+--- a/modules/srtp/srtp.c
++++ b/modules/srtp/srtp.c
+@@ -29,6 +29,8 @@
+ 
+ struct menc_sess {
+ 	menc_event_h *eventh;
++	bool offerer;
++	bool mandatory;
+ 	void *arg;
+ };
+ 
+@@ -43,6 +45,7 @@
+ 	mtx_t *mtx_tx, *mtx_rx;
+ 	RE_ATOMIC bool use_srtp;
+ 	RE_ATOMIC bool got_sdp;
++	bool mandatory;
+ 	char *crypto_suite;
+ 
+ 	void *rtpsock;
+@@ -199,6 +202,11 @@
+ 	int lerr = 0;
+ 	(void)dst;
+ 
++	if (st->mandatory && is_rtp_or_rtcp(mb) &&
++	    !re_atomic_rlx(&st->use_srtp)) {
++		*err = EACCES;
++		return true;
++	}
+ 	if (!re_atomic_rlx(&st->use_srtp) || !is_rtp_or_rtcp(mb))
+ 		return false;
+ 
+@@ -228,7 +236,7 @@
+ 			      rtp_is_rtcp_packet(mb) ? "RTCP" : "RTP",
+ 			      len, lerr);
+ 		*err = lerr;
+-		return false;
++		return st->mandatory;
+ 	}
+ 
+ 	return false;  /* continue processing */
+@@ -245,6 +253,9 @@
+ 	if (!re_atomic_rlx(&st->got_sdp))
+ 		return true;  /* drop the packet */
+ 
++	if (st->mandatory && is_rtp_or_rtcp(mb) &&
++	    !re_atomic_rlx(&st->use_srtp))
++		return true;
+ 	if (!re_atomic_rlx(&st->use_srtp) || !is_rtp_or_rtcp(mb))
+ 		return false;
+ 
+@@ -324,7 +335,19 @@
+-		warning("srtp: %s: %s: srtp keylen is %u (should be %zu)\n",
++		warning("srtp: %s: %s: srtp keylen is %zu (should be %zu)\n",
+ 			stream_name(st->strm), st->crypto_suite, olen, len);
+ 		mem_deref(new_key);
+-		return err;
++		return st->mandatory ? EPROTO : err;
++	}
++
++	if (st->mandatory) {
++		char canonical[64];
++		size_t size = sizeof(canonical);
++		err = base64_encode(new_key, olen, canonical, &size);
++		if (err || size != key_info->l ||
++		    memcmp(canonical, key_info->p, size)) {
++			mem_secclean(new_key, olen);
++			mem_deref(new_key);
++			return EPROTO;
++		}
+ 	}
+ 
+ 	if (olen > sizeof(st->key_rx)) {
+@@ -386,6 +409,19 @@
+ 	if (!cryptosuite_issupported(&c.suite))
+ 		return false;
+ 
++	if (st->mandatory) {
++		char canonical[192];
++		int size = re_snprintf(canonical, sizeof(canonical),
++				      "%u %r inline:%r", c.tag,
++				      &c.suite, &c.key_info);
++		if (!c.tag || c.tag > 999999999 || size < 0 ||
++		    (size_t)size >= sizeof(canonical) ||
++		    strcmp(canonical, value) ||
++		    (st->sess->offerer && (c.tag != 1 ||
++		      pl_strcmp(&c.suite, st->crypto_suite))))
++			return false;
++	}
++
+ 	/* receiving crypto-suite changed -> reset srtp_rx */
+ 	if (st->srtp_rx && pl_strcmp(&c.suite, st->crypto_suite)) {
+ 		info ("srtp (%s-rx): cipher suite changed from %s to %r\n",
+@@ -396,7 +432,8 @@
+ 	}
+ 
+ 	st->crypto_suite = mem_deref(st->crypto_suite);
+-	pl_strdup(&st->crypto_suite, &c.suite);
++	if (pl_strdup(&st->crypto_suite, &c.suite))
++		return false;
+ 
+ 	if (start_crypto(st, &c.key_info))
+ 		return false;
+@@ -416,6 +453,8 @@
+ 	if (!st)
+ 		return EINVAL;
+ 
++	if (st->mandatory)
++		re_atomic_rlx_set(&st->use_srtp, false);
+ 	mtx_lock(st->mtx_tx);
+ 	st->srtp_tx = mem_deref(st->srtp_tx);
+ 	mtx_unlock(st->mtx_tx);
+@@ -432,7 +471,7 @@
+ 		}
+ 	}
+ 
+-	return err;
++	return st->mandatory && !rattr ? EPROTO : err;
+ }
+ 
+ 
+@@ -454,6 +493,7 @@
+ 		return ENOMEM;
+ 
+ 	sess->eventh  = eventh;
++	sess->offerer = offerer;
+ 	sess->arg     = arg;
+ 
+ 	*sessp = sess;
+@@ -462,6 +502,18 @@
+ }
+ 
+ 
++static int mandatory_session_alloc(struct menc_sess **sessp,
++			 struct sdp_session *sdp, bool offerer,
++			 menc_event_h *eventh, menc_error_h *errorh,
++			 void *arg)
++{
++	int err = session_alloc(sessp, sdp, offerer, eventh, errorh, arg);
++	if (!err)
++		(*sessp)->mandatory = true;
++	return err;
++}
++
++
+ static int media_alloc(struct menc_media **stp, struct menc_sess *sess,
+ 		 struct rtp_sock *rtp,
+ 		 struct udp_sock *rtpsock, struct udp_sock *rtcpsock,
+@@ -497,6 +549,7 @@
+ 		st->sess = sess;
+ 		st->sdpm = mem_ref(sdpm);
+ 		st->strm = strm;
++		st->mandatory = sess->mandatory;
+ 
+ 		if (0 == str_cmp(sdp_media_proto(sdpm), "RTP/AVP")) {
+ 			err = sdp_media_set_alt_protos(st->sdpm, 4,
+@@ -533,6 +586,8 @@
+ 
+ 	/* SDP handling */
+ 
++	if (st->mandatory)
++		re_atomic_rlx_set(&st->use_srtp, false);
+ 	if (sdp_media_rport(sdpm))
+ 		re_atomic_rlx_set(&st->got_sdp, true);
+ 
+@@ -546,11 +601,13 @@
+ 		}
+ 	}
+ 
+-	if (!rattr)
++	if (st->mandatory && re_atomic_rlx(&st->got_sdp) && !rattr)
++		err = EPROTO;
++	else if (!rattr)
+ 		err = sdp_enc(st, sdpm, 1, st->crypto_suite);
+ 
+  out:
+-	if (err)
++	if (err && !*stp)
+ 		mem_deref(st);
+ 	else
+ 		*stp = (struct menc_media *)st;
+@@ -570,7 +627,8 @@
+ static struct menc menc_srtp_mand = {
+ 	.id        = "srtp-mand",
+ 	.sdp_proto = "RTP/SAVP",
+-	.sessh     = session_alloc,
++	.wait_secure = true,
++	.sessh     = mandatory_session_alloc,
+ 	.mediah    = media_alloc,
+ 	.txrekeyh  = media_txrekey
+ };
+@@ -578,7 +636,8 @@
+ static struct menc menc_srtp_mandf = {
+ 	.id        = "srtp-mandf",
+ 	.sdp_proto = "RTP/SAVPF",
+-	.sessh     = session_alloc,
++	.wait_secure = true,
++	.sessh     = mandatory_session_alloc,
+ 	.mediah    = media_alloc,
+ 	.txrekeyh  = media_txrekey
+ };

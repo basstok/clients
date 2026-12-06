@@ -1,0 +1,2537 @@
+{
+  "files": {
+    "ASSET-NOTICES.md": {
+      "bytes": 1689,
+      "executable": false,
+      "sha256": "095ff69170057058e5f0db25e66506b3fa5b1ae301dceebefa70c2531b996f4c"
+    },
+    "LICENSE": {
+      "bytes": 1068,
+      "executable": false,
+      "sha256": "735a76734fc635f531d3880ee8d183e5fad74b3ea601e6e3162cb7cbb76bbbd2"
+    },
+    "README.md": {
+      "bytes": 4503,
+      "executable": false,
+      "sha256": "331b06a3f8a00f7e532709610d00dc3297c68fe2e62ee812f72818263cc62918"
+    },
+    "android/app/build.gradle.kts": {
+      "bytes": 9522,
+      "executable": false,
+      "sha256": "9e03f64fcbfd7b6ea41765a142e93e347707d07194770ee9b5fc031d4a8187a8"
+    },
+    "android/app/proguard-rules.pro": {
+      "bytes": 142,
+      "executable": false,
+      "sha256": "0b680662c62290bd34a7e2d5f772680be5e9d1119b38a59a5218fece2687d5ff"
+    },
+    "android/app/src/main/AndroidManifest.xml": {
+      "bytes": 5273,
+      "executable": false,
+      "sha256": "acfe859332cf1b1d3e8036c96146affe59ca0da24cedb808c0b3deb75ae95df6"
+    },
+    "android/app/src/main/assets/phone-notices/NOTICE.txt": {
+      "bytes": 933,
+      "executable": false,
+      "sha256": "cd8f159ae9847fca9da20a1281746796f003e9bfb4158a49adfd348ddccd2a14"
+    },
+    "android/app/src/main/assets/phone-notices/baresip-LICENSE.txt": {
+      "bytes": 1666,
+      "executable": false,
+      "sha256": "020859591b1d52b62d9436e89a13c279c890099e0b412984cf599a298aa7b128"
+    },
+    "android/app/src/main/assets/phone-notices/material-symbols-LICENSE.txt": {
+      "bytes": 11357,
+      "executable": false,
+      "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+    },
+    "android/app/src/main/assets/phone-notices/openssl-LICENSE.txt": {
+      "bytes": 10175,
+      "executable": false,
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+    },
+    "android/app/src/main/assets/phone-notices/re-LICENSE.txt": {
+      "bytes": 1666,
+      "executable": false,
+      "sha256": "76b5c9a0aa85ac72a6d5d2e2998f5ea4462ff633e585e59a749c7f9d506c0b76"
+    },
+    "android/app/src/main/cpp/CMakeLists.txt": {
+      "bytes": 1424,
+      "executable": false,
+      "sha256": "1ac2924abfcaf9a01f32f8a037552350c23798b72ce29661780ffb86965dcdb4"
+    },
+    "android/app/src/main/cpp/phone_jni.c": {
+      "bytes": 4609,
+      "executable": false,
+      "sha256": "0016d651db483a2f18d1399211a57f87b8ab89517b407189ed8e878525e77187"
+    },
+    "android/app/src/main/java/com/basstok/app/AccountMailOAuth.kt": {
+      "bytes": 4349,
+      "executable": false,
+      "sha256": "54842867c84b5cc6e3c8a1d4da1a2ec4fe180d873b2b0c9670155b152e1da6f4"
+    },
+    "android/app/src/main/java/com/basstok/app/AccountMailSetup.kt": {
+      "bytes": 18393,
+      "executable": false,
+      "sha256": "a207b86f35c636f052309588e775b7969da287f48dbab032e5a639f400a33431"
+    },
+    "android/app/src/main/java/com/basstok/app/AccountMailSetupApi.kt": {
+      "bytes": 10601,
+      "executable": false,
+      "sha256": "4b2a8cdd726e3944459bc317da5cab83ba771edb167fdbc53b3fff2e273273ac"
+    },
+    "android/app/src/main/java/com/basstok/app/AccountPhone.kt": {
+      "bytes": 10461,
+      "executable": false,
+      "sha256": "853b0818a4c27f14a1768bea9583e805d299807a98c8e6e32c96586d6634a0a8"
+    },
+    "android/app/src/main/java/com/basstok/app/AccountPlanController.kt": {
+      "bytes": 8119,
+      "executable": false,
+      "sha256": "0d8ac69d5ba536eae69787352a511c500b159431b3581f32ed3b878b7709554f"
+    },
+    "android/app/src/main/java/com/basstok/app/AccountPlanScreen.kt": {
+      "bytes": 8774,
+      "executable": false,
+      "sha256": "cd5874a40ea09893fd10a911666325b8a6a5b6a75ee9d84fa93a9272ec7d3663"
+    },
+    "android/app/src/main/java/com/basstok/app/AccountRecovery.kt": {
+      "bytes": 9441,
+      "executable": false,
+      "sha256": "b4988368e61913725caae364189977e384992666b8cd7ba4e72b063b39b666e5"
+    },
+    "android/app/src/main/java/com/basstok/app/ActivityPush.kt": {
+      "bytes": 17313,
+      "executable": false,
+      "sha256": "78303af1359322386d64d9ddc5ef3440ef8c152041230a6b01cc85b6be0bbc99"
+    },
+    "android/app/src/main/java/com/basstok/app/AndroidPhoneCallController.kt": {
+      "bytes": 4511,
+      "executable": false,
+      "sha256": "35fe147d36d69a12c42c1e13890d12f3edc64ba420a97e7a61167ea6082c6210"
+    },
+    "android/app/src/main/java/com/basstok/app/AndroidPhoneInstallation.kt": {
+      "bytes": 3004,
+      "executable": false,
+      "sha256": "02ad79e7eb5f6e20395b9900d46e39ab608dc1d47eceabeb32c0f6add5373aa3"
+    },
+    "android/app/src/main/java/com/basstok/app/AppLocalization.kt": {
+      "bytes": 1384,
+      "executable": false,
+      "sha256": "22b07f297ee21dc5c39aaf1976c8a12a514fee426078bc1c6b434468acd9cbd1"
+    },
+    "android/app/src/main/java/com/basstok/app/Apps.kt": {
+      "bytes": 11110,
+      "executable": false,
+      "sha256": "430b60a8b2bb21d77276c3c351b92039155bc54ba5ea4645666e2869390bc795"
+    },
+    "android/app/src/main/java/com/basstok/app/Authentication.kt": {
+      "bytes": 18522,
+      "executable": false,
+      "sha256": "4500cf8cf03c4d8b24a7d065f66951425a69e594d1ea93cda8efd25f148561ff"
+    },
+    "android/app/src/main/java/com/basstok/app/BasstokTheme.kt": {
+      "bytes": 1327,
+      "executable": false,
+      "sha256": "6bbe6383b57b3faac903732f8c0e6e6ff7cc8c86718f0eae766fb11dcc3a3b4c"
+    },
+    "android/app/src/main/java/com/basstok/app/BasstokViewModel.kt": {
+      "bytes": 246319,
+      "executable": false,
+      "sha256": "f793ad15fd387917041734756836f4fd75ba453c5ba627a95e9d0216ff14e53d"
+    },
+    "android/app/src/main/java/com/basstok/app/CallAudioOwnership.kt": {
+      "bytes": 460,
+      "executable": false,
+      "sha256": "7e764875532bc75a8706cad3e81e53b5713c2a11ef4be0f8e62c089d5d160dc3"
+    },
+    "android/app/src/main/java/com/basstok/app/CallDialog.kt": {
+      "bytes": 39755,
+      "executable": false,
+      "sha256": "fbc7b564faed65d919b36e71ed02e72407cf06e9804f54409b86e629a17743d7"
+    },
+    "android/app/src/main/java/com/basstok/app/CallRecorder.kt": {
+      "bytes": 18817,
+      "executable": false,
+      "sha256": "00afb1e21ec8795ffb05ebd82fffad89090e94a65e7d4799880bd6e07adbca12"
+    },
+    "android/app/src/main/java/com/basstok/app/ChannelStatisticsScreen.kt": {
+      "bytes": 17908,
+      "executable": false,
+      "sha256": "29156ed5852f4c5c84c2663ec3ac712a6af7be4cef3bddd80012dda81f610faa"
+    },
+    "android/app/src/main/java/com/basstok/app/ChatCalling.kt": {
+      "bytes": 11324,
+      "executable": false,
+      "sha256": "acdb6d9999c29ca79b5bb177b7083143e0d52e85da4391e5ba6225138f8ced43"
+    },
+    "android/app/src/main/java/com/basstok/app/ChatFaxSend.kt": {
+      "bytes": 13400,
+      "executable": false,
+      "sha256": "c768ca37e6e8e5468826d54c0da9bc9e4b0c936adf2b5d819f0a41115ca9fae3"
+    },
+    "android/app/src/main/java/com/basstok/app/ChatInbox.kt": {
+      "bytes": 12506,
+      "executable": false,
+      "sha256": "063eee2b9ea6e2d50dc11714dc2aac56134de834ec7a73918085d9c0e74b4983"
+    },
+    "android/app/src/main/java/com/basstok/app/ChatPhone.kt": {
+      "bytes": 13258,
+      "executable": false,
+      "sha256": "de8e0c13a3a27b9095ee355947d192096fd46a1a15fbd34c149880da4b893e5f"
+    },
+    "android/app/src/main/java/com/basstok/app/ChatPreview.kt": {
+      "bytes": 6848,
+      "executable": false,
+      "sha256": "10dcd08455ca447f1d2d183b7d96647df58b3d7f39d07356501a247a77f7ee89"
+    },
+    "android/app/src/main/java/com/basstok/app/ChatSipText.kt": {
+      "bytes": 6394,
+      "executable": false,
+      "sha256": "a803000397ff300719da29a99438b012a1ebe41b8cfb6c6212f9eb7ebae49a84"
+    },
+    "android/app/src/main/java/com/basstok/app/CloudflareConnection.kt": {
+      "bytes": 9832,
+      "executable": false,
+      "sha256": "299583f14858853ea3a0867090be0e0ae6cf6cfc1c245c3ccc99d46f793a849f"
+    },
+    "android/app/src/main/java/com/basstok/app/CloudflareManagement.kt": {
+      "bytes": 21798,
+      "executable": false,
+      "sha256": "4238559d856cef41519fcd4820f1d867995f3b446d44e151b4cf26ddecb561a9"
+    },
+    "android/app/src/main/java/com/basstok/app/CommentThread.kt": {
+      "bytes": 1254,
+      "executable": false,
+      "sha256": "cd993d98f0b64dfe500a4a0e47f7b2faae00c4d9198cf4afb0059fe4cd2da00d"
+    },
+    "android/app/src/main/java/com/basstok/app/CommunicationDestinations.kt": {
+      "bytes": 4007,
+      "executable": false,
+      "sha256": "fcc7b091f8442090a1ea79403a1c0550f2969aa0bfd1895ab048c92711f66648"
+    },
+    "android/app/src/main/java/com/basstok/app/CommunityManagement.kt": {
+      "bytes": 11939,
+      "executable": false,
+      "sha256": "6806fc1dc7cd1506f67c6ea9884b14131f20bbc6ae88b4b182537d980ab4950c"
+    },
+    "android/app/src/main/java/com/basstok/app/DnsManagement.kt": {
+      "bytes": 25849,
+      "executable": false,
+      "sha256": "2c6e6c636c0ac26405aafa13ec365c46fd89536573348defd7b0762a6e2b7102"
+    },
+    "android/app/src/main/java/com/basstok/app/EmailDnsCheck.kt": {
+      "bytes": 6788,
+      "executable": false,
+      "sha256": "c1be33d19d0143b2d94542ff6436dfaf7b9f13f3473d12112f41696d9b131f28"
+    },
+    "android/app/src/main/java/com/basstok/app/EmailManagement.kt": {
+      "bytes": 10570,
+      "executable": false,
+      "sha256": "f8832040c1c53a2272bcbec1e86a00b56cd3b564c820f6acefa8b002ed9e4071"
+    },
+    "android/app/src/main/java/com/basstok/app/FaxDocument.kt": {
+      "bytes": 10880,
+      "executable": false,
+      "sha256": "cefdcbd46e30dcbcd0d69e0b7203d18cbca77183c250ee43767934789545e11b"
+    },
+    "android/app/src/main/java/com/basstok/app/ForegroundPhoneCalls.kt": {
+      "bytes": 19455,
+      "executable": false,
+      "sha256": "e1cf7929ed940007144e41c2a8281c0fc169eb16958952ad684716fe6840bbf8"
+    },
+    "android/app/src/main/java/com/basstok/app/IncomingPhoneCall.kt": {
+      "bytes": 3529,
+      "executable": false,
+      "sha256": "21541df865d2faf60ca686aa82bb91a5014198ec637ec2174e886668b2b6ea63"
+    },
+    "android/app/src/main/java/com/basstok/app/LocalizedText.kt": {
+      "bytes": 1603308,
+      "executable": false,
+      "sha256": "ad0ca5e43d7e406c82613a36237671bd3f5510d254857ae4f625e82fc847bf68"
+    },
+    "android/app/src/main/java/com/basstok/app/MainActivity.kt": {
+      "bytes": 89054,
+      "executable": false,
+      "sha256": "f9b5452a94934315a7fd74e3654e01f9e3392565cdb4adb6419036fc3561bc78"
+    },
+    "android/app/src/main/java/com/basstok/app/MemberAvatar.kt": {
+      "bytes": 14552,
+      "executable": false,
+      "sha256": "10298ce2a72290946683c7ac7f319d1145691214ba0cdaa6f86eaa10b2ada92a"
+    },
+    "android/app/src/main/java/com/basstok/app/NativeAccountEntry.kt": {
+      "bytes": 12650,
+      "executable": false,
+      "sha256": "edbd49a02cbfe169d5e968849f420fbbbca405fa2bec7c98ac80a4deaed72d01"
+    },
+    "android/app/src/main/java/com/basstok/app/NativeAccountPage.kt": {
+      "bytes": 22382,
+      "executable": false,
+      "sha256": "48da04e369e1178a0dede08be17131d0e2a504ca67995ee83fe0f7b52055377e"
+    },
+    "android/app/src/main/java/com/basstok/app/NativeAdaptive.kt": {
+      "bytes": 3100,
+      "executable": false,
+      "sha256": "56d25c5b3b17a0af7a0a47651400883b7eaac70a0ac8d22d7a6ee8986844ba88"
+    },
+    "android/app/src/main/java/com/basstok/app/NativeAppVerification.kt": {
+      "bytes": 8305,
+      "executable": false,
+      "sha256": "a1e610b2880bec381882d593b185cc606338215a45b68a6c1c2507592e9d3b64"
+    },
+    "android/app/src/main/java/com/basstok/app/NativeSearch.kt": {
+      "bytes": 5044,
+      "executable": false,
+      "sha256": "e350af758a3bd8ff97dae7491368fbde09d1e061fbfc8e92b8e73a06b836a2c1"
+    },
+    "android/app/src/main/java/com/basstok/app/NearbyNews.kt": {
+      "bytes": 12855,
+      "executable": false,
+      "sha256": "8a6fd55c5dfcac38f55a9874f5b7722d302375189088bd85e415e957d0d7c05c"
+    },
+    "android/app/src/main/java/com/basstok/app/NewsData.kt": {
+      "bytes": 15198,
+      "executable": false,
+      "sha256": "f5426356c75009ff3c7462951fc67f0a190bfd5fb8687c01cbbff0f06a4b9f10"
+    },
+    "android/app/src/main/java/com/basstok/app/NewsMarkdown.kt": {
+      "bytes": 9436,
+      "executable": false,
+      "sha256": "01c4909a84a2b7d37012a3662da41f9cef7d9dbc1a1ccc429f855b6b6a643669"
+    },
+    "android/app/src/main/java/com/basstok/app/NewsMediaReader.kt": {
+      "bytes": 9882,
+      "executable": false,
+      "sha256": "dc003851f7678a3b97508cb3c52eb9ec4e07ed5d0b11dfdc8912895c5949596f"
+    },
+    "android/app/src/main/java/com/basstok/app/NewsScreens.kt": {
+      "bytes": 54115,
+      "executable": false,
+      "sha256": "2d63032272348906674d98daafd05498e647c98bd201f5b8c7dab955a8b160fe"
+    },
+    "android/app/src/main/java/com/basstok/app/NewsXenForo.kt": {
+      "bytes": 19473,
+      "executable": false,
+      "sha256": "6d9c5b80f988151f926458b0764b032c444d05635574d206dc6147f462d1e588"
+    },
+    "android/app/src/main/java/com/basstok/app/NotificationPreferences.kt": {
+      "bytes": 5296,
+      "executable": false,
+      "sha256": "e99f27c3678bde4c26ae98cfa3ed766abd60e0ce17d2114f0b9104c3c76131bf"
+    },
+    "android/app/src/main/java/com/basstok/app/ParticipantSearch.kt": {
+      "bytes": 10419,
+      "executable": false,
+      "sha256": "fbe9b914a7134b8077d5b4ca934119dee127c482c40a6be13c18ccb5065b34b8"
+    },
+    "android/app/src/main/java/com/basstok/app/Passkeys.kt": {
+      "bytes": 6414,
+      "executable": false,
+      "sha256": "b0ac37390f64c31a70466121d3bba9ea78f513965972df46bfa3203026466a15"
+    },
+    "android/app/src/main/java/com/basstok/app/PendingAttachmentOwnership.kt": {
+      "bytes": 5270,
+      "executable": false,
+      "sha256": "807eb7b84fb78ceef0b1baeb48fdf82680e4fd5830a92f8e945630d8ad45ca18"
+    },
+    "android/app/src/main/java/com/basstok/app/PendingChatCreate.kt": {
+      "bytes": 13854,
+      "executable": false,
+      "sha256": "bd930b7fc78ad8952b18cdb808fac03090f4a564400c40f49ce79893ab8a553f"
+    },
+    "android/app/src/main/java/com/basstok/app/PendingLocalFile.kt": {
+      "bytes": 2906,
+      "executable": false,
+      "sha256": "0117c5f876b192e510e28edf41e5cee324d1315ee74bfa22f1ffbc2e224ff847"
+    },
+    "android/app/src/main/java/com/basstok/app/PersonalEmail.kt": {
+      "bytes": 42891,
+      "executable": false,
+      "sha256": "88a28aa7a9c5bdf0902e4f49d4a84d7f040ebca9d72aec1b2bfe329430af468d"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneCallCleanup.kt": {
+      "bytes": 2520,
+      "executable": false,
+      "sha256": "602ed43f1ea5c2a96420c2ca92ff4fbe07b303a7e933b0469dd0e4f8ead9d33c"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneCallNotificationService.kt": {
+      "bytes": 1223,
+      "executable": false,
+      "sha256": "d032ca9cd853fd2e3399df559596595f7666413eea9fff9e095397bf0b4a82b0"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneContactWindow.kt": {
+      "bytes": 8978,
+      "executable": false,
+      "sha256": "ebdd6b3f609e004a9c789663820b59a51f698d79045016ff8f48e18a9b3a83c1"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneContacts.kt": {
+      "bytes": 5193,
+      "executable": false,
+      "sha256": "8d654952485a27db9ee1cd4b45b23dc84943d8e40dddb77674b43ad7f2f57795"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneDependencyNotices.kt": {
+      "bytes": 1340,
+      "executable": false,
+      "sha256": "79c6985d507b19a97a03e78f75d0648dfb56f14182685c82a65dc3294e5e839e"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneEndpoint.kt": {
+      "bytes": 3112,
+      "executable": false,
+      "sha256": "c573c3b59c638a68dcc245fcf48c5aad4aa70aa195bbd22b987fc94841033d4a"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneHistoryWindow.kt": {
+      "bytes": 7983,
+      "executable": false,
+      "sha256": "c5c22e1997f345a441f154d5a7b7ffb977c65c78f9eec52703c55f3b4d7e43dd"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneJourney.kt": {
+      "bytes": 42727,
+      "executable": false,
+      "sha256": "8e7f88b115fb1aad44504f6e1c625b5c16c1be9e7436652894715f01d7ab5b54"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneReadiness.kt": {
+      "bytes": 3205,
+      "executable": false,
+      "sha256": "51b42f3dd4625b25e22082804e47b89225a06a17474fa9a86b6121d6fefd97bf"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneRuntime.kt": {
+      "bytes": 19739,
+      "executable": false,
+      "sha256": "d28bee09bd4a0620119cbf3ebcadf048ac30b592184bfed0973924598eb91fd9"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneSetupConfirmation.kt": {
+      "bytes": 483,
+      "executable": false,
+      "sha256": "cabd3e4d31a65bad88fbc280d6516aedd8943fcafebcdf4396a51041306648f5"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneSystemCall.kt": {
+      "bytes": 494,
+      "executable": false,
+      "sha256": "945794811ad68d1acc4b4abe3400ce5e213ca02e53a0839b8c2d9066bcf79f4a"
+    },
+    "android/app/src/main/java/com/basstok/app/PhoneTelecom.kt": {
+      "bytes": 13258,
+      "executable": false,
+      "sha256": "1c75da87ad20677a5adcbb62ce593a72d51c72e6e45b8b5c98af6a53b85f2ec4"
+    },
+    "android/app/src/main/java/com/basstok/app/PlayBilling.kt": {
+      "bytes": 7910,
+      "executable": false,
+      "sha256": "29c1484826b08e3ae004b58ffec0b22dbc8fb6c1b534a5939ce8c6fe453e0041"
+    },
+    "android/app/src/main/java/com/basstok/app/PrivatePhoneMessages.kt": {
+      "bytes": 14325,
+      "executable": false,
+      "sha256": "48166f50b6646c7de66c8a98c4a5297fab33fa33ae35d630978e2d42b08fd7ab"
+    },
+    "android/app/src/main/java/com/basstok/app/ProductSupport.kt": {
+      "bytes": 47990,
+      "executable": false,
+      "sha256": "dca5ca8d73e5776605210491bfbb526343a367084e9bdf71cf8566aa7f09be3e"
+    },
+    "android/app/src/main/java/com/basstok/app/RetryStatePersistence.kt": {
+      "bytes": 2395,
+      "executable": false,
+      "sha256": "8d652a2b7ac4cc4dd057517caab6023b0f21288cab9895ad16e5307ea6562cae"
+    },
+    "android/app/src/main/java/com/basstok/app/StagedAttachment.kt": {
+      "bytes": 4268,
+      "executable": false,
+      "sha256": "b6717d509ff72f4810bb1b1776c4d379354519a69cd098f486b2429840153854"
+    },
+    "android/app/src/main/java/com/basstok/app/StorageManagement.kt": {
+      "bytes": 14575,
+      "executable": false,
+      "sha256": "2b0249b47740f82faa856fa495ce0b9a7801ba0178dcbd7764206f4d3d215a01"
+    },
+    "android/app/src/main/java/com/basstok/app/api/BasstokApi.kt": {
+      "bytes": 89256,
+      "executable": false,
+      "sha256": "8c83b284f075f2373ced118b6594d5f187963f2d57d2c369a566cd51f1898495"
+    },
+    "android/app/src/main/java/com/basstok/app/api/BasstokEndpoint.kt": {
+      "bytes": 3399,
+      "executable": false,
+      "sha256": "df5ed5e0a27dad3cf4914101bae9f2d1ee398b5fdb2313e32a4b3460b8911979"
+    },
+    "android/app/src/main/java/com/basstok/app/api/ChatJourneysApi.kt": {
+      "bytes": 6486,
+      "executable": false,
+      "sha256": "df723b0338e3963020f5eac8982c43986f1d69a5d62b30690992e94a5c1758e5"
+    },
+    "android/app/src/main/java/com/basstok/app/api/NativeCallApi.kt": {
+      "bytes": 4020,
+      "executable": false,
+      "sha256": "d722ccb387e63fe25c74c023a9ee71df0bde1a62c2ebb8aa10f69956f11ddc49"
+    },
+    "android/app/src/main/java/com/basstok/app/api/OwnedMailboxApi.kt": {
+      "bytes": 6009,
+      "executable": false,
+      "sha256": "4df25d0d7cfe03ddbda0a661e538d1d70691f64501c8cacc97a06bb4429ac6e6"
+    },
+    "android/app/src/main/java/com/basstok/app/api/PhoneJourneysApi.kt": {
+      "bytes": 4673,
+      "executable": false,
+      "sha256": "ad51d4595fc8ba9325928aa8b058bff718da3ca871a501b2113970ccd46fba23"
+    },
+    "android/app/src/main/java/com/basstok/app/model/AccountPhone.kt": {
+      "bytes": 2016,
+      "executable": false,
+      "sha256": "e728982ec2feb61901b9bdf217cec6a22c13b042b48e4c1d3aa1ff2bd8b66d75"
+    },
+    "android/app/src/main/java/com/basstok/app/model/AccountPlan.kt": {
+      "bytes": 3232,
+      "executable": false,
+      "sha256": "4b8fabc2073e1d138bb8ab1d6697f75b2f224afa4fabb23c2ff4d3c0fd04392b"
+    },
+    "android/app/src/main/java/com/basstok/app/model/ActivityPush.kt": {
+      "bytes": 5553,
+      "executable": false,
+      "sha256": "65106ca8ba971864b72161f4d19b80aa6aa62ba1c9bdfaf6140c98df3444ad98"
+    },
+    "android/app/src/main/java/com/basstok/app/model/CallJourney.kt": {
+      "bytes": 3211,
+      "executable": false,
+      "sha256": "db659f7a869f1a494911b87a288a898c809a2a41f01beaa3d9505561952c3867"
+    },
+    "android/app/src/main/java/com/basstok/app/model/ChannelStatistics.kt": {
+      "bytes": 7681,
+      "executable": false,
+      "sha256": "14ad1d9f15486bed6ae4828c5ec587a6ca86d1791c25ddbf9ea3851c2825ecb4"
+    },
+    "android/app/src/main/java/com/basstok/app/model/ChatJourneys.kt": {
+      "bytes": 6905,
+      "executable": false,
+      "sha256": "b5172d20bb6fa04fd707b57b99920c994c3a8cef0c5a87462d8e070cba19c80a"
+    },
+    "android/app/src/main/java/com/basstok/app/model/ChatPhone.kt": {
+      "bytes": 2440,
+      "executable": false,
+      "sha256": "2325bfcaa6121d9a8d572afe943fc52638089bddc2868a534c08e4f8a2b5dbc0"
+    },
+    "android/app/src/main/java/com/basstok/app/model/Cloudflare.kt": {
+      "bytes": 14660,
+      "executable": false,
+      "sha256": "c52e0091aabedb2e16fab6214ab8241fcaeaade1d4c1719278ce1bdafa7f1879"
+    },
+    "android/app/src/main/java/com/basstok/app/model/Dns.kt": {
+      "bytes": 13008,
+      "executable": false,
+      "sha256": "37a02dc284c164e3c7a426053c4629a2b4c599f68017bdf996ed62f0291b0ba4"
+    },
+    "android/app/src/main/java/com/basstok/app/model/FaxMessage.kt": {
+      "bytes": 2585,
+      "executable": false,
+      "sha256": "b788fa666c5872051687ccefb8995b3d2932a04534c02bd7a46ce2cf249fa214"
+    },
+    "android/app/src/main/java/com/basstok/app/model/MailboxConsent.kt": {
+      "bytes": 403,
+      "executable": false,
+      "sha256": "107195877d3ee4d73d4f3003e886efdd1bed3f26e2d30737c34797af6047f955"
+    },
+    "android/app/src/main/java/com/basstok/app/model/MemberIdentity.kt": {
+      "bytes": 1449,
+      "executable": false,
+      "sha256": "19f23a6356106d622cdd2010d60a5cc1d77e209a496e0bea122b6f89f5b80ff4"
+    },
+    "android/app/src/main/java/com/basstok/app/model/Models.kt": {
+      "bytes": 47256,
+      "executable": false,
+      "sha256": "71f6aecdb8e2d7f74c66f8f154417e87c755d8ead129b1309fb7004440e01af7"
+    },
+    "android/app/src/main/java/com/basstok/app/model/OwnedMailbox.kt": {
+      "bytes": 14072,
+      "executable": false,
+      "sha256": "4733779b5eb1c5df7cbe12094dbeef81b7a3736136b7ea4154fab91e044366b5"
+    },
+    "android/app/src/main/java/com/basstok/app/model/PersonalEmail.kt": {
+      "bytes": 1995,
+      "executable": false,
+      "sha256": "fdd1c26aa70ab8de229de7f25419fe61cf37cdbd7cdb0862e7d687ded85a608f"
+    },
+    "android/app/src/main/java/com/basstok/app/model/PhoneContactPresentation.kt": {
+      "bytes": 6773,
+      "executable": false,
+      "sha256": "bef5028603d0e1c25b6998703d37b8bd4a51ba425a150576f641297d94a1cf36"
+    },
+    "android/app/src/main/java/com/basstok/app/model/PhoneJourneys.kt": {
+      "bytes": 13779,
+      "executable": false,
+      "sha256": "72a246afa4291025a5480cf531ead5363b0037d693b13ff9eaa502c1dfcbd25f"
+    },
+    "android/app/src/main/java/com/basstok/app/model/PhonePush.kt": {
+      "bytes": 2426,
+      "executable": false,
+      "sha256": "acc11a4e2706e0ca421c4dcf6ea4de3c49c0c04c9f0d87a9db0533be798a9301"
+    },
+    "android/app/src/main/java/com/basstok/app/model/SipMessage.kt": {
+      "bytes": 1741,
+      "executable": false,
+      "sha256": "b7382b8519720fd91525451a0c4d4c5dfd24f00ef5e538f4267ab813fb3551c1"
+    },
+    "android/app/src/main/java/com/basstok/app/session/ClientSettings.kt": {
+      "bytes": 17509,
+      "executable": false,
+      "sha256": "cd1e3422428d72b9594ef8e2e9df42dc5d665104935176fdbe35a7b2e6d54330"
+    },
+    "android/app/src/main/res/drawable-v26/ic_launcher.xml": {
+      "bytes": 259,
+      "executable": false,
+      "sha256": "8a1ae89b078fe6a3ac1bcbed121c73627fafb6542961e4fdf464506922c66a88"
+    },
+    "android/app/src/main/res/drawable-xxxhdpi/ic_launcher_adaptive.png": {
+      "bytes": 34977,
+      "executable": false,
+      "sha256": "2c30cb3a8c818ec70d2ad9e04253bc740c2b7a07399659aa7a8fea1e395cc74f"
+    },
+    "android/app/src/main/res/drawable-xxxhdpi/ic_launcher_legacy.png": {
+      "bytes": 16798,
+      "executable": false,
+      "sha256": "5d9c2d8af9c2678b2260cf01b8fab97d55b56c74d48f2c500da7a6a9e6a888bc"
+    },
+    "android/app/src/main/res/drawable/account_google.png": {
+      "bytes": 33661,
+      "executable": false,
+      "sha256": "d1ce9c2af0b10a7333abc99bc706f9a6a199e5b65bf3e3009624f076b8638e6a"
+    },
+    "android/app/src/main/res/drawable/account_microsoft.xml": {
+      "bytes": 474,
+      "executable": false,
+      "sha256": "bb727b167ee5a70afd9347ec190ebf3ec02cd23aee5a137d98fad7f1d8d34488"
+    },
+    "android/app/src/main/res/drawable/ic_launcher.xml": {
+      "bytes": 183,
+      "executable": false,
+      "sha256": "ed3a03c73f885022dad2d5c7b9872d322180cb824a1fa443b706602c05c3d015"
+    },
+    "android/app/src/main/res/drawable/ic_notification.xml": {
+      "bytes": 422,
+      "executable": false,
+      "sha256": "4fa90e12a002148517e11101ef9e96d77ae23ae42889ef6b1e93d65f02871eae"
+    },
+    "android/app/src/main/res/drawable/ms_account_circle.xml": {
+      "bytes": 1087,
+      "executable": false,
+      "sha256": "e58d2ebb9e30c790fa627649d11a3d50431e49c6d1c247c97acfeb02b9cd4b70"
+    },
+    "android/app/src/main/res/drawable/ms_account_circle_filled.xml": {
+      "bytes": 900,
+      "executable": false,
+      "sha256": "eee8731f000b9b3b32c29f37c1a3307ee91164dc07c59060d922dfd77eecb457"
+    },
+    "android/app/src/main/res/drawable/ms_add.xml": {
+      "bytes": 690,
+      "executable": false,
+      "sha256": "5edc19834cf73f7ecbb3eca724f1f55e27b6c06db9e7f8964f34e73c38b647de"
+    },
+    "android/app/src/main/res/drawable/ms_archive.xml": {
+      "bytes": 886,
+      "executable": false,
+      "sha256": "7a5d0f955799889a90d256ec62d765f0c4c345105b057a8d40a7e763f912ccf5"
+    },
+    "android/app/src/main/res/drawable/ms_arrow_back.xml": {
+      "bytes": 711,
+      "executable": false,
+      "sha256": "5d32b591e1883982c7b969f125db455ea372c0149414efef0dde462298b4d056"
+    },
+    "android/app/src/main/res/drawable/ms_arrow_forward.xml": {
+      "bytes": 713,
+      "executable": false,
+      "sha256": "8c8dbb08a3b924fc8c04b1cebee2e930ffde10554a7d500672bc9a0e8388e7e7"
+    },
+    "android/app/src/main/res/drawable/ms_article.xml": {
+      "bytes": 944,
+      "executable": false,
+      "sha256": "6f27404678df210162113d1018ad82aef5ab8e04c9fe2111b794d194701a22da"
+    },
+    "android/app/src/main/res/drawable/ms_article_filled.xml": {
+      "bytes": 906,
+      "executable": false,
+      "sha256": "1c813b9c0c7db7ea22a6a40a46af4e785d13207ef8a8f3336e873181bb12ba0d"
+    },
+    "android/app/src/main/res/drawable/ms_attach_file.xml": {
+      "bytes": 855,
+      "executable": false,
+      "sha256": "2bfc14aa544c80d4633aeb2beaeaafd8922aa6e9db99362d8ed9257e6812e002"
+    },
+    "android/app/src/main/res/drawable/ms_backspace.xml": {
+      "bytes": 898,
+      "executable": false,
+      "sha256": "dbde5b7282bb83b0681ba37abebc712805f5ae374bff5ac0ed4d80eac2a370b6"
+    },
+    "android/app/src/main/res/drawable/ms_bar_chart.xml": {
+      "bytes": 813,
+      "executable": false,
+      "sha256": "e0bbc9f9107242afd2b3e46caf39a2e9dd3ffe4311f33c9e479dc0e55b74ac5d"
+    },
+    "android/app/src/main/res/drawable/ms_block.xml": {
+      "bytes": 812,
+      "executable": false,
+      "sha256": "daeda9dd647d23c3451f1646b581edbbb79fff0dbbfcf226d00de8a0f88eed88"
+    },
+    "android/app/src/main/res/drawable/ms_call.xml": {
+      "bytes": 823,
+      "executable": false,
+      "sha256": "58070d4c89108f5a8553da5c1d99e4b758d426355597da16295d17b0d53f5a32"
+    },
+    "android/app/src/main/res/drawable/ms_call_filled.xml": {
+      "bytes": 715,
+      "executable": false,
+      "sha256": "bb0651e1ecb147bb73563154e9525d14f8ab6a1dc61dfd2082fa689088bedcf9"
+    },
+    "android/app/src/main/res/drawable/ms_call_made.xml": {
+      "bytes": 687,
+      "executable": false,
+      "sha256": "68e3d4f0a34772cefe853c15ec8980f90eebbcc718b85e3584c6bcf17c53407b"
+    },
+    "android/app/src/main/res/drawable/ms_call_missed.xml": {
+      "bytes": 744,
+      "executable": false,
+      "sha256": "c90ef32dbbd22c270a892a143b04c80b5d6a033323e6257757dfe0d5d5024409"
+    },
+    "android/app/src/main/res/drawable/ms_call_received.xml": {
+      "bytes": 684,
+      "executable": false,
+      "sha256": "dda5d83e3f4b10e689384717c84f7862dbf7b37fb02800756c9daae2b1719b62"
+    },
+    "android/app/src/main/res/drawable/ms_chat_bubble.xml": {
+      "bytes": 632,
+      "executable": false,
+      "sha256": "0ee6a737273e198c31ff3a1cfadb308bf691f5761c7f3de5adb43bcb2ae768b2"
+    },
+    "android/app/src/main/res/drawable/ms_chat_bubble_filled.xml": {
+      "bytes": 585,
+      "executable": false,
+      "sha256": "ba54e063bad83b72fb2907e37033b4859004f5dc3bb7c68a4502dbb7bc8fd78b"
+    },
+    "android/app/src/main/res/drawable/ms_check.xml": {
+      "bytes": 609,
+      "executable": false,
+      "sha256": "47f7ca41539d1c4104838171236434cb8770bc0057fcde3645bef9a95828f445"
+    },
+    "android/app/src/main/res/drawable/ms_check_circle.xml": {
+      "bytes": 881,
+      "executable": false,
+      "sha256": "1f78d0c3329a3487ba6ceee10374a01295eaf77c77959a07a2a5b5d14994e518"
+    },
+    "android/app/src/main/res/drawable/ms_checklist.xml": {
+      "bytes": 949,
+      "executable": false,
+      "sha256": "ed5b02dc19f96f4dd5096d5685a61b298c70b9b02d0802811b8ecb2eb78c32dc"
+    },
+    "android/app/src/main/res/drawable/ms_chevron_right.xml": {
+      "bytes": 643,
+      "executable": false,
+      "sha256": "50ac262bae56737ccdbfbd6ce7b51335e8b96d16cb900975f916022dab1407d7"
+    },
+    "android/app/src/main/res/drawable/ms_close.xml": {
+      "bytes": 686,
+      "executable": false,
+      "sha256": "0ab70801a72639a0295ee2a824d7e0b9226af4ce00120fb8690d15a557638882"
+    },
+    "android/app/src/main/res/drawable/ms_contact_page.xml": {
+      "bytes": 856,
+      "executable": false,
+      "sha256": "c626080e987b735a739ff9e83a5d5b66d07469f6ba8b5ed207eb3baf1f2e1c12"
+    },
+    "android/app/src/main/res/drawable/ms_delete.xml": {
+      "bytes": 944,
+      "executable": false,
+      "sha256": "9a84fd703d9d82029707ab9f0be083dddc54a347747ee9fa0531cdce0d85f0ad"
+    },
+    "android/app/src/main/res/drawable/ms_dialpad.xml": {
+      "bytes": 1468,
+      "executable": false,
+      "sha256": "54db2c5fed53f7ca77018eb31501138ad3469e2075bcc556689a709b6efa92dc"
+    },
+    "android/app/src/main/res/drawable/ms_draft.xml": {
+      "bytes": 688,
+      "executable": false,
+      "sha256": "4bf97069c84bf31068ee67c9b5cd3acae4261d93e577900fbcd0c32fe19fb72d"
+    },
+    "android/app/src/main/res/drawable/ms_edit.xml": {
+      "bytes": 731,
+      "executable": false,
+      "sha256": "dbc56972b82879aae96474436c6d4cb5022c66f600f8d648450cd3af1844c2c6"
+    },
+    "android/app/src/main/res/drawable/ms_extension.xml": {
+      "bytes": 946,
+      "executable": false,
+      "sha256": "febee9b07d34b646030b3b89e193549319e60123e3e380e4930698fe6b2ecf85"
+    },
+    "android/app/src/main/res/drawable/ms_filter_list.xml": {
+      "bytes": 790,
+      "executable": false,
+      "sha256": "9aa8acede3c56cf20a7b96c33799e183b41d13a2ca0297eb07a6e7856a230446"
+    },
+    "android/app/src/main/res/drawable/ms_folder_open.xml": {
+      "bytes": 783,
+      "executable": false,
+      "sha256": "a6da7d184c06b13acfa856dfbae86939258d7b36dc90bbf74e6b75754bec52da"
+    },
+    "android/app/src/main/res/drawable/ms_forum.xml": {
+      "bytes": 737,
+      "executable": false,
+      "sha256": "69d39f40a99a19afd92df53da7e2de1f4c4bc58302d89bd181f2f73835df06bf"
+    },
+    "android/app/src/main/res/drawable/ms_graphic_eq.xml": {
+      "bytes": 1011,
+      "executable": false,
+      "sha256": "21f8065b3e7819f385e18a6c10632beb02a87d7647691a1d90fbadcae938e321"
+    },
+    "android/app/src/main/res/drawable/ms_image.xml": {
+      "bytes": 725,
+      "executable": false,
+      "sha256": "0d27c9502cf3ed3c70bcb2ccd947cb5b0fcce59d8df22342a2411b5808d338a0"
+    },
+    "android/app/src/main/res/drawable/ms_inbox.xml": {
+      "bytes": 781,
+      "executable": false,
+      "sha256": "bc86697de0483a62d122fe2c3956b8fbd84d27590b60d79c860add51b02b3b0c"
+    },
+    "android/app/src/main/res/drawable/ms_info.xml": {
+      "bytes": 956,
+      "executable": false,
+      "sha256": "cf322221c485102023dcf39c803755b8d0e9f8a5c1ae83d43e636e2a50209c28"
+    },
+    "android/app/src/main/res/drawable/ms_keyboard_arrow_down.xml": {
+      "bytes": 616,
+      "executable": false,
+      "sha256": "e252a3bff9c6f6e5bfb3c0b779d83d363b00ae8abdd1f689353b7e63d962f06c"
+    },
+    "android/app/src/main/res/drawable/ms_keyboard_arrow_up.xml": {
+      "bytes": 598,
+      "executable": false,
+      "sha256": "1afb82989f0717ffc19671a200f19e7237ebee631e38d3ee9112b64ca79bf29c"
+    },
+    "android/app/src/main/res/drawable/ms_location_on.xml": {
+      "bytes": 864,
+      "executable": false,
+      "sha256": "f7ca6a24e810e0244da49b5b839709009731bdc91381630224c38c22de2c4c5b"
+    },
+    "android/app/src/main/res/drawable/ms_lock.xml": {
+      "bytes": 835,
+      "executable": false,
+      "sha256": "50bce7a4ecab46e7331ee0624ed4cf472e4de4947d436cc4b6cb99cd0da58229"
+    },
+    "android/app/src/main/res/drawable/ms_mail.xml": {
+      "bytes": 732,
+      "executable": false,
+      "sha256": "e4b025ec638ab22084b77a473d51820160fd1243c70a55042ee233fb3c40f795"
+    },
+    "android/app/src/main/res/drawable/ms_mail_filled.xml": {
+      "bytes": 739,
+      "executable": false,
+      "sha256": "091da5d684064b0ae431356593caf6e0c69ae9df891e648365b68c302402b16d"
+    },
+    "android/app/src/main/res/drawable/ms_mic.xml": {
+      "bytes": 900,
+      "executable": false,
+      "sha256": "6406035f91ffc8fe15abe6b638f61133cad27a080193476189123239d097923e"
+    },
+    "android/app/src/main/res/drawable/ms_mic_off.xml": {
+      "bytes": 1101,
+      "executable": false,
+      "sha256": "563768f699d1eb17a7e09f82e607e07536089a133e30ebd46dd0eb67c5521831"
+    },
+    "android/app/src/main/res/drawable/ms_more_vert.xml": {
+      "bytes": 763,
+      "executable": false,
+      "sha256": "ed7524a86f1d2bd51a7ce948af5bff88e62db8a97c3be8f33804b5ac6b1edd89"
+    },
+    "android/app/src/main/res/drawable/ms_navigate_next.xml": {
+      "bytes": 643,
+      "executable": false,
+      "sha256": "50ac262bae56737ccdbfbd6ce7b51335e8b96d16cb900975f916022dab1407d7"
+    },
+    "android/app/src/main/res/drawable/ms_notifications.xml": {
+      "bytes": 809,
+      "executable": false,
+      "sha256": "d5a93bd709541e031e8cb783bcaef3d2ae2fde5edfedf18d481ce57704e65f2f"
+    },
+    "android/app/src/main/res/drawable/ms_outbox.xml": {
+      "bytes": 1006,
+      "executable": false,
+      "sha256": "68998ab31b44821c0ade82e6258d56df3b1ea682a9fb8aade595ffd30e36cd05"
+    },
+    "android/app/src/main/res/drawable/ms_pause_circle_filled.xml": {
+      "bytes": 870,
+      "executable": false,
+      "sha256": "85e6660139dd8119c0b413c2ad1165653ebdae185241cd17b52653ed94a0f26d"
+    },
+    "android/app/src/main/res/drawable/ms_pending_actions.xml": {
+      "bytes": 1090,
+      "executable": false,
+      "sha256": "83543ab779d262c17e916923538b6ef4585a3bb39e67b9d7ee5d24a5a08fe23a"
+    },
+    "android/app/src/main/res/drawable/ms_photo_camera.xml": {
+      "bytes": 877,
+      "executable": false,
+      "sha256": "74b3435d7e02431403b87acd48c0ae41ccb62e302efa178dabc729a62dc863f6"
+    },
+    "android/app/src/main/res/drawable/ms_print.xml": {
+      "bytes": 997,
+      "executable": false,
+      "sha256": "65e87501724e3fab59d0b0e1c094b867389901ccfec70516eb653fa62663f79a"
+    },
+    "android/app/src/main/res/drawable/ms_radio_button_checked.xml": {
+      "bytes": 851,
+      "executable": false,
+      "sha256": "af5d8d7e12b813a396561390c1a123e380e5d65e5bb669a37fdc7f6c4606035f"
+    },
+    "android/app/src/main/res/drawable/ms_refresh.xml": {
+      "bytes": 818,
+      "executable": false,
+      "sha256": "c73d281cae37b76ca14e93ef053d9bde7e27f584b089a8876b4dd6eaa0fbfaee"
+    },
+    "android/app/src/main/res/drawable/ms_report.xml": {
+      "bytes": 963,
+      "executable": false,
+      "sha256": "f4bbd3ae3b2d2bb9fc179d1828ebedfe20cee35fdd9db710bb4cd7617b933a2e"
+    },
+    "android/app/src/main/res/drawable/ms_search.xml": {
+      "bytes": 742,
+      "executable": false,
+      "sha256": "3d6c5488d22accef99fc37036fddc226076afcaa1031ab9a98224cbddefb7546"
+    },
+    "android/app/src/main/res/drawable/ms_send.xml": {
+      "bytes": 640,
+      "executable": false,
+      "sha256": "821855e0fdf7d0e93643033d15328bc52e0c81ce9902f8d0bce0fbecea0867d6"
+    },
+    "android/app/src/main/res/drawable/ms_settings.xml": {
+      "bytes": 1318,
+      "executable": false,
+      "sha256": "d45ed709ee337ab392d9b7e2da87a99e4edc2dea42915c0c9c7e0f6f80152e1f"
+    },
+    "android/app/src/main/res/drawable/ms_shield.xml": {
+      "bytes": 709,
+      "executable": false,
+      "sha256": "0a0a86f2155d10ecdc5eb6c2b660f421074ed0e274ff881f949020183fd39872"
+    },
+    "android/app/src/main/res/drawable/ms_sms.xml": {
+      "bytes": 935,
+      "executable": false,
+      "sha256": "823183533b687d7141a002ae155ac0ca2cfcc2eb35ec0740d473b7f22d7842d3"
+    },
+    "android/app/src/main/res/drawable/ms_star.xml": {
+      "bytes": 821,
+      "executable": false,
+      "sha256": "b10e6af9b3cbbf0bec32e59305a262655bc338b6ace2fb497df5aac7b4c73602"
+    },
+    "android/app/src/main/res/drawable/ms_star_filled.xml": {
+      "bytes": 736,
+      "executable": false,
+      "sha256": "f7ca06b50d59aa63cc305558f3ce9ce1d39419b4ae4513bdf214074ae0e9088b"
+    },
+    "android/app/src/main/res/drawable/ms_stop_circle_filled.xml": {
+      "bytes": 769,
+      "executable": false,
+      "sha256": "a845091c779ffb755ea348b2f38513ca29869202e7141ef254217e5c69f48ec1"
+    },
+    "android/app/src/main/res/drawable/ms_support_agent.xml": {
+      "bytes": 1132,
+      "executable": false,
+      "sha256": "2017c6c7158c2d7a1cb3aa289bc6ffa4a2f44adcfb9076a304a30643014002a1"
+    },
+    "android/app/src/main/res/drawable/ms_videocam.xml": {
+      "bytes": 674,
+      "executable": false,
+      "sha256": "dcebc72d3c2a893604664f7a331b04b3e643fed8bea60aa34148213be0246dae"
+    },
+    "android/app/src/main/res/drawable/ms_videocam_off.xml": {
+      "bytes": 886,
+      "executable": false,
+      "sha256": "2de2417adc91b8b96037bc7b05593d68202750b95fccc76ae9fd80772d7f824e"
+    },
+    "android/app/src/main/res/drawable/ms_visibility_off.xml": {
+      "bytes": 1294,
+      "executable": false,
+      "sha256": "717f026ef53b8454c897996d3a4cf80c899eb1c2cf226ba0e67cb5b7db902706"
+    },
+    "android/app/src/main/res/drawable/ms_waving_hand.xml": {
+      "bytes": 1405,
+      "executable": false,
+      "sha256": "f40cbf3c74d43f0a96f73a784a1eb77e08477e8fddaaaa7cd4bc9758d0427b9d"
+    },
+    "android/app/src/main/res/raw/firebase_keep.xml": {
+      "bytes": 142,
+      "executable": false,
+      "sha256": "1fd5078569ab9af13759eed8648931f04b99836d3b8a67ec04a2b522bc44aeb4"
+    },
+    "android/app/src/main/res/raw/news_channel_artwork.webp": {
+      "bytes": 137314,
+      "executable": false,
+      "sha256": "8cfa972427c1ffbb3f76d3ea00c7c39d95db73655a0b30463bb865f2add44e50"
+    },
+    "android/app/src/main/res/values-ar/communication_strings.xml": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "eb265730b3a07c9de9e745152a20ef35cd35460c10e59d2a2fbf15f61b5f1a8c"
+    },
+    "android/app/src/main/res/values-ar/strings.xml": {
+      "bytes": 180,
+      "executable": false,
+      "sha256": "d3c46726b6d020fa3bf144ab287fa61652f92cd6df3ac5ad384b9e55de0dab90"
+    },
+    "android/app/src/main/res/values-de/account_mail_strings.xml": {
+      "bytes": 2778,
+      "executable": false,
+      "sha256": "7f47bc9d70acc622e6e550845ee8b5c8ab1b6774b0bca1aab522bad4ccb8493b"
+    },
+    "android/app/src/main/res/values-de/account_strings.xml": {
+      "bytes": 2861,
+      "executable": false,
+      "sha256": "b4dbec56453718388e93a5c916eba5121031bd7a3666b6635d0a273a79a87dc5"
+    },
+    "android/app/src/main/res/values-de/communication_strings.xml": {
+      "bytes": 5513,
+      "executable": false,
+      "sha256": "8ec31db29147b7d760146bce6617c839fb84cf310a314a8c8ca3fb8979eb423a"
+    },
+    "android/app/src/main/res/values-de/news_strings.xml": {
+      "bytes": 3361,
+      "executable": false,
+      "sha256": "832318b79533ca6cc91c3e8f6a2eb08cf90b5379da63ada05419825507d9f6ba"
+    },
+    "android/app/src/main/res/values-de/strings.xml": {
+      "bytes": 180,
+      "executable": false,
+      "sha256": "d3c46726b6d020fa3bf144ab287fa61652f92cd6df3ac5ad384b9e55de0dab90"
+    },
+    "android/app/src/main/res/values-es/account_mail_strings.xml": {
+      "bytes": 2864,
+      "executable": false,
+      "sha256": "60c6d01a5b4daf64024ae647cdcff9be17b4af4b9d845b2578f17bc5ced2bd5d"
+    },
+    "android/app/src/main/res/values-es/account_strings.xml": {
+      "bytes": 2865,
+      "executable": false,
+      "sha256": "2c5166f7d2f44d4f7e762042d100df43447f0be8b7d6b7fee215c8c52923f594"
+    },
+    "android/app/src/main/res/values-es/communication_strings.xml": {
+      "bytes": 5424,
+      "executable": false,
+      "sha256": "874dacde62edc268cdd91aba0e4d5ddab5d3cff63a6b2f90cc3fe9d0e9e9230d"
+    },
+    "android/app/src/main/res/values-es/news_strings.xml": {
+      "bytes": 3408,
+      "executable": false,
+      "sha256": "5e0e2e95a2ec1378841e4b7ce8355594d1cc6bbfc72f87863da4032267912748"
+    },
+    "android/app/src/main/res/values-es/strings.xml": {
+      "bytes": 180,
+      "executable": false,
+      "sha256": "d3c46726b6d020fa3bf144ab287fa61652f92cd6df3ac5ad384b9e55de0dab90"
+    },
+    "android/app/src/main/res/values-fr/communication_strings.xml": {
+      "bytes": 134,
+      "executable": false,
+      "sha256": "6a18c547ce850a5458c9ae32b5276761e8d8d304766a04961553f3fe005cdae2"
+    },
+    "android/app/src/main/res/values-fr/strings.xml": {
+      "bytes": 180,
+      "executable": false,
+      "sha256": "d3c46726b6d020fa3bf144ab287fa61652f92cd6df3ac5ad384b9e55de0dab90"
+    },
+    "android/app/src/main/res/values-ja/communication_strings.xml": {
+      "bytes": 129,
+      "executable": false,
+      "sha256": "5257b0745d7668d4c08ad74b11fc8f9655644351fc2f53db807c0a0b851bf443"
+    },
+    "android/app/src/main/res/values-ja/strings.xml": {
+      "bytes": 180,
+      "executable": false,
+      "sha256": "d3c46726b6d020fa3bf144ab287fa61652f92cd6df3ac5ad384b9e55de0dab90"
+    },
+    "android/app/src/main/res/values-night/themes.xml": {
+      "bytes": 115,
+      "executable": false,
+      "sha256": "89c452cce1fa6c81fd173cc13606f38ab3db62b8129f30a2654c6f64286861fe"
+    },
+    "android/app/src/main/res/values-pt/communication_strings.xml": {
+      "bytes": 130,
+      "executable": false,
+      "sha256": "7c067b4eae809d073fd54c6aed39be5ecbbd8edda9382046231ea7f455019513"
+    },
+    "android/app/src/main/res/values-pt/strings.xml": {
+      "bytes": 180,
+      "executable": false,
+      "sha256": "d3c46726b6d020fa3bf144ab287fa61652f92cd6df3ac5ad384b9e55de0dab90"
+    },
+    "android/app/src/main/res/values-zh/communication_strings.xml": {
+      "bytes": 135,
+      "executable": false,
+      "sha256": "e04e02c06a03aa77a40ba3cfe7ca17536f29303bcf5c288493eb32c609f26706"
+    },
+    "android/app/src/main/res/values-zh/strings.xml": {
+      "bytes": 180,
+      "executable": false,
+      "sha256": "d3c46726b6d020fa3bf144ab287fa61652f92cd6df3ac5ad384b9e55de0dab90"
+    },
+    "android/app/src/main/res/values/account_mail_strings.xml": {
+      "bytes": 2607,
+      "executable": false,
+      "sha256": "c2b9e7a7e62a1ddd0eb0f9a5fcf861f30482442aa59f9a8ab2dd97710921e397"
+    },
+    "android/app/src/main/res/values/account_strings.xml": {
+      "bytes": 2829,
+      "executable": false,
+      "sha256": "30728a900006dc49baa0b7d7d6f417663f1d64ccb517ec55a14a0377484319f0"
+    },
+    "android/app/src/main/res/values/communication_strings.xml": {
+      "bytes": 5124,
+      "executable": false,
+      "sha256": "aa407f9788fbc7408fee70276d7456f4d31aba21b42ba54a241b6904cb5258e8"
+    },
+    "android/app/src/main/res/values/news_strings.xml": {
+      "bytes": 3182,
+      "executable": false,
+      "sha256": "0b8000491e501719a89d7137a97c2fb5b8d74041ded0f3b8dfac927b1d73d1ab"
+    },
+    "android/app/src/main/res/values/strings.xml": {
+      "bytes": 70,
+      "executable": false,
+      "sha256": "eb4829ab0d559dcf03e68a1d54210cb5b26007c8a2551cf7414c8f9e60c53eae"
+    },
+    "android/app/src/main/res/values/themes.xml": {
+      "bytes": 121,
+      "executable": false,
+      "sha256": "e5fa612df3b8ac9e092005cc6b0add11fdbd284f5be28a6e38417b811d4f6395"
+    },
+    "android/app/src/main/res/xml/data_extraction_rules.xml": {
+      "bytes": 630,
+      "executable": false,
+      "sha256": "eda9dddce1e895de1efd716fe75e244187bf8f91a3bb7444c6ea1731e51c74a8"
+    },
+    "android/app/src/main/res/xml/file_paths.xml": {
+      "bytes": 186,
+      "executable": false,
+      "sha256": "ce990d64f3fc2b34d0a210197b8fff857d98dde2de0b8f16d420835a5fbf5e94"
+    },
+    "android/app/src/main/res/xml/locales_config.xml": {
+      "bytes": 442,
+      "executable": false,
+      "sha256": "b2c9b591e9173a3c7549e1a0f52aa852c7286b7b41c131a1c735ae1dc1c1b4a8"
+    },
+    "android/build.gradle.kts": {
+      "bytes": 213,
+      "executable": false,
+      "sha256": "9fe4f1c903ef23967fd33e70d227763b1011e6b663f5990d5287e22c7eb34dde"
+    },
+    "android/gradle.properties": {
+      "bytes": 167,
+      "executable": false,
+      "sha256": "17d0bbac3d61b753161d5db500b2eddd3c013f96fbe065aed1292edcd399082f"
+    },
+    "android/gradle/wrapper/gradle-wrapper.jar": {
+      "bytes": 47505,
+      "executable": false,
+      "sha256": "7a9ce74cff467ca1bf60a4fcd9f05185acceda4d0f382434d393e17864262c5d"
+    },
+    "android/gradle/wrapper/gradle-wrapper.properties": {
+      "bytes": 339,
+      "executable": false,
+      "sha256": "dfe4f5a7c503ce4c2e29e020a1614c7ce5e40d5529e6c2ae59016094497d768c"
+    },
+    "android/gradlew": {
+      "bytes": 8678,
+      "executable": true,
+      "sha256": "e01b5c97892572c82405c02b96a3382379100e7d825ce7c48883d95c26928750"
+    },
+    "android/gradlew.bat": {
+      "bytes": 2788,
+      "executable": false,
+      "sha256": "4e193538b4ddccbee0c05d6383731b647945c146d16d8fe243b4ff716867896f"
+    },
+    "android/native-toolchain.properties": {
+      "bytes": 63,
+      "executable": false,
+      "sha256": "b88c3176402ba23255ab135a2509e4c574f793f7d8f10cc9f888eadb5916125a"
+    },
+    "android/settings.gradle.kts": {
+      "bytes": 376,
+      "executable": false,
+      "sha256": "2ff150d5f95657f655a58ce7167dd6fbda53ef4a8c32095a52d6d79ca708146d"
+    },
+    "apple/Basstok.xcodeproj/project.pbxproj": {
+      "bytes": 52702,
+      "executable": false,
+      "sha256": "24a09e9639d8831e4f0cc2386de416f992afc5c4158b473a1d1b140d9e3de59b"
+    },
+    "apple/Basstok.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": {
+      "bytes": 671,
+      "executable": false,
+      "sha256": "e69d833d5023613c5c54470ab4a240bdd3fca79a12bb13a13b3909d7b3f28ceb"
+    },
+    "apple/Basstok.xcodeproj/xcshareddata/xcschemes/Basstok.xcscheme": {
+      "bytes": 1475,
+      "executable": false,
+      "sha256": "231b3b003bac899099d95407fffd785349ccb4c920048f04f9eedbdec32d8ed5"
+    },
+    "apple/Basstok/App/AppState.swift": {
+      "bytes": 519055,
+      "executable": false,
+      "sha256": "9eeaea1d25c2a90b5134eb9b131b90a931c8ea632eae91cc4d73fe2a9a8f7873"
+    },
+    "apple/Basstok/App/BasstokApp.swift": {
+      "bytes": 50404,
+      "executable": false,
+      "sha256": "95fb7c72f4a09f81a24ed2deb233de2d5fddd1d6214056f09dcf549c7ef7c0cf"
+    },
+    "apple/Basstok/App/PersonalPresentation.swift": {
+      "bytes": 22115,
+      "executable": false,
+      "sha256": "8064a69a4b30ae058160cd5ab94628154102a7821d690eaa37e72ab3fb1fc15a"
+    },
+    "apple/Basstok/App/PrivateContactBook.swift": {
+      "bytes": 37939,
+      "executable": false,
+      "sha256": "75fdf8276698c3c2dd38d2ed3e0d5557d2d7e04d0485f047663074596846f40a"
+    },
+    "apple/Basstok/Core/APIClient.swift": {
+      "bytes": 258634,
+      "executable": false,
+      "sha256": "7d984ac6d7b7040e29b7fcc0d571286145a7fbebff30ab9263033ecc94341762"
+    },
+    "apple/Basstok/Core/AccountUsageModel.swift": {
+      "bytes": 11972,
+      "executable": false,
+      "sha256": "9ea212df2a4a7fdd9c6768e4764ffa695f36300313499adca59d59e00abb2a7c"
+    },
+    "apple/Basstok/Core/CallRuntime.swift": {
+      "bytes": 91582,
+      "executable": false,
+      "sha256": "2c548dc67a789aac845ebd90c6edf7fc163910143d1324f911bd28b88d84b7e7"
+    },
+    "apple/Basstok/Core/ChannelStatistics.swift": {
+      "bytes": 8885,
+      "executable": false,
+      "sha256": "47d9f93934df3c2181ad058950f029ff4d6893d1448ed9c4a5e0f487bd891520"
+    },
+    "apple/Basstok/Core/ChatEditingBuffers.swift": {
+      "bytes": 2555,
+      "executable": false,
+      "sha256": "5e8a79fbc08203b3e9218932c55b5f1c8708aec6cac679d99991d46da04b3b6e"
+    },
+    "apple/Basstok/Core/ChatNotificationPreference.swift": {
+      "bytes": 4552,
+      "executable": false,
+      "sha256": "c025c2fa2bca7ba15c16c8e92166d9054590191142120c7deade28700fd329f6"
+    },
+    "apple/Basstok/Core/CommunicationEntry.swift": {
+      "bytes": 4268,
+      "executable": false,
+      "sha256": "db900ab427a591268ef28a8e1c24de0f73b0f534fb8bf59823fe1af86e0f73fd"
+    },
+    "apple/Basstok/Core/ExternalPhone.swift": {
+      "bytes": 37050,
+      "executable": false,
+      "sha256": "570aeed997a039083e71193ab5c19e87647853d9074d0fffa59b0ab1e6cead13"
+    },
+    "apple/Basstok/Core/ExternalSMS.swift": {
+      "bytes": 19700,
+      "executable": false,
+      "sha256": "5f8e3e4e6ff6c333e4a683f3bd8150f8d16e3b0d4b76e228ad7c61640e389666"
+    },
+    "apple/Basstok/Core/IncomingShareClient.swift": {
+      "bytes": 15388,
+      "executable": false,
+      "sha256": "a20a5dfd4904724eb76109c5a31e92df7fb1e4407a28d6d409be56dfc9ccb269"
+    },
+    "apple/Basstok/Core/IncomingShareContext.swift": {
+      "bytes": 6860,
+      "executable": false,
+      "sha256": "9d2cb53b2634c5b2f3b171eebe5e4c0360861a7a08f8710e4452ed87e8b92bb2"
+    },
+    "apple/Basstok/Core/IncomingSharePayload.swift": {
+      "bytes": 37896,
+      "executable": false,
+      "sha256": "aa11277e50ba9dec68f312103c4adc8b6e6a6b6f28eefe2ab38bbe99612a69a1"
+    },
+    "apple/Basstok/Core/LocalizedText.swift": {
+      "bytes": 2470,
+      "executable": false,
+      "sha256": "6a9ca7d6910cbbfa9d576ee80840b2baf21fe82c8e54b7a8b854bf78151ca88c"
+    },
+    "apple/Basstok/Core/MailboxModels.swift": {
+      "bytes": 64287,
+      "executable": false,
+      "sha256": "3afb07443357b0493315bc4aa483388080df6982de5ee293565ef692a9637fda"
+    },
+    "apple/Basstok/Core/MediaOwnership.swift": {
+      "bytes": 8941,
+      "executable": false,
+      "sha256": "f5cd2aa85466f26a16ef16f1e1dfe52afd6b1e95ba5e8df24e79c6e6d1bf3244"
+    },
+    "apple/Basstok/Core/MembershipInvitations.swift": {
+      "bytes": 4340,
+      "executable": false,
+      "sha256": "dbfeeacab96b3906303d980833659c9d5f270d33a2d99aca5e5b79557241035a"
+    },
+    "apple/Basstok/Core/MessagesFiling.swift": {
+      "bytes": 50721,
+      "executable": false,
+      "sha256": "01eeb76d6d96cd94843d93072b078982ac7005be9752229b75212a640ba5ad18"
+    },
+    "apple/Basstok/Core/Models.swift": {
+      "bytes": 199589,
+      "executable": false,
+      "sha256": "cb862044d2bfdc63234a8322f702cdfad641b07e2c528673f0461836f0695a6f"
+    },
+    "apple/Basstok/Core/NativeAppVerification.swift": {
+      "bytes": 4577,
+      "executable": false,
+      "sha256": "a5fb873b05d6d2300d7afa6e1c0296fa71383eb95233d6793b35af5e9b228e81"
+    },
+    "apple/Basstok/Core/Passkeys.swift": {
+      "bytes": 11636,
+      "executable": false,
+      "sha256": "b2ef4a165f36b37b2bd57722aec8264d31c52b577479a0e2280ca7566b3c1614"
+    },
+    "apple/Basstok/Core/Persistence.swift": {
+      "bytes": 45024,
+      "executable": false,
+      "sha256": "c071f3de5731842730623df8c1ccb1527cab1b7d2f3900a412a33ae15161e9a2"
+    },
+    "apple/Basstok/Core/PhoneBridge.h": {
+      "bytes": 93,
+      "executable": false,
+      "sha256": "522ecd2dc8a54bec538c9c908c277e9fcfac6f28780a7536baf70cd90fb032cb"
+    },
+    "apple/Basstok/Core/PhoneCallFeedback.swift": {
+      "bytes": 11520,
+      "executable": false,
+      "sha256": "664f868b6b818d06c5929d6d82c7090c8e0be82e8e253167b7a4173445fb2270"
+    },
+    "apple/Basstok/Core/PhoneEndpoint.swift": {
+      "bytes": 48270,
+      "executable": false,
+      "sha256": "895be0baef73280d051a14d8eb39fe974e82f3867017cf497812e31b438d255d"
+    },
+    "apple/Basstok/Core/PhoneNumberPresentation.swift": {
+      "bytes": 7137,
+      "executable": false,
+      "sha256": "3f29e1f9ab5152cb3f530abe20ead36a8904e915469907734d238d083fe9d3d2"
+    },
+    "apple/Basstok/Core/PhoneOriginalCarrierIcon.swift": {
+      "bytes": 1319,
+      "executable": false,
+      "sha256": "3070dc0950ab01f35029afd0bb596243774a926e21c8418057bc92e038aa85c8"
+    },
+    "apple/Basstok/Core/PhoneRuntime.swift": {
+      "bytes": 23612,
+      "executable": false,
+      "sha256": "64d074368337a99592b1fe6d4c4db8f5c5c8fbaeee435692555bc1b00fee4fb3"
+    },
+    "apple/Basstok/Core/PrivateContacts.swift": {
+      "bytes": 107219,
+      "executable": false,
+      "sha256": "bdeb19d3772d883431ff80270bf51defa0e9d1eccd0190ae40ef4556d711b52b"
+    },
+    "apple/Basstok/Core/PrivatePhoneSetup.swift": {
+      "bytes": 5991,
+      "executable": false,
+      "sha256": "6c55904fd6beb55c3d81e599bbb655e41c2d6d24db9d0088bc28036dcb531632"
+    },
+    "apple/Basstok/Core/ProtonMailConnectModels.swift": {
+      "bytes": 12514,
+      "executable": false,
+      "sha256": "6cd740f3887b0b8f46dc30e5fd2425bb812ea3fb5d4c3b9aa48a43457e9ba125"
+    },
+    "apple/Basstok/Core/SafetyReportModels.swift": {
+      "bytes": 6792,
+      "executable": false,
+      "sha256": "a59370f6b855c3c02aa971e75d9dab565f2ae427212a011e90430c9b81287082"
+    },
+    "apple/Basstok/Core/SavedContactSharing.swift": {
+      "bytes": 13726,
+      "executable": false,
+      "sha256": "d6f635d1619d480153ef3e11d37683e267b7eb2d31027dd479378fb42b11b821"
+    },
+    "apple/Basstok/Core/SystemPhone.swift": {
+      "bytes": 55122,
+      "executable": false,
+      "sha256": "835d7491d41cdd2aff923dc2fb3a19a50a0eb3236d806f44f28986b44c33bcb6"
+    },
+    "apple/Basstok/Core/WhatsAppHistorySubmission.swift": {
+      "bytes": 11142,
+      "executable": false,
+      "sha256": "b313b78647ea5ef4e2a1056ca2c74999d7cdb1d215f2fd2b3edf60dd8519ca1e"
+    },
+    "apple/Basstok/Core/WhatsAppImportSource.swift": {
+      "bytes": 9190,
+      "executable": false,
+      "sha256": "b4f5988a7fc6daff0b92a89800433b18e08b1bfca7d489a7b166ef4e385f551c"
+    },
+    "apple/Basstok/Core/WhatsAppSource.swift": {
+      "bytes": 28093,
+      "executable": false,
+      "sha256": "b6638ff0e7ddadc7b40ee30152b3e2372776a230085bd7c8abc9e928e3c99196"
+    },
+    "apple/Basstok/Core/WhatsAppSourceIO.swift": {
+      "bytes": 14211,
+      "executable": false,
+      "sha256": "090d239eeb6f72bd26168937d54e470d2f71191dba9038b785f40490cdd7b1bd"
+    },
+    "apple/Basstok/Core/WhatsAppTranscript.swift": {
+      "bytes": 17139,
+      "executable": false,
+      "sha256": "3fe94dbd496cb186555486bfeb62a7f55fc58e9e38e2886a072f902310e5874e"
+    },
+    "apple/Basstok/Core/WhatsAppZIPSource.swift": {
+      "bytes": 5723,
+      "executable": false,
+      "sha256": "350303a87510807c15fe367d1585f70ffe9f6a98b4b1a9df4d2edf2b4e4c7e7d"
+    },
+    "apple/Basstok/Features/AccountPlan.swift": {
+      "bytes": 17454,
+      "executable": false,
+      "sha256": "955b75a7208120c2975d8fdb631c27ebe887bfdfbf651cbe685d600654bda819"
+    },
+    "apple/Basstok/Features/AccountUsage.swift": {
+      "bytes": 13119,
+      "executable": false,
+      "sha256": "615185553b355d1f12856d858bbfc160e657d540b678a050a0a9939c0e454875"
+    },
+    "apple/Basstok/Features/ActivitySearch.swift": {
+      "bytes": 30102,
+      "executable": false,
+      "sha256": "cb43ef1176347577ac9841cd5803b4ace86ea82ebb55e9ac29169143b2f20aab"
+    },
+    "apple/Basstok/Features/AudioMessagePlayback.swift": {
+      "bytes": 26145,
+      "executable": false,
+      "sha256": "136ffd4e428eee69545db41f2a10580065eb686a444a0c4aaad00751c1eef00c"
+    },
+    "apple/Basstok/Features/CallView.swift": {
+      "bytes": 198365,
+      "executable": false,
+      "sha256": "584fab995e3940e83af42ac3a25a5ca8086406eeee0d9dbb28a35a18146ab5b9"
+    },
+    "apple/Basstok/Features/ChannelStatisticsView.swift": {
+      "bytes": 18019,
+      "executable": false,
+      "sha256": "0ad5975c27560482b00a6dd81cc9e720a168f73d30d43a0c95c0eb00bc74ab0e"
+    },
+    "apple/Basstok/Features/CollectedPosts.swift": {
+      "bytes": 47888,
+      "executable": false,
+      "sha256": "89ab66ec580fc23ee82c2ff628018fb1c12b80485fd752be397d1ea747e9e0d6"
+    },
+    "apple/Basstok/Features/CommunicationEntryView.swift": {
+      "bytes": 2010,
+      "executable": false,
+      "sha256": "72d7108a1b007b45df58590e69f1737625627cbb4fd7dbebb1783775869a42e5"
+    },
+    "apple/Basstok/Features/CommunityJoinEntry.swift": {
+      "bytes": 22933,
+      "executable": false,
+      "sha256": "c3172f10313729b3382b1e2ace5f7073671ccbf4759642c7f3416122bbf89ce2"
+    },
+    "apple/Basstok/Features/CommunityManagement.swift": {
+      "bytes": 121627,
+      "executable": false,
+      "sha256": "40f4afba386ceae82b7ea716c76c5d4d7ce0e48f0f3be9b434d9fea25d04c678"
+    },
+    "apple/Basstok/Features/CommunityPostPresentation.swift": {
+      "bytes": 15879,
+      "executable": false,
+      "sha256": "e992bd673b5edd0080e6d2ff9a3244d0001a5df96213509ae715c9503d074ebf"
+    },
+    "apple/Basstok/Features/Components.swift": {
+      "bytes": 218330,
+      "executable": false,
+      "sha256": "40f0ec3780d1eb5f9e7b596d4d50be0cb41b1dc11a33f5583a75bfda94925d31"
+    },
+    "apple/Basstok/Features/Contacts.swift": {
+      "bytes": 126697,
+      "executable": false,
+      "sha256": "f63c7178e1a54f58918e05d35e6289cd4c58c8f241f037c9ba85a802f564cd31"
+    },
+    "apple/Basstok/Features/ContentDetail.swift": {
+      "bytes": 55994,
+      "executable": false,
+      "sha256": "e6fa28804b2b455d5d481c967af85158aadd0d30e09606d0539b169b11dc4ba6"
+    },
+    "apple/Basstok/Features/ContentSharing.swift": {
+      "bytes": 2743,
+      "executable": false,
+      "sha256": "a043b5628a512093fa09a7902bc0972defb40f95e8f53ed9dc664470547c8791"
+    },
+    "apple/Basstok/Features/DependencyNotices.swift": {
+      "bytes": 1152,
+      "executable": false,
+      "sha256": "3351e44554f4de0c95656afd2b247dad6a3819f82171fcf403579048d6b2264f"
+    },
+    "apple/Basstok/Features/DocumentScan.swift": {
+      "bytes": 11456,
+      "executable": false,
+      "sha256": "86f8600482bf016f5cfa5acb71f096ea6510a8529cfb5d9ef5e5f973c86efdab"
+    },
+    "apple/Basstok/Features/EmailPrint.swift": {
+      "bytes": 11037,
+      "executable": false,
+      "sha256": "6f07adea568bb419bc90a6c92dc32879bdc6a74f327abdf837228b98e9efa442"
+    },
+    "apple/Basstok/Features/EnterprisePhoneSetup.swift": {
+      "bytes": 24342,
+      "executable": false,
+      "sha256": "6b94d9ecf8c0a751922a0f548a63f4bdd4782cc036d0264a731611543dc5ccb0"
+    },
+    "apple/Basstok/Features/EntryAndSheets.swift": {
+      "bytes": 154322,
+      "executable": false,
+      "sha256": "d8a60bc49557d0f37f21bae99e5cad08ad84c23e162e47e449c5ffc3e04beb09"
+    },
+    "apple/Basstok/Features/ExpandedCommunity.swift": {
+      "bytes": 12292,
+      "executable": false,
+      "sha256": "d38f09f1886a5aa85b9a38daa1ee00a83a5e17f894eb483d8f1a26a93ac3401c"
+    },
+    "apple/Basstok/Features/Fax.swift": {
+      "bytes": 28324,
+      "executable": false,
+      "sha256": "211d9568e3fe724a687d58a91624b45b4a4511ae89ffbea9d58bf9fac4d911ab"
+    },
+    "apple/Basstok/Features/FaxDocumentWorkflow.swift": {
+      "bytes": 27690,
+      "executable": false,
+      "sha256": "a3c15be6dbf9652b582637056516600b560fa1375abf409e0c454de9f8b8d72c"
+    },
+    "apple/Basstok/Features/FilingControls.swift": {
+      "bytes": 1763,
+      "executable": false,
+      "sha256": "556ccf63453651277f23b2305921074da3a7d2c452063529a2db53c907c825c9"
+    },
+    "apple/Basstok/Features/GroupInvitations.swift": {
+      "bytes": 8808,
+      "executable": false,
+      "sha256": "22391e3d2904e3076af38e595b90f86325e20b69fda210a4d2bc33739545b764"
+    },
+    "apple/Basstok/Features/Home.swift": {
+      "bytes": 85567,
+      "executable": false,
+      "sha256": "d6d495856a168a4bc8bd7381aee56c17805c39d96703d51772329fd6c1f1d9c3"
+    },
+    "apple/Basstok/Features/IncomingShareView.swift": {
+      "bytes": 23521,
+      "executable": false,
+      "sha256": "8c82fbcb239116b923ae03622521a9d0a249c664219664e1a9a517d8e7244e67"
+    },
+    "apple/Basstok/Features/LinkedWebsiteReader.swift": {
+      "bytes": 275191,
+      "executable": false,
+      "sha256": "b29c1d015526ef916fd252f00d432ea894b13ab22d5bcbefa8d6036504a08e84"
+    },
+    "apple/Basstok/Features/MailboxComposer.swift": {
+      "bytes": 63636,
+      "executable": false,
+      "sha256": "656a45c55fb023971f811ebb39bdbb82536eac10e1d4817b14b2e8c7442a703c"
+    },
+    "apple/Basstok/Features/MailboxInbox.swift": {
+      "bytes": 122709,
+      "executable": false,
+      "sha256": "361fbf26067d3fc9a7b7f1f92ef5f9d74c57c40f1f09ff8f363afc3107ab91fb"
+    },
+    "apple/Basstok/Features/MailboxReader.swift": {
+      "bytes": 89356,
+      "executable": false,
+      "sha256": "f6e3e5d4e7b580a84deea6d3cf0a0cb612b1ab5b74156cb975e4cb483c0aebfb"
+    },
+    "apple/Basstok/Features/MediaEditing.swift": {
+      "bytes": 33467,
+      "executable": false,
+      "sha256": "e85ce57383670586ff9320513ba2abd81b2d5875201ebe51770cef6dd4d196a8"
+    },
+    "apple/Basstok/Features/MemberPrivacy.swift": {
+      "bytes": 10535,
+      "executable": false,
+      "sha256": "48e7fea95dc9abfc17005306a63327544919134944af2fd92e8fcca397076367"
+    },
+    "apple/Basstok/Features/MessageCapture.swift": {
+      "bytes": 505,
+      "executable": false,
+      "sha256": "d414f0ed5a39da72ee6dbcc931d76916fafae9743ef0ba001dbba72c005eba7b"
+    },
+    "apple/Basstok/Features/MessageSharing.swift": {
+      "bytes": 14868,
+      "executable": false,
+      "sha256": "7558d9f7d0c06eebb94b675b5eed7f288d4218e4d1d610b795ec40e9278594a8"
+    },
+    "apple/Basstok/Features/Messages.swift": {
+      "bytes": 310437,
+      "executable": false,
+      "sha256": "d4f92e699f3a53b6d9f7d431d00d7c99fde1b2bb99f848dd094b780dd43bc9ef"
+    },
+    "apple/Basstok/Features/MessagesRoot.swift": {
+      "bytes": 73706,
+      "executable": false,
+      "sha256": "aacc6c6926f25fd77cb922e6d2e14f487542da78099e13295aa77bfbf7adbd3b"
+    },
+    "apple/Basstok/Features/MyContactCard.swift": {
+      "bytes": 16345,
+      "executable": false,
+      "sha256": "2222f25a1f5e530de0edf890e186ada60a928f0d1dbcf90e03c198f08e02d19f"
+    },
+    "apple/Basstok/Features/PersonalText.swift": {
+      "bytes": 20832,
+      "executable": false,
+      "sha256": "0536e81055c501244f32db5d0081034a88c29f8e7ea45d888fd8edc301bfccd1"
+    },
+    "apple/Basstok/Features/PhoneKeypad.swift": {
+      "bytes": 4216,
+      "executable": false,
+      "sha256": "b599c17937b20bf5d4d1bfebce470eb5ad56db12536038aba649a1ee74094ae0"
+    },
+    "apple/Basstok/Features/PhoneNumberSetup.swift": {
+      "bytes": 16214,
+      "executable": false,
+      "sha256": "851a186b96aa4c3cc5cc14cf5bf39548ae78eaedb434f42bb5fbb90ea7f45d4d"
+    },
+    "apple/Basstok/Features/PrivateChatImport.swift": {
+      "bytes": 14483,
+      "executable": false,
+      "sha256": "35de4fa4db563fe0c03e463e26aec2fe77bcfa67282e6a3f2609bb2540399673"
+    },
+    "apple/Basstok/Features/PrivatePhoneFax.swift": {
+      "bytes": 41727,
+      "executable": false,
+      "sha256": "116f9b789afd389986fc3ecec1613a99182b303bd2a0b343681f786a43033ede"
+    },
+    "apple/Basstok/Features/ProtonMailConnect.swift": {
+      "bytes": 31813,
+      "executable": false,
+      "sha256": "25f910c091bff43e93b7f1d481b35824f534dae6f27ed3651cf430e58885a7a4"
+    },
+    "apple/Basstok/Features/Recents.swift": {
+      "bytes": 95668,
+      "executable": false,
+      "sha256": "9b0103e9638f67d276e858cd752ece7e8f2a22abc8068e983991fc05d5b58ec2"
+    },
+    "apple/Basstok/Features/RecipientField.swift": {
+      "bytes": 39276,
+      "executable": false,
+      "sha256": "0fea491e235e9277f00d0022c2a23cf2dd8841a17ab2ff3b9044cd98ba97a374"
+    },
+    "apple/Basstok/Features/RichEmailEditor.swift": {
+      "bytes": 31336,
+      "executable": false,
+      "sha256": "63f13df5282480524b8497a8137c7f27e4780defee2572b4052901f049b52b8a"
+    },
+    "apple/Basstok/Features/SafetyReports.swift": {
+      "bytes": 13517,
+      "executable": false,
+      "sha256": "e6f3ddfa230655a779641d305e7a9d80e1817d3904e2e90d3c643e58deee6c6b"
+    },
+    "apple/Basstok/Features/WebsiteAttachment.swift": {
+      "bytes": 19696,
+      "executable": false,
+      "sha256": "95cb23682c0d7e693661ffd4772c52212a27e549c5ebbeef2b3d6b8e5fb72416"
+    },
+    "apple/Basstok/Features/WebsiteConversationCreation.swift": {
+      "bytes": 17945,
+      "executable": false,
+      "sha256": "adc90d4f743c5a1f7688c3bd923ceb18cc90d3fffa5e53486778dbbdb92ce1e0"
+    },
+    "apple/Basstok/Features/WebsiteDiscussionCreation.swift": {
+      "bytes": 20342,
+      "executable": false,
+      "sha256": "9bd8a21ca9d52e0ef28d7e28e3bfa851b5221188e87cc35ad4f3b8fad55fcfea"
+    },
+    "apple/Basstok/Features/WebsiteNativeSignIn.swift": {
+      "bytes": 36498,
+      "executable": false,
+      "sha256": "0da9b8ab3a2316a80b200a5d11e57f237cdbd2dfbfd6b344d12090ba30007522"
+    },
+    "apple/Basstok/Features/WebsitePostReactions.swift": {
+      "bytes": 11819,
+      "executable": false,
+      "sha256": "dc1d253d78b18bf700a69189da6130f90723c59cbb83a7ecd084d0dc41efde2e"
+    },
+    "apple/Basstok/Features/WebsiteThreadWatch.swift": {
+      "bytes": 3235,
+      "executable": false,
+      "sha256": "90b9a652b197939bd7cf59666e09aea30b11d2fbea27c7d5d78241d4b111081a"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png": {
+      "bytes": 580447,
+      "executable": false,
+      "sha256": "8159e7c235767cdd3dcff9803dc9908e060f7974a8be34adc7adccd780d863b4"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json": {
+      "bytes": 216,
+      "executable": false,
+      "sha256": "9cf2928dad89427abd581b6852db081352417f400afb65e60c479228cdc4f4da"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/BasstokBrand.imageset/BasstokBrand.png": {
+      "bytes": 580447,
+      "executable": false,
+      "sha256": "8159e7c235767cdd3dcff9803dc9908e060f7974a8be34adc7adccd780d863b4"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/BasstokBrand.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "2439acf108e6b37a8587ff62fb1838f2ded5721f888acf646d98e6fd2f578e30"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/Contents.json": {
+      "bytes": 63,
+      "executable": false,
+      "sha256": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/DiscordMark.imageset/Contents.json": {
+      "bytes": 216,
+      "executable": false,
+      "sha256": "1858f91e673e0912bed58335993d0ef75e36d6b96ab99a74e0eac21ef8fb3451"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/DiscordMark.imageset/mark.svg": {
+      "bytes": 1310,
+      "executable": false,
+      "sha256": "296286aa112c4400af8e96191ab888f81abd4bd1d5dc7294112a622ef43581b1"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/DiscourseMark.imageset/Contents.json": {
+      "bytes": 175,
+      "executable": false,
+      "sha256": "1e7b47a120fc3ffc5e6327ef5eb5ec132f14fa1b875761c90819e2977ad6b89e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/DiscourseMark.imageset/mark.png": {
+      "bytes": 4913,
+      "executable": false,
+      "sha256": "a2d0ced423c5fdd3f12d4f147361fc629b24d49f50a7a1534d69d2a96294339c"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/EmailProviderGoogle.imageset/Contents.json": {
+      "bytes": 215,
+      "executable": false,
+      "sha256": "219a9e1a60b8e2ace735a63865404a32fc0758b3d98cb7a7544b3c56ad4aa530"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/EmailProviderGoogle.imageset/mark.png": {
+      "bytes": 33661,
+      "executable": false,
+      "sha256": "d1ce9c2af0b10a7333abc99bc706f9a6a199e5b65bf3e3009624f076b8638e6a"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/EmailProviderICloud.imageset/Contents.json": {
+      "bytes": 215,
+      "executable": false,
+      "sha256": "219a9e1a60b8e2ace735a63865404a32fc0758b3d98cb7a7544b3c56ad4aa530"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/EmailProviderICloud.imageset/mark.png": {
+      "bytes": 16503,
+      "executable": false,
+      "sha256": "75587923b33c96fd83dce9970412d620d69efb46ff77460c64bcc8a07b0349a2"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/EmailProviderMicrosoft.imageset/Contents.json": {
+      "bytes": 260,
+      "executable": false,
+      "sha256": "7da08fa32f0e3b4c82395870e7ac10b166e5ec28bd09de257e1cd0fc30831b58"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/EmailProviderMicrosoft.imageset/mark.svg": {
+      "bytes": 343,
+      "executable": false,
+      "sha256": "929f48f88c8ca7f3f5d294be47ec4caf51acc28ac25340c19a903125d7ecd84a"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/EmailProviderProton.imageset/Contents.json": {
+      "bytes": 260,
+      "executable": false,
+      "sha256": "7da08fa32f0e3b4c82395870e7ac10b166e5ec28bd09de257e1cd0fc30831b58"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/EmailProviderProton.imageset/mark.svg": {
+      "bytes": 1398,
+      "executable": false,
+      "sha256": "92cf97ee509c79e4b4610ad8d1e0fdfb537e4f6e9e07c2332e8f8fbf4b95d4c1"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/EmailProviderYahoo.imageset/Contents.json": {
+      "bytes": 215,
+      "executable": false,
+      "sha256": "219a9e1a60b8e2ace735a63865404a32fc0758b3d98cb7a7544b3c56ad4aa530"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/EmailProviderYahoo.imageset/mark.png": {
+      "bytes": 1346,
+      "executable": false,
+      "sha256": "0fdefe26bac6a6b0b06fe67984582f887af70b7da25d6cb1b401f9074db58338"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration001.imageset/Contents.json": {
+      "bytes": 153,
+      "executable": false,
+      "sha256": "ce453cd8f752372ffac963cdd0d8d0dcf559438c1411df18b503ff6d6602373d"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration001.imageset/forum-001.jpg": {
+      "bytes": 324478,
+      "executable": false,
+      "sha256": "6e8287cc11e29dcff41b352d6e4ceda660575d5434c1b34e46cfb8bbc24bac9e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration002.imageset/Contents.json": {
+      "bytes": 153,
+      "executable": false,
+      "sha256": "79077f0395467bb1503ad41eb62dee5432955d187e30458b16906dd3c5aeb2af"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration002.imageset/forum-002.jpg": {
+      "bytes": 14011,
+      "executable": false,
+      "sha256": "762715d7a3abbdbb9ac2f496e43478a5d32f4a1837d6b7bbb2fa60c1ead085c4"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration003.imageset/Contents.json": {
+      "bytes": 153,
+      "executable": false,
+      "sha256": "745d75fae07886e7f7ceca2f50fa21bcd227a3fc12f0511a6a349e61a1fd949b"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration003.imageset/forum-003.jpg": {
+      "bytes": 18148,
+      "executable": false,
+      "sha256": "3d2afea04756d401af68e8f7661ba71bdd679b82072cf80ed483e29a75a0b95f"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration004.imageset/Contents.json": {
+      "bytes": 153,
+      "executable": false,
+      "sha256": "31116453bb171ce200fc3b76f583349768a831bf5685b605504e364d6e8cf109"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration004.imageset/forum-004.jpg": {
+      "bytes": 20417,
+      "executable": false,
+      "sha256": "88cd7a4dbf8f4d334fabe19a7bc8bb512e0af14fb8bb409ec3faa04a8e45ba29"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration005.imageset/Contents.json": {
+      "bytes": 153,
+      "executable": false,
+      "sha256": "2aac2c34a257adcbbfe8792aa6940dab2edfef90caba7ad841e7b0b10b9b1563"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration005.imageset/forum-005.jpg": {
+      "bytes": 41873,
+      "executable": false,
+      "sha256": "82e89647191ecd0b10dc8c2c2d2f6e6d1a6448e14ecc81c284e48900ba572b34"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration006.imageset/Contents.json": {
+      "bytes": 153,
+      "executable": false,
+      "sha256": "e64ec5587d8464ae2f2a2799cb200ceb18c9e0134b25975ca90c5988369b1dd5"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration006.imageset/forum-006.jpg": {
+      "bytes": 53907,
+      "executable": false,
+      "sha256": "e6d0b8fc5e38815ecf768f81354a4d9e8a4529ec55a0d8158d08d1e70555d1a1"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration007.imageset/Contents.json": {
+      "bytes": 153,
+      "executable": false,
+      "sha256": "ab76cda59a1965b9839d8e4800c7ca1bb0bdf853077a92687cb791e7e36354fe"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration007.imageset/forum-007.jpg": {
+      "bytes": 38508,
+      "executable": false,
+      "sha256": "d9934b59d1e530da94d5fb91788fb1b0022e6d58ad63430063fef0ea2b13cf76"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration008.imageset/Contents.json": {
+      "bytes": 153,
+      "executable": false,
+      "sha256": "17a323f9eed68792bd50aa204788c07e00e9dc218e7fedcddca27a4d69df601e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/ForumIllustration008.imageset/forum-008.jpg": {
+      "bytes": 54246,
+      "executable": false,
+      "sha256": "1c69585904f00d218b722fda36decf7a6e9df5ef0e9cc8766b0077d7c957e28f"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/LaunchBackground.colorset/Contents.json": {
+      "bytes": 667,
+      "executable": false,
+      "sha256": "640286859614912d4a9a5b193ce500c287cab2782fe81e4d675fe198546beefb"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait001.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "f9a1d4ca2b65db0b1e4419966c75c1fbb1423fbe3eaa7db28da3de171fe53a9f"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait001.imageset/portrait-001.jpg": {
+      "bytes": 132451,
+      "executable": false,
+      "sha256": "2fa35ac59a1e946d4ac22f1321afe48b1641abbe6f2a4abba95df8c248eac801"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait002.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "01f54778b0e3fbb07ab06f44f67132dccde73c6e66ef0ae50dda326f6bca2a86"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait002.imageset/portrait-002.jpg": {
+      "bytes": 123161,
+      "executable": false,
+      "sha256": "1f2f36f4052b9d71c391aded4ad80ad2739846663b1e4df616eb591e2ebbb68e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait003.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "f984c2ad228028fe9b1cf611c9dcbe0f97a7ed0e3b226c859ace55e2d4118ba7"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait003.imageset/portrait-003.jpg": {
+      "bytes": 130365,
+      "executable": false,
+      "sha256": "ac64a844a4d53bae8b104fa6757911d123949b9d7650f40c4c21c0bd4f51c169"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait004.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "f6e9226d2b10a8139d662fdb6e718011a45b3a62723a161e1eb5322793923a10"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait004.imageset/portrait-004.jpg": {
+      "bytes": 165014,
+      "executable": false,
+      "sha256": "138da0e06976553112cb1e925e00cbad0d530dea7fc5decf4cb8fff57fc4a55a"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait005.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "ae3cf1a4161081d42519092a972e4ae5fff9f76a6a34ed66b38910cfe644e6a0"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait005.imageset/portrait-005.jpg": {
+      "bytes": 123024,
+      "executable": false,
+      "sha256": "bf609724edc6d7c3010e2a3b43b9d987479c114f6f8bfe02f44746737f5c1f0c"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait006.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "df7b37fed634fa8feeb1c3eb9f01478f40d652cef38fed1636348dfd1818b503"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait006.imageset/portrait-006.jpg": {
+      "bytes": 160044,
+      "executable": false,
+      "sha256": "bd443c426a900f002818647f01966207388baabf644e8cfebe1a71567f138ab3"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait007.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "801cb2914a6e885223e80477fb00c5bec3101c7e131c684b51fc16ff2cfc70eb"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait007.imageset/portrait-007.jpg": {
+      "bytes": 158402,
+      "executable": false,
+      "sha256": "205a99277b11e0018674da3ab25ba6e0f372da2e6ede35c29aea94aa4c9acd0e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait008.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "3c35f6fb138990d68492c5cab4447cb1b2e0e23a23ae1909b84abcc3b5faa0cd"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait008.imageset/portrait-008.jpg": {
+      "bytes": 154617,
+      "executable": false,
+      "sha256": "402c712fb8d13e9d28288f98b74ef7230bea5571282f414b81444723828d053b"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait009.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "bb57b9a133a2c73ac8d83a3b0a0d74806fd46237d38c72ea979a59f64fb5d75b"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait009.imageset/portrait-009.jpg": {
+      "bytes": 130339,
+      "executable": false,
+      "sha256": "45dc8f176a04f14838d0ec8d2cfb2c84994200e84ac05f20f636da6f30e4d031"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait010.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "e24029916446db4ce31a56d5ebfbd3270ebbf537e103528cf4667ee066185533"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait010.imageset/portrait-010.jpg": {
+      "bytes": 143813,
+      "executable": false,
+      "sha256": "76e8768d68029eae54b6bd20ae3356f89641c30324f74c1dc2fe63852af662ca"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait011.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "bd68c4336689679b927e542dbc3877259c581f0002064b87ede0647870ad6fa1"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait011.imageset/portrait-011.jpg": {
+      "bytes": 149229,
+      "executable": false,
+      "sha256": "f84437328d4571a9b1271804572f6e6060bfdc1e14f0468675894ba7d263670e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait012.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "676b7c75be66cf90802d0235255617748b5076d2c51e59ad180a62f96af152f0"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait012.imageset/portrait-012.jpg": {
+      "bytes": 180748,
+      "executable": false,
+      "sha256": "2e8370eb05fcff0cd9565408fc698dd404c461f4b950bd076bc2bd82d651008e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait013.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "04acc16a4d098c78a2d93ca329214323bb9277fdb17fb612d895d43b0bed2e1e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait013.imageset/portrait-013.jpg": {
+      "bytes": 165758,
+      "executable": false,
+      "sha256": "d788928b3b6aa15d8969894a0750dc0a4d449f61b9e9442f88833ec81b52043e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait014.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "67c052497f4c85fcebb21e4d337b12db214d7d67e60b40ca857dc70f28714cae"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait014.imageset/portrait-014.jpg": {
+      "bytes": 165921,
+      "executable": false,
+      "sha256": "2459838a1113dc2ee3738b62971bde3ca1b9b95d2b99bbf748721655e676bedb"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait015.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "8cde55f98916f2a3c51de540478491fd7b7bf817ad1f485007123362382f60f9"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait015.imageset/portrait-015.jpg": {
+      "bytes": 174279,
+      "executable": false,
+      "sha256": "6a84786e887b205dffe7b8bef0c625b88509b57e1e06acdea2d8ac2269562ed4"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait016.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "2e2473baeb94279f503dc8fe6313a49cae99acf28ab4bade48993c440cc82759"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait016.imageset/portrait-016.jpg": {
+      "bytes": 136694,
+      "executable": false,
+      "sha256": "3fc12195b4125567df7f6502209382ea55fa3289ead28cf3acd658f11d87e096"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait017.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "fe90f7aa71edf550f97c4a3239a6e4b34d781ad636c8466738e64a816992d34e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait017.imageset/portrait-017.jpg": {
+      "bytes": 169818,
+      "executable": false,
+      "sha256": "439f40d9d6f5a1b484b7f9740ec8ec23c920640225e71a92b34ff19d2edec3e7"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait018.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "67e390adf5d86d0ecc45b3c27b33a50d844d79b4018d9d87fb14f183a79313a8"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait018.imageset/portrait-018.jpg": {
+      "bytes": 143846,
+      "executable": false,
+      "sha256": "27018141291fd9fd3cac5399e3f6f17bd6331d44cb604b3ba30af5e30fd873a5"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait019.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "e3fafef1da6354a5ad8d88e64b33a9666936b54060ebf3e4a06f8cf3d2632391"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait019.imageset/portrait-019.jpg": {
+      "bytes": 138435,
+      "executable": false,
+      "sha256": "03f83f088256eee521ac1f0c91290aea13fec5a55019acd2782ec9e8bae98acb"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait020.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "58073d3a373b831cae5ebf2f3312f67a7f4305af37a79830e09b7bffd30d0af5"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait020.imageset/portrait-020.jpg": {
+      "bytes": 140500,
+      "executable": false,
+      "sha256": "b8b227c9a11b592b082571c8dd01c094d9c5cb9200b0563c7074290729c2d1ce"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait021.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "fa91485da44fefccf31d2f23343f8e85e6abf94fef20b80c6e0df9b300442afd"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait021.imageset/portrait-021.jpg": {
+      "bytes": 133488,
+      "executable": false,
+      "sha256": "450f63c9050f19f7978d2afc454bc0104165ad140a38b9ace37a453b56fc3e54"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait022.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "13fcaf95cf1e2b9f556b3197a5c4d4f68d743d3b9912877aa41fc46ca2a111c9"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait022.imageset/portrait-022.jpg": {
+      "bytes": 123663,
+      "executable": false,
+      "sha256": "943eeab759db89794ea5b53580d2ca6bd4bae28e2a07048e18e95ebfd11e963a"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait023.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "f3dc8854340a37cddae1aa8b2855b2a67fc2a9be50722ebe919ed8202d1be64e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait023.imageset/portrait-023.jpg": {
+      "bytes": 159075,
+      "executable": false,
+      "sha256": "9c41bd47e6883258c42de1643969ec62398f36fa863b2d4a62f45d2fdf6a1911"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait024.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "6b1e945a60e1bb847437ff9f320950c5639dda8a4e521557759214f2da60e9de"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait024.imageset/portrait-024.jpg": {
+      "bytes": 164429,
+      "executable": false,
+      "sha256": "9ac7adfda6046a3e2ade0700f2625e8034606a87a58adf1804f78dde538dd39d"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait025.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "b586b0950694666776965366d7fbda477282cd3562ab1f0a0781a233ac2f6ef8"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait025.imageset/portrait-025.jpg": {
+      "bytes": 146785,
+      "executable": false,
+      "sha256": "de75b5cbafae63ef4e4717725a3c942d6d2ed210b223351a03fc498895bc443f"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait026.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "3bda3c924775154b379b755cb0470d9acbc61951e12f5ad8309c2949561cc282"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait026.imageset/portrait-026.jpg": {
+      "bytes": 138180,
+      "executable": false,
+      "sha256": "755c2f8881d58667d827100c5e68367f3d323fb356046a9948883c887a679437"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait027.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "b294f6ea44ae2ff514bb3b54d534feffa27107732a7647aad0da47eecacdaa1a"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait027.imageset/portrait-027.jpg": {
+      "bytes": 139677,
+      "executable": false,
+      "sha256": "4d771a49a49527ec42aafbcb04f5af8a5667c9e893afec23877b9ea37ae75289"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait028.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "932d9b7b3c7974e5d31cb2e2e31f8b1e9a4ee2929b9277106be44f4ae387a305"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait028.imageset/portrait-028.jpg": {
+      "bytes": 125989,
+      "executable": false,
+      "sha256": "17ad2b5bcad5298ff6256249f6df86a0ef5de22bb0340402b638044b46283a10"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait029.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "eb198ffa42f38ad7d78335cd4a76ae69c7acf12730ff735225a43ad988636bab"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait029.imageset/portrait-029.jpg": {
+      "bytes": 144597,
+      "executable": false,
+      "sha256": "c60734eee47dd4ada46abed2b81a5a10e2c2502879be288e8bb6a2ecc33c7f7d"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait030.imageset/Contents.json": {
+      "bytes": 156,
+      "executable": false,
+      "sha256": "d53368fb785985dc64287162163467bf440a36c83f11f1936591c1c66c0d0bd0"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/MemberPortrait030.imageset/portrait-030.jpg": {
+      "bytes": 134781,
+      "executable": false,
+      "sha256": "272babf1700df016026182daf43c253907171d68c25374fec516978475098282"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierClaro.imageset/Contents.json": {
+      "bytes": 276,
+      "executable": false,
+      "sha256": "1ba0cbc41a79a926c4e03ce764f8986ef2de5264a41f5163b483cae64a97f9d4"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierClaro.imageset/OriginalCarrierClaro.svg": {
+      "bytes": 4540,
+      "executable": false,
+      "sha256": "108b36ab764989db7f006a8277b675c125b93fcef4c135482485b7e9403299c0"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierMovistar.imageset/Contents.json": {
+      "bytes": 279,
+      "executable": false,
+      "sha256": "c128a97bab03dc644dab1d1643fc087d344d6a0243c9df6cef94efcbf1ae5c6b"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierMovistar.imageset/OriginalCarrierMovistar.svg": {
+      "bytes": 1580,
+      "executable": false,
+      "sha256": "44bd098e276c22c979644bc5bab27d93a8fd4beab82fb83c74902db271c4f066"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierO2.imageset/Contents.json": {
+      "bytes": 273,
+      "executable": false,
+      "sha256": "045ebf62ae61631a5a4012622ef438265da62fe39c86e97bf311dbe42892f95e"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierO2.imageset/OriginalCarrierO2.svg": {
+      "bytes": 2713,
+      "executable": false,
+      "sha256": "cf160abc6934e19a569bba70cda163def1a1ae0e863bad6cab5b509096f89584"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierTigo.imageset/Contents.json": {
+      "bytes": 275,
+      "executable": false,
+      "sha256": "9f163cdc855527807a8993e9c4c412909515fe7199889a64e7d9ed746e89da52"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierTigo.imageset/OriginalCarrierTigo.svg": {
+      "bytes": 1527,
+      "executable": false,
+      "sha256": "dbf5ab0b9c97c37ce33e7480916496e709d2c29408c01f611ab0d7ee7ddd6eea"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierVivo.imageset/Contents.json": {
+      "bytes": 275,
+      "executable": false,
+      "sha256": "716582ca477799f2453892093c9560493e728d3033d5e42411251ad85c2ee772"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierVivo.imageset/OriginalCarrierVivo.svg": {
+      "bytes": 1823,
+      "executable": false,
+      "sha256": "e670205a838a9504632ae7ea45d04040568688a35263e51475ba45fae9d76d4d"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierVodafone.imageset/Contents.json": {
+      "bytes": 279,
+      "executable": false,
+      "sha256": "e02f9e6ec324a8746e9cd3b717f35a94dbeadc133f88411990c4bca6786ae9ed"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/OriginalCarrierVodafone.imageset/OriginalCarrierVodafone.svg": {
+      "bytes": 3641,
+      "executable": false,
+      "sha256": "1a7227dcaef15e20474ba201faafa27c646a0ba87d28066a079d8e304b46de94"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/XenForoMark.imageset/Contents.json": {
+      "bytes": 154,
+      "executable": false,
+      "sha256": "1e98aefcf63ff7b68dbb88fea56719e19bfd3319ae40081beadb7fa2f1d9bc85"
+    },
+    "apple/Basstok/Resources/Assets.xcassets/XenForoMark.imageset/mark.png": {
+      "bytes": 432,
+      "executable": false,
+      "sha256": "071175307a5a0be7888cf1c9ff81379ebe0dde7ce3a0e8fc702ca25da917a9e7"
+    },
+    "apple/Basstok/Resources/Basstok.entitlements": {
+      "bytes": 644,
+      "executable": false,
+      "sha256": "f5a65aaa7384afa90cea1576d1cab41f5e76beb6fff845fff256d7a36c5cac3d"
+    },
+    "apple/Basstok/Resources/Info.plist": {
+      "bytes": 3289,
+      "executable": false,
+      "sha256": "787ac30967ab8f28a2621105dd0dc51e9d31cea05364f6215a22a39493a8ab1a"
+    },
+    "apple/Basstok/Resources/InfoPlist.xcstrings": {
+      "bytes": 5687,
+      "executable": false,
+      "sha256": "d6ef39d1c7d0e92ba153785f5502678a420b3714c26d62da74a1a7b7330f81de"
+    },
+    "apple/Basstok/Resources/Localizable.xcstrings": {
+      "bytes": 3720813,
+      "executable": false,
+      "sha256": "0f5ea1c0c030cd3b37c1a59a5b00faa9d144372522514e3b68786f2722b31bd5"
+    },
+    "apple/Basstok/Resources/MediaEditor-LICENSE.txt": {
+      "bytes": 1160,
+      "executable": false,
+      "sha256": "b1b292febe24acaa54c53cd9ffe2b2130d36efb32e564c28dd0790c0ecd87cbe"
+    },
+    "apple/Basstok/Resources/OriginalCarrierIconLicense.txt": {
+      "bytes": 2339,
+      "executable": false,
+      "sha256": "8bb165d77e592ff1cd64b07607a96214e88d892d88439ba5d483cef05843ae8e"
+    },
+    "apple/Basstok/Resources/PhoneDependencyNotices.txt": {
+      "bytes": 69575,
+      "executable": false,
+      "sha256": "b4e81f82a00e9a9d254476086ff31a858738068f32c8b02b7f432253ef9ca1e3"
+    },
+    "apple/Basstok/Resources/Policies.json": {
+      "bytes": 19811,
+      "executable": false,
+      "sha256": "93418ae01895d6f1163c9119cde35950a21945414cef10cbb7a5a15bc2ce5da6"
+    },
+    "apple/Basstok/Resources/PortraitNameCues.json": {
+      "bytes": 468501,
+      "executable": false,
+      "sha256": "7e19af4d0b45a5d367718bc5a08922057c89d935242b9488b8b8929b53ef263b"
+    },
+    "apple/Basstok/Resources/PrivacyInfo.xcprivacy": {
+      "bytes": 7543,
+      "executable": false,
+      "sha256": "ec195d654937c77b469ec1e833c66d3be7cdbc17be35b3a4d06bfbbfa79079a4"
+    },
+    "apple/BasstokShare/BasstokShare.entitlements": {
+      "bytes": 304,
+      "executable": false,
+      "sha256": "39584f3fe9fb5225597fa7e75134aef0532cf31a97c9f506779854b315c9eba6"
+    },
+    "apple/BasstokShare/Info.plist": {
+      "bytes": 1900,
+      "executable": false,
+      "sha256": "5f262e8a6534b084cdbf588c8cc7b47b42d555e83e59632480f18692f03fa9f7"
+    },
+    "apple/BasstokShare/PrivacyInfo.xcprivacy": {
+      "bytes": 614,
+      "executable": false,
+      "sha256": "8101686df6a51675a2b2f034ba8f82ecd90f81df05785425f79d1df96d37e8a2"
+    },
+    "apple/BasstokShare/ShareViewController.swift": {
+      "bytes": 2897,
+      "executable": false,
+      "sha256": "5497f86d4cfb63ebc5e8ddbb2924aa3aea13307b157d4d7e020066de552f8733"
+    },
+    "apple/CarrierIconsSource/TelefonicaMistica/LICENSE": {
+      "bytes": 1099,
+      "executable": false,
+      "sha256": "24009d0a7e7e7c3c8eab186c773da5749c36d7893f96d830ef5f6844be029709"
+    },
+    "apple/Packages/ZIPFoundation/LICENSE": {
+      "bytes": 1105,
+      "executable": false,
+      "sha256": "93a5b6f4c4fcfbca71aaf17f5758d249cf205d5d1c237becc37f14e43af09f6b"
+    },
+    "apple/Packages/ZIPFoundation/Package.swift": {
+      "bytes": 696,
+      "executable": false,
+      "sha256": "cd71edbd530c295e7c0a9ad622285497cd884813c4ca80be51d52540e0d092c5"
+    },
+    "apple/Packages/ZIPFoundation/Package@swift-5.9.swift": {
+      "bytes": 811,
+      "executable": false,
+      "sha256": "5070e59775981c42b278f7b5893d1837890e57a3b4fe25cbfa785e697f35b94b"
+    },
+    "apple/Packages/ZIPFoundation/Sources/CZLib/module.modulemap": {
+      "bytes": 356,
+      "executable": false,
+      "sha256": "1d6577e0f4ac0ce32cd158f426e0a337a777e8e1722bd51330514b98877a200f"
+    },
+    "apple/Packages/ZIPFoundation/Sources/CZLib/shim.h": {
+      "bytes": 795,
+      "executable": false,
+      "sha256": "1d3b804c8ff494bbd1305ddd5e3290e24397694b1d241bc43efa98cce4e66cb2"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+BackingConfiguration.swift": {
+      "bytes": 6396,
+      "executable": false,
+      "sha256": "d9ebf96a0080d2b79207f85bcd3e46812baa94e35d35ea66114153fd4dc5f49d"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+Deprecated.swift": {
+      "bytes": 739,
+      "executable": false,
+      "sha256": "1824adfa6e318fcdcc5c43431633ed42c4de845f3d8575807b24bc626addc63e"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+Helpers.swift": {
+      "bytes": 17351,
+      "executable": false,
+      "sha256": "2b660b56fcdc8a57de59b6ae0527894dfe2cd895a5037795f827763ea56be6c8"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+MemoryFile.swift": {
+      "bytes": 6151,
+      "executable": false,
+      "sha256": "c480fa8e999604787bebfba3ae5eb9e0dea0b8bced7063c93f853f252d4828a7"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+Progress.swift": {
+      "bytes": 2334,
+      "executable": false,
+      "sha256": "c8b26546f4183d127bb5fca7612cb87b18253d4a1788cbc0dd222280e7e1b9bf"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+Reading.swift": {
+      "bytes": 6726,
+      "executable": false,
+      "sha256": "14f4c1c9ffbe45fb4618625be15105507010110680e7e4a90c9061e222ec8b03"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+ReadingDeprecated.swift": {
+      "bytes": 1129,
+      "executable": false,
+      "sha256": "a5036f209dc6609c17adf64cdd1682cd6fc319f405e709a147cea087172a6dfe"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+StrictReading.swift": {
+      "bytes": 11944,
+      "executable": false,
+      "sha256": "faa7dce8df023108428a92f9f22ce39959cd1c1e23b58c979ca6abcc0eda2760"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+Writing.swift": {
+      "bytes": 19248,
+      "executable": false,
+      "sha256": "6081d702339396741e85e0b430f66b5f3c4443e2e13164e69758857429fd5996"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+WritingDeprecated.swift": {
+      "bytes": 2477,
+      "executable": false,
+      "sha256": "2f2046af246e02648db773e3e36133a96e7ab4a72942f39a87e6e29ddf51310b"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive+ZIP64.swift": {
+      "bytes": 7698,
+      "executable": false,
+      "sha256": "21465808aa72245ecf5e1c69231d187a133d0a86f180148828de86431fce424a"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Archive.swift": {
+      "bytes": 19635,
+      "executable": false,
+      "sha256": "91a00939b0b0145fb2cb647e193a8ba81b2b6c1444510e670c7af59dc4ffb387"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Data+Compression.swift": {
+      "bytes": 18605,
+      "executable": false,
+      "sha256": "811b3702581848ddbfee789b37bdc17f0036888a55ed1c6dd09e51af1313672f"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Data+CompressionDeprecated.swift": {
+      "bytes": 1410,
+      "executable": false,
+      "sha256": "b76157d54942ae30f9e6b3a460222725602e6f60cdf8f51020d511e04674347a"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Data+Serialization.swift": {
+      "bytes": 4751,
+      "executable": false,
+      "sha256": "0582aa3a7f58bf20b214eabfd6f7c41b78684780b5dbea663e09025d829bbd82"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Date+ZIP.swift": {
+      "bytes": 3197,
+      "executable": false,
+      "sha256": "88edc8e6b839309df32f03b5a387cff4ba3f5151be4cf154b33810d7e235d02f"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Entry+Serialization.swift": {
+      "bytes": 10500,
+      "executable": false,
+      "sha256": "31b5f2a1b9e91b9f4dd0ee3dedefaa3f3b0efafb96e6d3815a6b3c2dbd34c87f"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Entry+ZIP64.swift": {
+      "bytes": 6379,
+      "executable": false,
+      "sha256": "ec1664c6ad88acb387344fe8faf3159641476feb99c75a5d47e1a11bc81636dd"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Entry.swift": {
+      "bytes": 17698,
+      "executable": false,
+      "sha256": "7e574ab2929468ed00a1a93b816a3dff252354828e54aed4c26f436e284b422a"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/FileManager+ZIP.swift": {
+      "bytes": 18826,
+      "executable": false,
+      "sha256": "e299de3ad3615a315ee033169fbbb965bab8f0256f36b7acd101f71ce9b947e4"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/FileManager+ZIPDeprecated.swift": {
+      "bytes": 603,
+      "executable": false,
+      "sha256": "dbc4082819be0af06e942396152d584e010740b798da2ead51117e3094fbcd4e"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/Resources/PrivacyInfo.xcprivacy": {
+      "bytes": 599,
+      "executable": false,
+      "sha256": "9a2f930cedb8d58309a581b9bf9bf3673685ec02ae2197d9f1c56828b718dffd"
+    },
+    "apple/Packages/ZIPFoundation/Sources/ZIPFoundation/URL+ZIP.swift": {
+      "bytes": 929,
+      "executable": false,
+      "sha256": "89f4a8cb15a21ac1cb55d0c5f251546d254abe8a7f4aab0645a4470e57052206"
+    },
+    "apple/Packages/ZIPFoundation/VENDORING.md": {
+      "bytes": 4608,
+      "executable": false,
+      "sha256": "16c686fbf5ff557f9bcfb2ae1d7e8c3f8ff477c27d385cd6e7602a5eb452be1d"
+    },
+    "apple/Packages/ZIPFoundation/patches/basstok-strict-reading.patch": {
+      "bytes": 25697,
+      "executable": false,
+      "sha256": "934a2b8208e7b06d94a405d335e3f9527efe223af36442e075068580487b53a1"
+    },
+    "apple/Packages/ZIPFoundation/upstream-files.sha256": {
+      "bytes": 2888,
+      "executable": false,
+      "sha256": "e205597f0dd02babb339e973f5550999b81e543b63d2c2fa0e7f7c7f5b015009"
+    },
+    "apple/Packages/ZIPFoundation/vendored-files.sha256": {
+      "bytes": 3107,
+      "executable": false,
+      "sha256": "072d08279643ca0365f35dd1888bd5e74bea4f1332cde55ef7c327fe2c92706f"
+    },
+    "apple/Phone.xcconfig": {
+      "bytes": 976,
+      "executable": false,
+      "sha256": "3e5cf8e22b38cf23ebabfe3bf6879cc6f9f1858e4d412d04fd79c5e56af90ca2"
+    },
+    "docs/openapi.json": {
+      "bytes": 1418444,
+      "executable": false,
+      "sha256": "0783f02cb27912e0d226be9a0fc9edcd1a90a97ca165224c5fd92c75db3e2315"
+    },
+    "native/numbering/CMakeLists.txt": {
+      "bytes": 9566,
+      "executable": false,
+      "sha256": "789e4c78d5cf8362b27f6d304e81f184ff6e60ba59cf5ca76e991bdcbcf5725a"
+    },
+    "native/numbering/abseil-gcc-ubsan.patch": {
+      "bytes": 1610,
+      "executable": false,
+      "sha256": "4a1c526b34b5e387530dba52b8296626d9e787eb72ac0b2eac35a90218fd1b7e"
+    },
+    "native/numbering/dependencies.json": {
+      "bytes": 2075,
+      "executable": false,
+      "sha256": "3939d6b04fc45761598b8d88ddbd4d0e013dd8a63484f1c96004c055afa47d81"
+    },
+    "native/numbering/generate_metadata.py": {
+      "bytes": 6131,
+      "executable": false,
+      "sha256": "f844c05862a145e9304fe6bb016900a54d64dbdf43917a183aa283cb9b21ece3"
+    },
+    "native/numbering/libphonenumber-empty-append.patch": {
+      "bytes": 484,
+      "executable": false,
+      "sha256": "ab1af1b56191a07d60396ba685c8f055047a588155333afdd5e97f5a3d881b06"
+    },
+    "native/numbering/metadata_tables.h": {
+      "bytes": 531,
+      "executable": false,
+      "sha256": "00b758d6025ee63ae9c8472482d4402794fd56d988cb958218e1d65abebc6fde"
+    },
+    "native/numbering/numbering.cpp": {
+      "bytes": 13375,
+      "executable": false,
+      "sha256": "e8164fbd239beb84e2394f0985a18ad2ef631343d23c903d508b653adb0ae69d"
+    },
+    "native/numbering/numbering.h": {
+      "bytes": 2110,
+      "executable": false,
+      "sha256": "470fd6bf8d544d541df3776c7f1001aa3d6bc2d3eeaa3dfd49530db26bc2ccc9"
+    },
+    "native/phone/CMakeLists.txt": {
+      "bytes": 3317,
+      "executable": false,
+      "sha256": "5ca4629330beabb5b23fac32568c488cbb94ada11705188f31c141f98039bea9"
+    },
+    "native/phone/dependencies.json": {
+      "bytes": 1007,
+      "executable": false,
+      "sha256": "e767989f5d1b821e514c99eada557f7f338ec7ffaeb767dbd1265d2427222a0a"
+    },
+    "native/phone/endpoint.c": {
+      "bytes": 38835,
+      "executable": false,
+      "sha256": "7ca4a51636c45494049acc74c8643cc39a2237878a31ff30752b938f1737c957"
+    },
+    "native/phone/endpoint.h": {
+      "bytes": 2373,
+      "executable": false,
+      "sha256": "7d09ce560b968b87f9d6948b500ad7674ba534ad16acdaa0b1673e5580c1e5d6"
+    },
+    "native/phone/patches/baresip-mandatory-sdes.patch": {
+      "bytes": 4791,
+      "executable": false,
+      "sha256": "869441f6626566c5a059428ff099bb4ad87af4faa9adc1eb44f275a2f7ce3412"
+    },
+    "native/phone/patches/libre-single-flow.patch": {
+      "bytes": 28213,
+      "executable": false,
+      "sha256": "006e7a23a63c22383f83930e681da22ec465cbf1eb5571ad3761bfb9a430b058"
+    },
+    "scripts/build_numbering.py": {
+      "bytes": 4754,
+      "executable": false,
+      "sha256": "c44d556360e89f9c299890b7feabcc51b3890035d7cdbf45ac1a1d66d7ee4309"
+    },
+    "scripts/build_phone_dependencies.py": {
+      "bytes": 17886,
+      "executable": false,
+      "sha256": "0b85aa6161b49d46455ce112207fd6745ac5506ed310b5ae92151b887da31c0a"
+    }
+  },
+  "schema": 1,
+  "source_sha256": "7fa84a65832c0692eb4a34f7d1ec35185d06a8244c7b44a2a8370c8334542b39",
+  "status": "licensed"
+}

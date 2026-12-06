@@ -1,0 +1,23 @@
+{
+  "openssl": {
+    "version": "3.5.8",
+    "url": "https://github.com/openssl/openssl/releases/download/openssl-3.5.8/openssl-3.5.8.tar.gz",
+    "sha256": "a8f84a39918ec6415ce765d9b429d313ba97b8143169c172e734b9514464f5b2",
+    "checksum_source": "https://github.com/openssl/openssl/releases/download/openssl-3.5.8/openssl-3.5.8.tar.gz.sha256",
+    "license": "LICENSE.txt"
+  },
+  "re": {
+    "version": "4.11.0",
+    "revision": "ceefe9ff499aa1bcfb6255aff1737434dd385322",
+    "url": "https://codeload.github.com/baresip/re/tar.gz/ceefe9ff499aa1bcfb6255aff1737434dd385322",
+    "sha256": "a74a96cddb0284261dcdb6ca7728dd1609549e576075fa192f289e1abf523faa",
+    "license": "LICENSE"
+  },
+  "baresip": {
+    "version": "4.11.0",
+    "revision": "3d30821f099925d24167f8a99e93ba4d1be98599",
+    "url": "https://codeload.github.com/baresip/baresip/tar.gz/3d30821f099925d24167f8a99e93ba4d1be98599",
+    "sha256": "148d0c743a71af19a436dba17c5d33a881e1c5e250ab100cf6b4729f0c7aa82c",
+    "license": "LICENSE"
+  }
+}

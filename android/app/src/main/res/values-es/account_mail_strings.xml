@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_mail_read_failed">No se pudo cargar la configuración de correo.</string>
+    <string name="account_mail_browser_failed">No se pudo abrir la página de inicio de sesión.</string>
+    <string name="account_mail_signin_unconfirmed">El inicio de sesión aún no se ha confirmado. Comprueba su estado antes de volver a intentarlo.</string>
+    <string name="account_mail_finish_browser">Termina de iniciar sesión en el navegador.</string>
+    <string name="account_mail_connected_receiving">Cuenta de recepción conectada</string>
+    <string name="account_mail_connected_sending">Cuenta de envío conectada</string>
+    <string name="account_mail_open_email">Abrir Correo</string>
+    <string name="account_mail_other_pending">Termina o cancela primero el inicio de sesión pendiente con el proveedor.</string>
+    <string name="account_mail_continue_browser">Continuar el inicio de sesión</string>
+    <string name="account_mail_check">Comprobar el inicio de sesión</string>
+    <string name="account_mail_cancel_signin">Cancelar el inicio de sesión</string>
+    <string name="account_mail_provider_unavailable">Este proveedor no permite iniciar sesión en el navegador en este momento.</string>
+    <string name="account_mail_provider_read_disclosure">Permite que Basstok lea el correo en la pantalla de consentimiento de tu proveedor. El envío es opcional.</string>
+    <string name="account_mail_also_send">Enviar también desde esta dirección</string>
+    <string name="account_mail_signin_start_failed">No se pudo iniciar la sesión. Comprueba su estado antes de volver a intentarlo.</string>
+    <string name="account_mail_signin">Iniciar sesión con %1$s</string>
+    <string name="account_mail_receiving">Recibir correo</string>
+    <string name="account_mail_sending">Enviar correo</string>
+    <string name="account_mail_smtp_disclosure">Usa la configuración SMTP cifrada de tu proveedor. La configuración comprueba el remitente sin enviar ningún correo.</string>
+    <string name="account_mail_imap_disclosure">Conecta la cuenta para copiar las carpetas compatibles salvo Correo no deseado y seguir comprobando si hay mensajes nuevos. Usa IMAP cifrado y una contraseña de aplicación si tu proveedor la ofrece.</string>
+    <string name="account_mail_find_settings">Buscar configuración del servidor</string>
+    <string name="account_mail_save_unconfirmed">No se confirmó que se guardaran los cambios. Comprueba la conexión antes de volver a intentarlo.</string>
+    <string name="account_mail_connect">Conectar</string>
+    <string name="account_mail_smtp_server">Servidor SMTP</string>
+    <string name="account_mail_imap_server">Servidor IMAP</string>
+    <string name="account_mail_app_password">Contraseña de aplicación o contraseña</string>
+</resources>

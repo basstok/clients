@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_mail_read_failed">Die E-Mail-Einstellungen konnten nicht geladen werden.</string>
+    <string name="account_mail_browser_failed">Die Anmeldeseite konnte nicht geöffnet werden.</string>
+    <string name="account_mail_signin_unconfirmed">Die Anmeldung wurde noch nicht bestätigt. Prüfe den Status, bevor du es erneut versuchst.</string>
+    <string name="account_mail_finish_browser">Schließe die Anmeldung im Browser ab.</string>
+    <string name="account_mail_connected_receiving">Empfangskonto verbunden</string>
+    <string name="account_mail_connected_sending">Versandkonto verbunden</string>
+    <string name="account_mail_open_email">E-Mail öffnen</string>
+    <string name="account_mail_other_pending">Schließe zuerst die ausstehende Anmeldung beim Anbieter ab oder brich sie ab.</string>
+    <string name="account_mail_continue_browser">Anmeldung fortsetzen</string>
+    <string name="account_mail_check">Anmeldung prüfen</string>
+    <string name="account_mail_cancel_signin">Anmeldung abbrechen</string>
+    <string name="account_mail_provider_unavailable">Die Browseranmeldung ist für diesen Anbieter nicht verfügbar.</string>
+    <string name="account_mail_provider_read_disclosure">Erlaube Basstok auf der Zustimmungsseite deines Anbieters, E-Mails zu lesen. Der Versand ist optional.</string>
+    <string name="account_mail_also_send">Auch von dieser Adresse senden</string>
+    <string name="account_mail_signin_start_failed">Die Anmeldung konnte nicht gestartet werden. Prüfe den Status, bevor du es erneut versuchst.</string>
+    <string name="account_mail_signin">Mit %1$s anmelden</string>
+    <string name="account_mail_receiving">E-Mail empfangen</string>
+    <string name="account_mail_sending">E-Mail senden</string>
+    <string name="account_mail_smtp_disclosure">Verwende die verschlüsselten SMTP-Einstellungen deines Anbieters. Beim Einrichten wird der Absender geprüft, ohne eine E-Mail zu senden.</string>
+    <string name="account_mail_imap_disclosure">Verbinde dein Konto, um unterstützte Quellordner außer Spam zu kopieren und weiterhin neue E-Mails abzurufen. Verwende verschlüsseltes IMAP und, sofern verfügbar, ein App-Passwort.</string>
+    <string name="account_mail_find_settings">Servereinstellungen suchen</string>
+    <string name="account_mail_save_unconfirmed">Das Speichern wurde nicht bestätigt. Prüfe die Verbindung, bevor du es erneut versuchst.</string>
+    <string name="account_mail_connect">Verbinden</string>
+    <string name="account_mail_smtp_server">SMTP-Server</string>
+    <string name="account_mail_imap_server">IMAP-Server</string>
+    <string name="account_mail_app_password">App-Passwort oder Passwort</string>
+</resources>

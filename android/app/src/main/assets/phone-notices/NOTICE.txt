@@ -1,0 +1,23 @@
+Basstok Android open-source notices
+
+baresip 4.11.0 (3d30821f099925d24167f8a99e93ba4d1be98599)
+https://github.com/baresip/baresip
+BSD 3-Clause; license follows.
+
+libre 4.11.0 (ceefe9ff499aa1bcfb6255aff1737434dd385322)
+https://github.com/baresip/re
+BSD 3-Clause; license follows.
+Basstok modifies libre with its single-flow TLS/SIP patch and pinned
+certificate verification. The source and patch are tracked with Basstok's
+native/phone dependency manifest.
+
+OpenSSL 3.5.8
+https://www.openssl.org
+Copyright 1998-2026 The OpenSSL Project Authors. All Rights Reserved.
+Apache License 2.0; license follows.
+
+Google Material Symbols (Rounded, 24 px), official vector artwork
+https://github.com/google/material-design-icons
+Upstream revision 10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7.
+Apache License 2.0; license follows. Basstok wraps the unchanged SVG paths in
+Android VectorDrawables, with theme-provided color and directional mirroring.

@@ -1,0 +1,1052 @@
+diff --git a/include/re_sip.h b/include/re_sip.h
+--- a/include/re_sip.h
++++ b/include/re_sip.h
+@@ -308,6 +308,25 @@
+ void sip_set_trace_handler(struct sip *sip, sip_trace_h *traceh);
+ 
+ 
++struct tcp_sock;
++
++struct sip_pinned_limits {
++	size_t message_bytes;
++	size_t send_queue_bytes;
++	uint32_t partial_timeout_ms;
++};
++
++int sip_accept_tls(struct sip *sip, struct tcp_sock *listener, struct tls *tls,
++		   const struct sip_pinned_limits *limits,
++		   sip_keepalive_h *closed, void *arg);
++int sip_pin_tls(struct sip *sip, const struct sip_msg *message,
++		const struct sip_pinned_limits *limits,
++		sip_keepalive_h *closed, void *arg);
++bool sip_is_pinned(const struct sip *sip);
++int sip_pinned_peer(const struct sip *sip, struct sa *local, struct sa *peer);
++void sip_pinned_close(struct sip *sip);
++
++
+ /* transport */
+ int  sip_transp_add(struct sip *sip, enum sip_transp tp,
+ 		    const struct sa *laddr, ...);
+diff --git a/src/sip/sip.h b/src/sip/sip.h
+--- a/src/sip/sip.h
++++ b/src/sip/sip.h
+@@ -16,6 +16,8 @@
+ 	struct hash *ht_udpconn;
+ 	struct hash *ht_conncfg;
+ 	struct dnsc *dnsc;
++	struct sip_conn *pinned;
++	bool pinned_mode;
+ 	struct stun *stun;
+ 	struct websock *websock;
+ 	char *software;
+@@ -72,6 +74,7 @@
+ 
+ typedef void(sip_transp_h)(int err, void *arg);
+ 
++void sip_transp_pinned_destroy(struct sip *sip);
+ int  sip_transp_init(struct sip *sip, uint32_t sz);
+ int  sip_transp_send(struct sip_connqent **qentp, struct sip *sip, void *sock,
+ 		     enum sip_transp tp, const struct sa *dst, char *host,
+diff --git a/src/sip/sip.c b/src/sip/sip.c
+--- a/src/sip/sip.c
++++ b/src/sip/sip.c
+@@ -70,6 +70,7 @@
+ 	mem_deref(sip->ht_strans);
+ 	mem_deref(sip->ht_strans_mrg);
+ 
++	sip_transp_pinned_destroy(sip);
+ 	hash_flush(sip->ht_conn);
+ 	mem_deref(sip->ht_conn);
+ 	hash_flush(sip->ht_conncfg);
+diff --git a/src/sip/request.c b/src/sip/request.c
+--- a/src/sip/request.c
++++ b/src/sip/request.c
+@@ -167,41 +167,26 @@
+-	struct sip_request *req = arg;
+-	struct mbuf *mbs  = NULL;
+-	struct mbuf *cont = NULL;
+-	int err;
+-
+-	if (!sa_isset(src, SA_ALL))
+-		return EINVAL;
+-
+-	mbuf_set_posend(mb, 0, 0);
+-	mbs = mbuf_alloc(256);
+-	if (!mbs)
+-		return ENOMEM;
+-
+-	err = req->sendh ? req->sendh(req->tp, src, dst, mbs, &cont,
+-				      req->arg) : 0;
+-	if (err)
+-		goto out;
+-
+-	mbuf_set_pos(mbs, 0);
+-	err  = mbuf_printf(mb, "%s %s SIP/2.0\r\n", req->met, req->uri);
+-	err |= mbuf_printf(mb, "Via: SIP/2.0/%s %J;branch=%s;rport\r\n",
+-			   sip_transp_name(req->tp), src, req->branch);
+-	err |= mbuf_write_mem(mb, mbuf_buf(mbs), mbuf_get_left(mbs));
+-	err |= mbuf_write_mem(mb, mbuf_buf(req->mb), mbuf_get_left(req->mb));
+-	if (cont) {
+-		err |= mbuf_write_mem(mb, mbuf_buf(cont), mbuf_get_left(cont));
+-		mem_deref(cont);
+-	}
+-
+-	if (err)
+-		goto out;
+-
+-	mb->pos = 0;
+-
+-out:
+-	if (err)
+-		mbuf_reset(mb);
+-
+-	mem_deref(mbs);
+-	return err;
+-}
++	struct sip_request *req = arg;
++	struct mbuf *cont = NULL;
++	int err;
++
++	if (!sa_isset(src, SA_ALL))
++		return EINVAL;
++
++	mbuf_set_posend(mb, 0, 0);
++	err  = mbuf_printf(mb, "%s %s SIP/2.0\r\n", req->met, req->uri);
++	err |= mbuf_printf(mb, "Via: SIP/2.0/%s %J;branch=%s;rport\r\n",
++			   sip_transp_name(req->tp), src, req->branch);
++	if (!err && req->sendh)
++		err = req->sendh(req->tp, src, dst, mb, &cont, req->arg);
++	if (err)
++		goto out;
++	err = mbuf_write_mem(mb, mbuf_buf(req->mb), mbuf_get_left(req->mb));
++	if (cont)
++		err |= mbuf_write_mem(mb, mbuf_buf(cont), mbuf_get_left(cont));
++	if (!err)
++		mb->pos = 0;
++out:
++	if (err)
++		mbuf_reset(mb);
++	mem_deref(cont);
++	return err;
++}
+@@ -651,7 +651,8 @@
+ 	if (!sip || !met || !uri || !route || !mb)
+ 		return EINVAL;
+ 
+-	if (pl_strcasecmp(&route->scheme, "sip"))
++	if (pl_strcasecmp(&route->scheme, "sip") &&
++	    (!sip->pinned_mode || pl_strcasecmp(&route->scheme, "sips")))
+ 		return ENOSYS;
+ 
+ 	req = mem_zalloc(sizeof(*req), destructor);
+@@ -683,7 +684,11 @@
+ 	req->resph = resph;
+ 	req->arg   = arg;
+ 
+-	if (tp != SIP_TRANSP_NONE) {
++	if (sip->pinned_mode) {
++		req->tp = SIP_TRANSP_TLS;
++		req->tp_selected = true;
++	}
++	else if (tp != SIP_TRANSP_NONE) {
+ 		req->tp = tp;
+ 	}
+ 	else if (!msg_param_decode(&route->params, "transport", &pl)) {
+@@ -725,7 +730,18 @@
+ {
+ 	struct sa dst;
+ 	int err;
+-	bool addr_only = req->tp_selected &&
++	bool addr_only;
++	if (sip->pinned_mode) {
++		err = sip_pinned_peer(sip, NULL, &dst);
++		if (!err)
++			err = request(req, SIP_TRANSP_TLS, &dst);
++		if (err || !req->stateful)
++			mem_deref(req);
++		else if (req->reqp)
++			*req->reqp = req;
++		return err;
++	}
++	addr_only = req->tp_selected &&
+ 		dnsc_getaddrinfo_only(req->sip->dnsc);
+ 
+ 	if (!sa_set_str(&dst, req->host,
+diff --git a/src/sip/transp.c b/src/sip/transp.c
+--- a/src/sip/transp.c
++++ b/src/sip/transp.c
+@@ -82,6 +82,12 @@
+ 	struct sip *sip;
+ 	uint32_t ka_interval;
+ 	bool established;
++	bool closed;
++	size_t message_bytes;
++	uint32_t partial_timeout_ms;
++	struct tmr partial;
++	sip_keepalive_h *closedh;
++	void *closed_arg;
+ 
+ 	enum sip_transp tp;
+ 	struct websock_conn *websock_conn;
+@@ -130,6 +136,7 @@
+ 
+ 	tmr_cancel(&conn->tmr_ka);
+ 	tmr_cancel(&conn->tmr);
++	tmr_cancel(&conn->partial);
+ 	list_flush(&conn->kal);
+ 	list_flush(&conn->ql);
+ 	hash_unlink(&conn->he);
+@@ -278,6 +285,10 @@
+ {
+ 	struct le *le;
+ 
++	if (conn->closed)
++		return;
++	conn->closed = true;
++	tmr_cancel(&conn->partial);
+ 	conn->websock_conn = mem_deref(conn->websock_conn);
+ 
+ 	conn->sc = mem_deref(conn->sc);
+@@ -303,6 +314,11 @@
+ 	}
+ 
+ 	sip_keepalive_signal(&conn->kal, err);
++	if (conn->closedh) {
++		sip_keepalive_h *handler = conn->closedh;
++		conn->closedh = NULL;
++		handler(err, conn->closed_arg);
++	}
+ }
+ 
+ 
+@@ -362,6 +378,10 @@
+ 			    sip->arg);
+ 	}
+ 
++	if (sip->pinned_mode && (!sip->pinned || sip->pinned->closed ||
++	    msg->sock != sip->pinned || msg->tp != SIP_TRANSP_TLS))
++		return;
++
+ 	if (msg->req) {
+ 		if (!have_essential_fields(msg)){
+ 			(void)sip_reply(sip, msg, 400, "Bad Request");
+@@ -465,10 +485,19 @@
+ 
+ static void tcp_recv_handler(struct mbuf *mb, void *arg)
+ {
+-	struct sip_conn *conn = arg;
++	struct sip_conn *conn = mem_ref(arg);
++	struct sip *owner = mem_ref(conn->sip);
++	size_t limit = conn->message_bytes ? conn->message_bytes : TCP_BUFSIZE_MAX;
++	size_t incoming = mbuf_get_left(mb);
++	size_t retained = conn->mb ? mbuf_get_left(conn->mb) : 0;
+ 	size_t pos;
+ 	int err = 0;
+ 
++	if (incoming > limit || retained > limit - incoming) {
++		err = EOVERFLOW;
++		goto out;
++	}
++
+ 	if (conn->mb) {
+ 		pos = conn->mb->pos;
+ 
+@@ -494,6 +523,11 @@
+ 		uint32_t clen;
+ 		size_t end;
+ 
++		limit = conn->message_bytes ? conn->message_bytes : TCP_BUFSIZE_MAX;
++		if (mbuf_get_left(conn->mb) > limit) {
++			err = EOVERFLOW;
++			break;
++		}
+ 		if (mbuf_get_left(conn->mb) < 2)
+ 			break;
+ 
+@@ -544,6 +578,30 @@
+ 		}
+ 
+ 		clen = pl_u32(&msg->clen);
++		if (conn->message_bytes) {
++			uint64_t length = 0;
++			size_t offset;
++			if (sip_msg_hdr_count(msg, SIP_HDR_CONTENT_LENGTH) != 1 ||
++			    list_count(&msg->hdrl) > 128 || !msg->clen.l ||
++			    msg->clen.l > 10) {
++				mem_deref(msg);
++				err = EBADMSG;
++				break;
++			}
++			for (offset = 0; offset < msg->clen.l; ++offset) {
++				unsigned char digit = msg->clen.p[offset];
++				if (digit < '0' || digit > '9')
++					break;
++				length = length * 10 + digit - '0';
++			}
++			if (offset != msg->clen.l || length > limit ||
++			    conn->mb->pos - pos > limit - length) {
++				mem_deref(msg);
++				err = EOVERFLOW;
++				break;
++			}
++			clen = (uint32_t)length;
++		}
+ 
+ 		if (mbuf_get_left(conn->mb) < clen) {
+ 			conn->mb->pos = pos;
+@@ -564,6 +622,9 @@
+ 
+ 		sip_recv(conn->sip, msg, 0);
+ 		mem_deref(msg);
++		tmr_cancel(&conn->partial);
++		if (conn->closed)
++			goto out;
+ 
+ 		if (end <= conn->mb->end) {
+ 			conn->mb = mem_deref(conn->mb);
+@@ -586,10 +647,18 @@
+ 	}
+ 
+  out:
+-	if (err) {
++	if (err && !conn->closed) {
+ 		conn_close(conn, err);
+ 		mem_deref(conn);
+ 	}
++	if (!conn->closed && conn->partial_timeout_ms && conn->mb &&
++	    mbuf_get_left(conn->mb) && !tmr_isrunning(&conn->partial))
++		tmr_start(&conn->partial, conn->partial_timeout_ms,
++			  conn_tmr_handler, conn);
++	else if (!conn->mb || !mbuf_get_left(conn->mb))
++		tmr_cancel(&conn->partial);
++	mem_deref(conn);
++	mem_deref(owner);
+ }
+ 
+ 
+@@ -682,6 +751,11 @@
+ 	struct sip_conn *conn;
+ 	int err;
+ 
++	if (transp->sip->pinned_mode) {
++		tcp_reject(transp->sock);
++		return;
++	}
++
+ 	conn = mem_zalloc(sizeof(*conn), conn_destructor);
+ 	if (!conn) {
+ 		err = ENOMEM;
+@@ -728,7 +802,171 @@
+ 	}
+ }
+ 
++static bool other_connection(struct le *entry, void *argument)
++{
++	return entry->data != argument;
++}
++
++static bool valid_pinned_limits(const struct sip_pinned_limits *limits)
++{
++	return limits && limits->message_bytes >= 1024 &&
++		limits->message_bytes <= TCP_BUFSIZE_MAX &&
++		limits->send_queue_bytes >= 1024 &&
++		limits->send_queue_bytes <= 262144 &&
++		limits->partial_timeout_ms &&
++		limits->partial_timeout_ms <= 15000;
++}
++
++static bool idle_stack(struct sip *sip)
++{
++	return !sip->dnsc && !sip->reql.head &&
++		!hash_apply(sip->ht_ctrans, other_connection, NULL) &&
++		!hash_apply(sip->ht_strans, other_connection, NULL);
++}
++
++static void pin_connection(struct sip *sip, struct sip_conn *conn,
++			   const struct sip_pinned_limits *limits,
++			   sip_keepalive_h *closed, void *arg)
++{
++	sip->pinned_mode = true;
++	sip->pinned = mem_ref(conn);
++	conn->message_bytes = limits->message_bytes;
++	conn->partial_timeout_ms = limits->partial_timeout_ms;
++	conn->closedh = closed;
++	conn->closed_arg = arg;
++	tcp_conn_rxsz_set(conn->tc, 2048);
++	tcp_conn_txqsz_set(conn->tc, limits->send_queue_bytes);
++}
++
++int sip_pin_tls(struct sip *sip, const struct sip_msg *message,
++		const struct sip_pinned_limits *limits,
++		sip_keepalive_h *closed, void *arg)
++{
++	struct sip_conn *conn;
++	struct le *entry;
++	if (!sip || !message || !valid_pinned_limits(limits))
++		return EINVAL;
++	if (sip->pinned_mode)
++		return EALREADY;
++	conn = message->sock;
++	if (message->tp != SIP_TRANSP_TLS || !conn || conn->sip != sip ||
++	    !conn->sc || !conn->tc || conn->closed || !conn->established)
++		return EACCES;
++	if (!idle_stack(sip) || conn->ql.head ||
++	    hash_apply(sip->ht_conn, other_connection, conn))
++		return EBUSY;
++	for (entry = sip->transpl.head; entry; entry = entry->next) {
++		struct sip_transport *transport = entry->data;
++		if (transport->tp != SIP_TRANSP_TLS || transport->sock ||
++		    transport->http_sock)
++			return EBUSY;
++	}
++	pin_connection(sip, conn, limits, closed, arg);
++	return 0;
++}
++
++int sip_accept_tls(struct sip *sip, struct tcp_sock *listener, struct tls *tls,
++		   const struct sip_pinned_limits *limits,
++		   sip_keepalive_h *closed, void *arg)
++{
++	struct sip_conn *conn = NULL;
++	int err = EINVAL;
++	if (!sip || !listener || !tls || !valid_pinned_limits(limits))
++		goto out;
++	if (sip->pinned_mode || !idle_stack(sip) || sip->transpl.head ||
++	    hash_apply(sip->ht_conn, other_connection, NULL)) {
++		err = EBUSY;
++		goto out;
++	}
++	sip->pinned_mode = true;
++	conn = mem_zalloc(sizeof(*conn), conn_destructor);
++	if (!conn) {
++		err = ENOMEM;
++		goto out;
++	}
++	conn->sip = sip;
++	conn->tp = SIP_TRANSP_TLS;
++	err = tcp_accept(&conn->tc, listener, tcp_estab_handler,
++			 tcp_recv_handler, tcp_close_handler, conn);
++	if (!err)
++		err = tcp_conn_local_get(conn->tc, &conn->laddr);
++	if (!err)
++		err = tcp_conn_peer_get(conn->tc, &conn->paddr);
++	if (!err) {
++		tcp_conn_rxsz_set(conn->tc, 2048);
++		tcp_conn_txqsz_set(conn->tc, limits->send_queue_bytes);
+ #ifdef USE_TLS
++		err = tls_start_tcp(&conn->sc, tls, conn->tc, 0);
++		if (!err)
++			err = tls_verify_client(conn->sc);
++#else
++		err = EPROTONOSUPPORT;
++#endif
++	}
++	if (!err) {
++		hash_append(sip->ht_conn, sa_hash(&conn->paddr, SA_ALL),
++			    &conn->he, conn);
++		pin_connection(sip, conn, limits, closed, arg);
++		tmr_start(&conn->tmr, TCP_ACCEPT_TIMEOUT * 1000,
++			  conn_tmr_handler, conn);
++	}
++ out:
++	if (err) {
++		tcp_reject(listener);
++		mem_deref(conn);
++	}
++	return err;
++}
++
++bool sip_is_pinned(const struct sip *sip)
++{
++	return sip && sip->pinned_mode;
++}
++
++int sip_pinned_peer(const struct sip *sip, struct sa *local, struct sa *peer)
++{
++	if (!sip || !sip->pinned_mode)
++		return EINVAL;
++	if (!sip->pinned || sip->pinned->closed || !sip->pinned->tc ||
++	    !sip->pinned->sc)
++		return ENOTCONN;
++	if (!sip->pinned->established)
++		return EAGAIN;
++	if (local)
++		*local = sip->pinned->laddr;
++	if (peer)
++		*peer = sip->pinned->paddr;
++	return 0;
++}
++
++void sip_pinned_close(struct sip *sip)
++{
++	struct sip_conn *conn;
++	if (!sip || !sip->pinned || sip->pinned->closed)
++		return;
++	conn = mem_ref(sip->pinned);
++	conn_close(conn, ECANCELED);
++	mem_deref(conn);
++	mem_deref(conn);
++}
++
++void sip_transp_pinned_destroy(struct sip *sip)
++{
++	struct sip_conn *conn = sip->pinned;
++	if (!conn)
++		return;
++	sip->pinned = NULL;
++	conn->closedh = NULL;
++	list_flush(&conn->kal);
++	if (!conn->closed) {
++		conn_close(conn, ECANCELED);
++		mem_deref(conn);
++	}
++	mem_deref(conn);
++}
++
++
++#ifdef USE_TLS
+ static uint32_t get_hash_of_fromhdr(struct mbuf *mb)
+ {
+ 	struct sip_msg *msg;
+@@ -1237,6 +1475,8 @@
+ 
+ 	if (!sip || !laddr || !sa_isset(laddr, SA_ADDR))
+ 		return EINVAL;
++	if (sip->pinned_mode)
++		return EPERM;
+ 
+ 	transp = mem_zalloc(sizeof(*transp), transp_destructor);
+ 	if (!transp)
+@@ -1377,6 +1617,8 @@
+ 
+ 	if (!sip || !laddr || !sa_isset(laddr, SA_ADDR))
+ 		return EINVAL;
++	if (sip->pinned_mode)
++		return EPERM;
+ 
+ 	transp = mem_zalloc(sizeof(*transp), transp_destructor);
+ 	if (!transp)
+@@ -1515,9 +1757,13 @@
+ 	if (!sip)
+ 		return;
+ 
++	mem_ref(sip);
++	if (sip->pinned_mode)
++		sip_pinned_close(sip);
+ 	hash_flush(sip->ht_conn);
+ 	hash_flush(sip->ht_conncfg);
+ 	list_flush(&sip->transpl);
++	mem_deref(sip);
+ }
+ 
+ 
+@@ -1536,6 +1782,29 @@
+ 	if (!sip || !dst || !mb)
+ 		return EINVAL;
+ 
++	if (sip->pinned_mode) {
++		if (tp != SIP_TRANSP_TLS || (sock && sock != sip->pinned))
++			return EACCES;
++		err = sip_pinned_peer(sip, NULL, NULL);
++		if (err)
++			return err;
++		mem_ref(sip);
++		conn = mem_ref(sip->pinned);
++		laddr = conn->laddr;
++		err = connh ? connh(&laddr, &conn->paddr, mb, arg) : 0;
++		if (!err && (conn->closed || !conn->tc || !conn->sc))
++			err = ENOTCONN;
++		if (!err && mbuf_get_left(mb) > conn->message_bytes)
++			err = EMSGSIZE;
++		if (!err) {
++			trace_send(sip, SIP_TRANSP_TLS, conn, &conn->paddr, mb);
++			err = conn->closed ? ENOTCONN : tcp_send(conn->tc, mb);
++		}
++		mem_deref(conn);
++		mem_deref(sip);
++		return err;
++	}
++
+ 	sa_cpy(&dsttmp, dst);
+ 	err = dst_set_scopeid(sip, &dsttmp, tp);
+ 	if (err)
+@@ -1642,6 +1911,9 @@
+ 
+ 	if (!sip || !laddr)
+ 		return EINVAL;
++	if (sip->pinned_mode)
++		return tp == SIP_TRANSP_TLS ? sip_pinned_peer(sip, laddr, NULL) :
++			EPROTONOSUPPORT;
+ 
+ 	transp = transp_find(sip, tp, sa_af(dst), dst);
+ 	if (!transp)
+diff --git a/include/re_tls.h b/include/re_tls.h
+--- a/include/re_tls.h
++++ b/include/re_tls.h
+@@ -43,6 +43,7 @@
+ int tls_add_cafile_path(struct tls *tls, const char *cafile,
+ 	const char *capath);
+ int tls_add_capem(const struct tls *tls, const char *capem);
++int tls_set_server_trust_pem(struct tls *tls, const char *pem, size_t size);
+ int tls_add_crlpem(const struct tls *tls, const char *pem);
+ int tls_set_selfsigned_ec(struct tls *tls, const char *cn,
+ 	const char *curve_n);
+diff --git a/src/tls/openssl/tls.c b/src/tls/openssl/tls.c
+--- a/src/tls/openssl/tls.c
++++ b/src/tls/openssl/tls.c
+@@ -46,6 +46,8 @@
+ 	char *pass;          /**< password for private key             */
+ 	bool verify_server;  /**< Enable SIP TLS server verification   */
+ 	bool verify_client;  /**< Enable SIP TLS client verification   */
++	bool server_pinned;
++	unsigned char server_pin[32];
+ 	struct session_reuse reuse;
+ 	struct list certs;   /**< Certificates for SNI selection       */
+ };
+@@ -326,6 +328,79 @@
+ }
+ 
+ 
++static int verify_server_pin(X509_STORE_CTX *context, void *argument)
++{
++	const struct tls *tls = argument;
++	X509 *certificate = X509_STORE_CTX_get0_cert(context);
++	unsigned char fingerprint[32];
++	unsigned int size = 0;
++	if (!certificate || !tls->server_pinned ||
++	    !X509_digest(certificate, EVP_sha256(), fingerprint, &size) ||
++	    size != sizeof(fingerprint) ||
++	    CRYPTO_memcmp(fingerprint, tls->server_pin, sizeof(fingerprint))) {
++		X509_STORE_CTX_set_error(context, X509_V_ERR_CERT_REJECTED);
++		return 0;
++	}
++	return X509_verify_cert(context);
++}
++
++
++int tls_set_server_trust_pem(struct tls *tls, const char *pem, size_t size)
++{
++	const char begin[] = "-----BEGIN CERTIFICATE-----\n";
++	X509_STORE *store = NULL;
++	X509 *certificate = NULL;
++	BIO *input = NULL;
++	unsigned char fingerprint[32];
++	unsigned int fingerprint_size = 0;
++	unsigned char trailing[256];
++	int count;
++	int error = EINVAL;
++
++	if (!tls || !tls->ctx || !pem || size < sizeof(begin) - 1 ||
++	    size > 16384 || memcmp(pem, begin, sizeof(begin) - 1))
++		return EINVAL;
++	if (tls->server_pinned)
++		return EALREADY;
++	input = BIO_new_mem_buf(pem, (int)size);
++	store = X509_STORE_new();
++	if (!input || !store) {
++		error = ENOMEM;
++		goto out;
++	}
++	certificate = PEM_read_bio_X509(input, NULL, NULL, NULL);
++	if (!certificate)
++		goto out;
++	while ((count = BIO_read(input, trailing, sizeof(trailing))) > 0) {
++		for (int index = 0; index < count; ++index)
++			if (trailing[index] != ' ' && trailing[index] != '\t' &&
++			    trailing[index] != '\r' && trailing[index] != '\n')
++				goto out;
++	}
++	if (BIO_ctrl_pending(input) ||
++	    !X509_digest(certificate, EVP_sha256(), fingerprint, &fingerprint_size) ||
++	    fingerprint_size != sizeof(fingerprint) ||
++	    !X509_STORE_add_cert(store, certificate) ||
++	    !X509_STORE_set_flags(store, X509_V_FLAG_PARTIAL_CHAIN))
++		goto out;
++	SSL_CTX_set_cert_store(tls->ctx, store);
++	store = NULL;
++	memcpy(tls->server_pin, fingerprint, sizeof(fingerprint));
++	tls->server_pinned = true;
++	tls->verify_server = true;
++	SSL_CTX_set_verify(tls->ctx, SSL_VERIFY_PEER, tls_verify_handler);
++	SSL_CTX_set_cert_verify_callback(tls->ctx, verify_server_pin, tls);
++	error = 0;
++out:
++	X509_free(certificate);
++	X509_STORE_free(store);
++	BIO_free(input);
++	if (error)
++		ERR_clear_error();
++	return error;
++}
++
++
+ /**
+  * Set default locations for trusted CA certificates
+  *
+@@ -1422,7 +1497,7 @@
+  */
+ void tls_disable_verify_server(struct tls *tls)
+ {
+-	if (!tls)
++	if (!tls || tls->server_pinned)
+ 		return;
+ 
+ 	tls->verify_server = false;
+diff --git a/src/srtp/misc.c b/src/srtp/misc.c
+index 5c43e25..20df40c 100644
+--- a/src/srtp/misc.c
++++ b/src/srtp/misc.c
+@@ -21,7 +21,7 @@
+  */
+ uint64_t srtp_get_index(uint32_t roc, uint16_t s_l, uint16_t seq)
+ {
+-	int v;
++	uint32_t v;
+ 
+ 	if (s_l < 32768) {
+ 
+diff --git a/src/srtp/srtcp.c b/src/srtp/srtcp.c
+index 14afc6b..c59cda5 100644
+--- a/src/srtp/srtcp.c
++++ b/src/srtp/srtcp.c
+@@ -6,6 +6,7 @@
+ #include <string.h>
+ #include <re_types.h>
+ #include <re_fmt.h>
++#include <re_mem.h>
+ #include <re_mbuf.h>
+ #include <re_list.h>
+ #include <re_hmac.h>
+@@ -144,6 +144,8 @@ int srtcp_decrypt(struct srtp *srtp, struct mbuf *mb)
+ {
+ 	size_t start, eix_start, pld_start;
+ 	struct srtp_stream *strm;
++	struct srtp_stream tentative = {0};
++	struct srtp_stream *committed;
+ 	struct comp *rtcp;
+ 	uint32_t v, ix;
+ 	uint32_t ssrc;
+@@ -160,9 +162,11 @@ int srtcp_decrypt(struct srtp *srtp, struct mbuf *mb)
+ 	if (err)
+ 		return err;
+ 
+-	err = stream_get(&strm, srtp, ssrc);
+-	if (err)
+-		return err;
++	committed = stream_find(srtp, ssrc);
++	if (committed)
++		tentative = *committed;
++	tentative.ssrc = ssrc;
++	strm = &tentative;
+ 
+ 	pld_start = mb->pos;
+ 
+@@ -197,7 +201,7 @@ int srtcp_decrypt(struct srtp *srtp, struct mbuf *mb)
+ 		if (err)
+ 			return err;
+ 
+-		if (0 != memcmp(tag, tag_pkt, rtcp->tag_len))
++		if (0 != mem_seccmp(tag, tag_pkt, rtcp->tag_len))
+ 			return EAUTH;
+ 
+ 		/*
+@@ -279,7 +283,16 @@ int srtcp_decrypt(struct srtp *srtp, struct mbuf *mb)
+ 			return err;
+ 
+ 		mb->end = tag_start;
++		if (!srtp_replay_check(&strm->replay_rtcp, ix))
++			return EALREADY;
++	}
++
++	if (!committed) {
++		err = stream_get(&committed, srtp, ssrc);
++		if (err)
++			return err;
+ 	}
++	committed->replay_rtcp = strm->replay_rtcp;
+ 
+ 	mb->pos = start;
+ 
+diff --git a/src/srtp/srtp.c b/src/srtp/srtp.c
+index f6d95b7..58becf9 100644
+--- a/src/srtp/srtp.c
++++ b/src/srtp/srtp.c
+@@ -288,11 +288,13 @@ int srtp_encrypt(struct srtp *srtp, struct mbuf *mb)
+ int srtp_decrypt(struct srtp *srtp, struct mbuf *mb)
+ {
+ 	struct srtp_stream *strm;
++	struct srtp_stream tentative = {0};
++	struct srtp_stream *committed;
+ 	struct rtp_header hdr;
+ 	struct comp *comp;
+ 	uint64_t ix;
+ 	size_t start;
+-	int diff;
++	uint32_t roc;
+ 	int err;
+ 
+ 	if (!srtp || !mb)
+@@ -306,21 +308,18 @@ int srtp_decrypt(struct srtp *srtp, struct mbuf *mb)
+ 	if (err)
+ 		return err;
+ 
+-	err = stream_get_seq(&strm, srtp, hdr.ssrc, hdr.seq);
+-	if (err)
+-		return err;
+-
+-	diff = seq_diff(strm->s_l, hdr.seq);
+-	if (diff > 32768)
+-		return ETIMEDOUT;
+-
+-	/* Roll-Over Counter (ROC) */
+-	if (diff <= -32768) {
+-		strm->roc++;
+-		strm->s_l = 0;
++	committed = stream_find(srtp, hdr.ssrc);
++	if (committed)
++		tentative = *committed;
++	tentative.ssrc = hdr.ssrc;
++	strm = &tentative;
++	if (!strm->s_l_set) {
++		strm->s_l = hdr.seq;
++		strm->s_l_set = true;
+ 	}
+ 
+ 	ix = srtp_get_index(strm->roc, strm->s_l, hdr.seq);
++	roc = (uint32_t)(ix >> 16);
+ 
+ 	if (comp->hmac) {
+ 		uint8_t tag_calc[SHA_DIGEST_LENGTH] = {0};
+@@ -341,7 +340,7 @@ int srtp_decrypt(struct srtp *srtp, struct mbuf *mb)
+ 
+ 		mb->pos = mb->end = tag_start;
+ 
+-		err = mbuf_write_u32(mb, htonl(strm->roc));
++		err = mbuf_write_u32(mb, htonl(roc));
+ 		if (err)
+ 			return err;
+ 
+@@ -355,7 +354,7 @@ int srtp_decrypt(struct srtp *srtp, struct mbuf *mb)
+ 		mb->pos = pld_start;
+ 		mb->end = tag_start;
+ 
+-		if (0 != memcmp(tag_calc, tag_pkt, comp->tag_len))
++		if (0 != mem_seccmp(tag_calc, tag_pkt, comp->tag_len))
+ 			return EAUTH;
+ 
+ 		/*
+@@ -423,8 +422,23 @@ int srtp_decrypt(struct srtp *srtp, struct mbuf *mb)
+ 
+ 	}
+ 
+-	if (hdr.seq > strm->s_l)
++	if (roc == strm->roc) {
++		if (hdr.seq > strm->s_l)
++			strm->s_l = hdr.seq;
++	}
++	else if (roc == strm->roc + 1) {
++		strm->roc = roc;
+ 		strm->s_l = hdr.seq;
++	}
++	if (!committed) {
++		err = stream_get(&committed, srtp, hdr.ssrc);
++		if (err)
++			return err;
++	}
++	committed->roc = strm->roc;
++	committed->s_l = strm->s_l;
++	committed->s_l_set = strm->s_l_set;
++	committed->replay_rtp = strm->replay_rtp;
+ 
+ 	mb->pos = start;
+ 
+diff --git a/src/srtp/srtp.h b/src/srtp/srtp.h
+index 05c34f3..f4b0e3c 100644
+--- a/src/srtp/srtp.h
++++ b/src/srtp/srtp.h
+@@ -52,6 +52,7 @@ struct srtp {
+ };
+ 
+ 
++struct srtp_stream *stream_find(struct srtp *srtp, uint32_t ssrc);
+ int stream_get(struct srtp_stream **strmp, struct srtp *srtp, uint32_t ssrc);
+ int stream_get_seq(struct srtp_stream **strmp, struct srtp *srtp,
+ 		   uint32_t ssrc, uint16_t seq);
+diff --git a/src/srtp/stream.c b/src/srtp/stream.c
+index 21393d8..2c6c1d2 100644
+--- a/src/srtp/stream.c
++++ b/src/srtp/stream.c
+@@ -26,7 +26,7 @@ static void stream_destructor(void *arg)
+ }
+ 
+ 
+-static struct srtp_stream *stream_find(struct srtp *srtp, uint32_t ssrc)
++struct srtp_stream *stream_find(struct srtp *srtp, uint32_t ssrc)
+ {
+ 	struct le *le;
+ 
+diff --git a/include/re_sipsess.h b/include/re_sipsess.h
+index b228be5..626c31b 100644
+--- a/include/re_sipsess.h
++++ b/include/re_sipsess.h
+@@ -74,6 +74,11 @@ int  sipsess_answer(struct sipsess *sess, uint16_t scode, const char *reason,
+ int  sipsess_reject(struct sipsess *sess, uint16_t scode, const char *reason,
+ 		    const char *fmt, ...);
+ int  sipsess_modify(struct sipsess *sess, struct mbuf *desc);
++/* Send an offerless re-INVITE and let the caller answer its offer in the ACK.
++   Supply an SDP rejecting media for use if the session closes first. */
++int  sipsess_modify_late_answer(struct sipsess *sess, struct mbuf *rejected,
++			       sipsess_answer_h *offerh);
++int  sipsess_ack_late_answer(struct sipsess *sess, struct mbuf *answer);
+ int  sipsess_info(struct sipsess *sess, const char *ctype, struct mbuf *body,
+ 		  sip_resp_h *resph, void *arg);
+ int  sipsess_set_close_headers(struct sipsess *sess, const char *hdrs, ...);
+diff --git a/src/sipsess/modify.c b/src/sipsess/modify.c
+index ce33605..a9482ab 100644
+--- a/src/sipsess/modify.c
++++ b/src/sipsess/modify.c
+@@ -26,6 +26,32 @@ static void tmr_handler(void *arg)
+ }
+ 
+ 
++static void late_response(struct sipsess *sess, int err,
++			  const struct sip_msg *msg)
++{
++	if (!err && msg && msg->scode < 200)
++		return;
++
++	if (!err && msg && msg->scode < 300 && sip_dialog_cmp(sess->dlg, msg)) {
++		const int updated = sip_dialog_update(sess->dlg, msg);
++		sess->late_ack = true;
++		sess->late_cseq = msg->cseq.num;
++		sess->neg_state = SDP_NEG_REMOTE_OFFER;
++		if (!updated && !sess->terminated && mbuf_get_left(msg->mb) &&
++		    !sess->late_offerh(msg, sess->arg))
++			return;
++		(void)sipsess_ack_late_answer(sess, NULL);
++	}
++	else
++		sess->late_reject = mem_deref(sess->late_reject);
++
++	if (sess->terminated)
++		mem_deref(sess);
++	else
++		sipsess_terminate(sess, err ? err : EPROTO, msg);
++}
++
++
+ static void reinvite_resp_handler(int err, const struct sip_msg *msg,
+ 				  void *arg)
+ {
+@@ -34,6 +60,11 @@ static void reinvite_resp_handler(int err, const struct sip_msg *msg,
+ 	struct mbuf *desc = NULL;
+ 	bool sdp;
+ 
++	if (sess->late_reject) {
++		late_response(sess, err, msg);
++		return;
++	}
++
+ 	if (!msg || err || sip_request_loops(&sess->ls, msg->scode))
+ 		goto out;
+ 
+@@ -185,7 +216,8 @@ int sipsess_reinvite(struct sipsess *sess, bool reset_ls)
+  */
+ int sipsess_modify(struct sipsess *sess, struct mbuf *desc)
+ {
+-	if (!sess || sess->terminated || !sip_dialog_established(sess->dlg))
++	if (!sess || sess->terminated || sess->late_reject ||
++	    !sip_dialog_established(sess->dlg))
+ 		return EINVAL;
+ 
+ 	if (mbuf_get_left(desc) && (sess->neg_state != SDP_NEG_DONE
+@@ -205,3 +237,42 @@ int sipsess_modify(struct sipsess *sess, struct mbuf *desc)
+ 
+ 	return sipsess_reinvite(sess, true);
+ }
++
++
++int sipsess_modify_late_answer(struct sipsess *sess, struct mbuf *rejected,
++			       sipsess_answer_h *offerh)
++{
++	int err;
++
++	if (!sipsess_refresh_allowed(sess) || !sess->established ||
++	    sess->req || sess->tmr.th || sess->replyl.head ||
++	    !mbuf_get_left(rejected) || !offerh)
++		return EINVAL;
++
++	sess->desc = mem_deref(sess->desc);
++	sess->late_reject = mem_ref(rejected);
++	sess->late_offerh = offerh;
++	err = sipsess_reinvite(sess, true);
++	if (err)
++		sess->late_reject = mem_deref(sess->late_reject);
++	return err;
++}
++
++
++int sipsess_ack_late_answer(struct sipsess *sess, struct mbuf *answer)
++{
++	int err;
++
++	if (!sess || !sess->late_ack || (answer && !mbuf_get_left(answer)))
++		return EINVAL;
++
++	err = sipsess_ack(sess->sock, sess->dlg, sess->late_cseq, sess->auth,
++			  sess->ctype, answer ? answer : sess->late_reject);
++	if (err && answer)
++		return err;
++
++	sess->late_ack = false;
++	sess->late_reject = mem_deref(sess->late_reject);
++	sess->neg_state = SDP_NEG_DONE;
++	return err;
++}
+diff --git a/src/sipsess/sess.c b/src/sipsess/sess.c
+index 0165241..266d304 100644
+--- a/src/sipsess/sess.c
++++ b/src/sipsess/sess.c
+@@ -65,6 +65,9 @@ static bool termwait(struct sipsess *sess)
+ {
+ 	bool wait = false;
+ 
++	if (sess->late_ack)
++		(void)sipsess_ack_late_answer(sess, NULL);
++
+ 	sess->terminated = 1;
+ 	sess->desch   = NULL;
+ 	sess->offerh  = internal_offer_handler;
+@@ -154,6 +157,7 @@ static void destructor(void *arg)
+ 	mem_deref(sess->close_hdrs);
+ 	mem_deref(sess->hdrs);
+ 	mem_deref(sess->desc);
++	mem_deref(sess->late_reject);
+ 	mem_deref(sess->sock);
+ 	mem_deref(sess->sip);
+ 	mem_deref(sess->st);
+@@ -354,7 +358,8 @@ bool sipsess_refresh_allowed(const struct sipsess *sess)
+ 	if (!sess)
+ 		return false;
+ 
+-	return !sess->terminated && sess->neg_state == SDP_NEG_DONE;
++	return !sess->terminated && !sess->late_reject &&
++	       sess->neg_state == SDP_NEG_DONE;
+ }
+ 
+ 
+diff --git a/src/sipsess/sipsess.h b/src/sipsess/sipsess.h
+index 591bf03..a6e7918 100644
+--- a/src/sipsess/sipsess.h
++++ b/src/sipsess/sipsess.h
+@@ -23,6 +23,10 @@ struct sipsess {
+ 	char *close_hdrs;
+ 	struct mbuf *hdrs;
+ 	struct mbuf *desc;
++	struct mbuf *late_reject;
++	sipsess_answer_h *late_offerh;
++	uint32_t late_cseq;
++	bool late_ack;
+ 	sipsess_desc_h *desch;
+ 	sipsess_offer_h *offerh;
+ 	sipsess_answer_h *answerh;

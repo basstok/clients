@@ -1,0 +1,363 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		EAC0FA040000000000000001 /* FaxDocumentWorkflow.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC0FA040000000000000002; };
+		AC2026110200000000000001 /* CollectedPosts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2026110200000000000002; };
+		EAC02C010000000000000001 /* CommunityJoinEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC02C010000000000000011 /* CommunityJoinEntry.swift */; };
+		EAC0F9810000000000000003 /* SafetyReports.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC0F9810000000000000004; };
+		EAC0F9810000000000000001 /* SafetyReportModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC0F9810000000000000002; };
+		5D07DB3DD43C8320093B3BAF /* PortraitNameCues.json in Resources */ = {isa = PBXBuildFile; fileRef = 326C0BCD1E3F2511654C2CFB /* PortraitNameCues.json */; };
+		EAC031D10000000000000001 /* FilingControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC031D10000000000000002 /* FilingControls.swift */; };
+		EAC031C10000000000000001 /* CommunityPostPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC031C10000000000000002; };
+		EFCE7EB8C64FD63A29F1F8D1 = {isa = PBXBuildFile; fileRef = 70E05D8754A4A6B8067E1E28; };
+		EAC029100000000000000001 = {isa = PBXBuildFile; fileRef = EAC029100000000000000002; };
+		EAC198000000000000000001 = {isa = PBXBuildFile; fileRef = EAC198000000000000000002; };
+		A9B64FE14EDC952060B24125 = {isa = PBXBuildFile; fileRef = FF168A9F20F0B69BC968DEA3; };
+		365F741411067DA7C0D038C4 = {isa = PBXBuildFile; fileRef = 2B960099514E13D0E8A78333; };
+		EAC027B10000000000000001 /* AudioMessagePlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC027B10000000000000002; };
+		EAC024C10000000000000001 /* CallRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC024C10000000000000002; };
+		EAC024AF0000000000000001 /* PhoneOriginalCarrierIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC024AF0000000000000002; };
+		EAC024AF0000000000000005 /* OriginalCarrierIconLicense.txt in Resources */ = {isa = PBXBuildFile; fileRef = EAC024AF0000000000000006; };
+		EAC023DF0000000000000001 /* PhoneNumberPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC023DF0000000000000002 /* PhoneNumberPresentation.swift */; };
+		EAC023CF0000000000000001 /* MyContactCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC023CF0000000000000002 /* MyContactCard.swift */; };
+		EAC023BF0000000000000001 /* SavedContactSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC023BF0000000000000002 /* SavedContactSharing.swift */; };
+		EAC0228F0000000000000001 = {isa = PBXBuildFile; fileRef = EAC0228F0000000000000002; };
+		EAC0228F0000000000000005 = {isa = PBXBuildFile; fileRef = EAC0228F0000000000000006; };
+		EAC0227F0000000000000001 = {isa = PBXBuildFile; fileRef = EAC0227F0000000000000002; };
+		EAC0225F0000000000000005 = {isa = PBXBuildFile; fileRef = EAC0225F0000000000000006; };
+		EAC0225F0000000000000003 = {isa = PBXBuildFile; fileRef = EAC0225F0000000000000004; };
+		EAC0225F0000000000000001 = {isa = PBXBuildFile; fileRef = EAC0225F0000000000000002; };
+		EAC0225F0000000000000012 = {isa = PBXBuildFile; productRef = EAC0225F0000000000000011; };
+		EAC0225F0000000000000015 = {isa = PBXBuildFile; fileRef = EAC0225F0000000000000014; };
+		EAC022100000000000000001 = {isa = PBXBuildFile; fileRef = EAC022100000000000000011; };
+		EAC022100000000000000002 = {isa = PBXBuildFile; fileRef = EAC022100000000000000012; };
+		EAC022010000000000000001 = {isa = PBXBuildFile; fileRef = EAC022010000000000000011; };
+		EAC021710000000000000001 = {isa = PBXBuildFile; fileRef = EAC021710000000000000011; };
+		EAC021710000000000000003 = {isa = PBXBuildFile; fileRef = EAC021710000000000000013; };
+		EAC021690000000000000001 = {isa = PBXBuildFile; fileRef = EAC021690000000000000011; };
+		EAC021690000000000000004 = {isa = PBXBuildFile; productRef = EAC021690000000000000022; };
+		EAC021690000000000000005 = {isa = PBXBuildFile; fileRef = EAC021690000000000000014; };
+		EAC020630000000000000001 /* PrivateContacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC020630000000000000011 /* PrivateContacts.swift */; };
+		EAC020630000000000000002 /* Contacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC020630000000000000012 /* Contacts.swift */; };
+		EAC020620000000000000001 /* ChatNotificationPreference.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC020620000000000000011 /* ChatNotificationPreference.swift */; };
+		EAC020610000000000000001 /* MembershipInvitations.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC020610000000000000011 /* MembershipInvitations.swift */; };
+		EAC020610000000000000002 /* GroupInvitations.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC020610000000000000012 /* GroupInvitations.swift */; };
+		EAC020580000000000000001 = {isa = PBXBuildFile; fileRef = EAC020580000000000000011; };
+		EAC020570000000000000001 = {isa = PBXBuildFile; fileRef = EAC020570000000000000011; };
+		EAC020570000000000000002 = {isa = PBXBuildFile; fileRef = EAC020570000000000000012; };
+		EAC020530000000000000001 = {isa = PBXBuildFile; fileRef = EAC020530000000000000002; };
+		EAC020530000000000000003 = {isa = PBXBuildFile; fileRef = EAC020530000000000000004; };
+		EAC020A00000000000000001 = {isa = PBXBuildFile; fileRef = EAC020A00000000000000002; };
+		EAC019D00000000000000001 = {isa = PBXBuildFile; fileRef = EAC019D00000000000000002; };
+		EAC019B00000000000000001 = {isa = PBXBuildFile; fileRef = EAC019B00000000000000002; };
+		EAC019A00000000000000001 = {isa = PBXBuildFile; fileRef = EAC019A00000000000000002; };
+		E7109D3B1A5A4166BCE32210 = {isa = PBXBuildFile; fileRef = E7109D3B1A5A4166BCE32211; };
+		E7109D3B1A5A4166BCE32310 = {isa = PBXBuildFile; fileRef = E7109D3B1A5A4166BCE32311; };
+		E8A100000000000000000001 = {isa = PBXBuildFile; fileRef = E8A100000000000000000002; };
+		EAC018000000000000000001 = {isa = PBXBuildFile; fileRef = EAC018000000000000000011; };
+		C0A271126570000000000001 /* ChannelStatistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A271126570000000000011; };
+		EAC018000000000000000002 = {isa = PBXBuildFile; fileRef = EAC018000000000000000012; };
+		C0A271126570000000000002 /* ChannelStatisticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A271126570000000000012; };
+		E7109D3B1A5A4166BCE32110 = {isa = PBXBuildFile; fileRef = E7109D3B1A5A4166BCE32111; };
+		E7109D3B1A5A4166BCE32101 = {isa = PBXBuildFile; fileRef = E7109D3B1A5A4166BCE32103; };
+		A10000000000000000000050 = {isa = PBXBuildFile; fileRef = B10000000000000000000050; };
+		A10000000000000000000040 = {isa = PBXBuildFile; fileRef = B10000000000000000000040; };
+		A1000000000000000000003E = {isa = PBXBuildFile; fileRef = B1000000000000000000003E; };
+		A1000000000000000000003D = {isa = PBXBuildFile; fileRef = B1000000000000000000003D; };
+		A1000000000000000000003A = {isa = PBXBuildFile; fileRef = B1000000000000000000003A; };
+		A10000000000000000000039 = {isa = PBXBuildFile; fileRef = B10000000000000000000039; };
+		A10000000000000000000038 = {isa = PBXBuildFile; fileRef = B10000000000000000000038; };
+		A10000000000000000000037 = {isa = PBXBuildFile; fileRef = B10000000000000000000037; };
+		A10000000000000000000035 /* AccountPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000035 /* AccountPlan.swift */; };
+		A10000000000000000000033 = {isa = PBXBuildFile; fileRef = B10000000000000000000033; };
+		A10000000000000000000032 = {isa = PBXBuildFile; fileRef = B10000000000000000000032; };
+		A10000000000000000000031 = {isa = PBXBuildFile; fileRef = B10000000000000000000031; };
+		A10000000000000000000030 = {isa = PBXBuildFile; fileRef = B10000000000000000000030; };
+A1000000000000000000001D = {isa = PBXBuildFile; fileRef = B1000000000000000000001D; };
+		A1000000000000000000001C /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001C /* InfoPlist.xcstrings */; };
+		A1000000000000000000001B /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001B /* Localizable.xcstrings */; };
+		A1000000000000000000001A /* LocalizedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* LocalizedText.swift */; };
+		A10000000000000000000019 /* CommunityManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000019 /* CommunityManagement.swift */; };
+		A10000000000000000000001 /* BasstokApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* BasstokApp.swift */; };
+		5C3E07C7CCFD4AAF8CC8AD5A /* PersonalPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84AFDA89FFBA45B0BE8BD58D /* PersonalPresentation.swift */; };
+		5C3E07C7CCFD4AAF8CC8AD5B /* PrivateContactBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84AFDA89FFBA45B0BE8BD58E /* PrivateContactBook.swift */; };
+		A10000000000000000000002 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* AppState.swift */; };
+		A10000000000000000000003 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* APIClient.swift */; };
+		A10000000000000000000004 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* Models.swift */; };
+		A10000000000000000000005 /* Persistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* Persistence.swift */; };
+		A10000000000000000000006 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* Components.swift */; };
+		A10000000000000000000007 /* EntryAndSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* EntryAndSheets.swift */; };
+		A10000000000000000000008 /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* Home.swift */; };
+		A10000000000000000000009 /* ContentDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* ContentDetail.swift */; };
+		A1000000000000000000000A /* Messages.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* Messages.swift */; };
+		A1000000000000000000000B /* ActivitySearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000B /* ActivitySearch.swift */; };
+		A1000000000000000000000C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000C /* Assets.xcassets */; };
+		A10000000000000000000012 /* ExpandedCommunity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* ExpandedCommunity.swift */; };
+		A10000000000000000000013 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* PrivacyInfo.xcprivacy */; };
+		A10000000000000000000014 /* CallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* CallView.swift */; };
+		A10000000000000000000015 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 170000000000000000000002 /* WebRTC */; };
+		A1000000000000000000002A /* MediaOwnership.swift */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002A; };
+		A1000000000000000000002B /* PhoneEndpoint.swift */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002B; };
+		A1000000000000000000002D /* DependencyNotices.swift */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002D; };
+		A1000000000000000000002E /* PhoneDependencyNotices.txt */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002E; };
+		EAC020A0000000000000000B = {isa = PBXBuildFile; fileRef = EAC020A0000000000000000C; };
+		EAC020A0000000000000000D = {isa = PBXBuildFile; fileRef = EAC020A0000000000000000E; };
+		EAC020A0000000000000000F = {isa = PBXBuildFile; fileRef = EAC020A00000000000000010; };
+		EAC0230F0000000000000065 = {isa = PBXBuildFile; fileRef = EAC0230F0000000000000001; };
+		EAC0230F0000000000000066 = {isa = PBXBuildFile; fileRef = EAC0230F0000000000000002; };
+		EAC0230F0000000000000067 = {isa = PBXBuildFile; fileRef = EAC0230F0000000000000003; };
+		EAC0230F0000000000000068 = {isa = PBXBuildFile; fileRef = EAC0230F0000000000000004; };
+		EAC0230F00000000000000C9 = {isa = PBXBuildFile; fileRef = EAC0230F0000000000000001; };
+		EAC0230F00000000000000CA = {isa = PBXBuildFile; fileRef = EAC0230F0000000000000002; };
+		EAC0230F00000000000000CB = {isa = PBXBuildFile; fileRef = EAC0230F0000000000000003; };
+		EAC0230F00000000000000CC = {isa = PBXBuildFile; fileRef = EAC0230F0000000000000004; };
+		EAC0230F00000000000000CD = {isa = PBXBuildFile; fileRef = EAC0230F0000000000000006; };
+		EAC0230F00000000000000CE = {isa = PBXBuildFile; fileRef = EAC0230F000000000000000C; };
+		EAC0230F00000000000000CF /* LocalizedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* LocalizedText.swift */; };
+		EAC0230F00000000000000D0 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001B /* Localizable.xcstrings */; };
+		EAC0230F0000000000000191 = {isa = PBXBuildFile; fileRef = EAC0230F000000000000000B; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D5DD907D459F47A724682C6E = {isa = PBXBuildFile; fileRef = 1E0DF2325FE43BE0C748499B; };
+		5C21F7F462229859E2B381BE = {isa = PBXBuildFile; fileRef = B9786BCE1E2C36E9E71C792B; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		EAC0230F00000000000001F9 = {isa = PBXContainerItemProxy; containerPortal = D10000000000000000000001; proxyType = 1; remoteGlobalIDString = EAC0230F00000000000001FA; remoteInfo = BasstokShare; };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		EAC0230F00000000000001F8 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (EAC0230F0000000000000191, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		EAC0FA040000000000000002 /* FaxDocumentWorkflow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaxDocumentWorkflow.swift; sourceTree = "<group>"; };
+		AC2026110200000000000002 /* CollectedPosts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectedPosts.swift; sourceTree = "<group>"; };
+		EAC02C010000000000000011 /* CommunityJoinEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityJoinEntry.swift; sourceTree = "<group>"; };
+		EAC0F9810000000000000004 /* SafetyReports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafetyReports.swift; sourceTree = "<group>"; };
+		EAC0F9810000000000000002 /* SafetyReportModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafetyReportModels.swift; sourceTree = "<group>"; };
+		326C0BCD1E3F2511654C2CFB /* PortraitNameCues.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = PortraitNameCues.json; sourceTree = "<group>"; };
+		EAC031D10000000000000002 /* FilingControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilingControls.swift; sourceTree = "<group>"; };
+		EAC031C10000000000000002 /* CommunityPostPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityPostPresentation.swift; sourceTree = "<group>"; };
+		70E05D8754A4A6B8067E1E28 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteConversationCreation.swift; sourceTree = "<group>"; };
+		EAC029100000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteThreadWatch.swift; sourceTree = "<group>"; };
+		EAC198000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsitePostReactions.swift; sourceTree = "<group>"; };
+		FF168A9F20F0B69BC968DEA3 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteDiscussionCreation.swift; sourceTree = "<group>"; };
+		2B960099514E13D0E8A78333 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteAttachment.swift; sourceTree = "<group>"; };
+		EAC027B10000000000000002 /* AudioMessagePlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioMessagePlayback.swift; sourceTree = "<group>"; };
+		EAC024C10000000000000002 /* CallRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallRuntime.swift; sourceTree = "<group>"; };
+		EAC024AF0000000000000002 /* PhoneOriginalCarrierIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneOriginalCarrierIcon.swift; sourceTree = "<group>"; };
+		EAC024AF0000000000000006 /* OriginalCarrierIconLicense.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OriginalCarrierIconLicense.txt; sourceTree = "<group>"; };
+		EAC023DF0000000000000002 /* PhoneNumberPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneNumberPresentation.swift; sourceTree = "<group>"; };
+		EAC023CF0000000000000002 /* MyContactCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyContactCard.swift; sourceTree = "<group>"; };
+		EAC023BF0000000000000002 /* SavedContactSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedContactSharing.swift; sourceTree = "<group>"; };
+		EAC0228F0000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsAppImportSource.swift; sourceTree = "<group>"; };
+		EAC0228F0000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateChatImport.swift; sourceTree = "<group>"; };
+		EAC0227F0000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsAppHistorySubmission.swift; sourceTree = "<group>"; };
+		EAC0225F0000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsAppSource.swift; sourceTree = "<group>"; };
+		EAC0225F0000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsAppTranscript.swift; sourceTree = "<group>"; };
+		EAC0225F0000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsAppSourceIO.swift; sourceTree = "<group>"; };
+		EAC0225F0000000000000014 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsAppZIPSource.swift; sourceTree = "<group>"; };
+		EAC022100000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunicationEntry.swift; sourceTree = "<group>"; };
+		EAC022100000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunicationEntryView.swift; sourceTree = "<group>"; };
+		EAC022010000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneCallFeedback.swift; sourceTree = "<group>"; };
+		EAC021710000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MessagesFiling.swift"; sourceTree = "<group>"; };
+		EAC021710000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MessagesRoot.swift"; sourceTree = "<group>"; };
+		EAC021690000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MediaEditing.swift"; sourceTree = "<group>"; };
+		EAC021690000000000000014 = {isa = PBXFileReference; lastKnownFileType = text; path = "MediaEditor-LICENSE.txt"; sourceTree = "<group>"; };
+		EAC020630000000000000011 /* PrivateContacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateContacts.swift; sourceTree = "<group>"; };
+		EAC020630000000000000012 /* Contacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Contacts.swift; sourceTree = "<group>"; };
+		EAC020620000000000000011 /* ChatNotificationPreference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatNotificationPreference.swift; sourceTree = "<group>"; };
+		EAC020610000000000000011 /* MembershipInvitations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipInvitations.swift; sourceTree = "<group>"; };
+		EAC020610000000000000012 /* GroupInvitations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupInvitations.swift; sourceTree = "<group>"; };
+		EAC020580000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivatePhoneSetup.swift; sourceTree = "<group>"; };
+		EAC020570000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalPhone.swift; sourceTree = "<group>"; };
+		EAC020570000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivatePhoneFax.swift; sourceTree = "<group>"; };
+		EAC020530000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalSMS.swift; sourceTree = "<group>"; };
+		EAC020530000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalText.swift; sourceTree = "<group>"; };
+		EAC020A00000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailboxModels.swift; sourceTree = "<group>"; };
+		EAC019D00000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatEditingBuffers.swift; sourceTree = "<group>"; };
+		EAC019B00000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneNumberSetup.swift; sourceTree = "<group>"; };
+		EAC019A00000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneKeypad.swift; sourceTree = "<group>"; };
+		E7109D3B1A5A4166BCE32211 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkedWebsiteReader.swift; sourceTree = "<group>"; };
+		E7109D3B1A5A4166BCE32311 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteNativeSignIn.swift; sourceTree = "<group>"; };
+		E8A100000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnterprisePhoneSetup.swift; sourceTree = "<group>"; };
+		EAC018000000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountUsageModel.swift; sourceTree = "<group>"; };
+		C0A271126570000000000011 /* ChannelStatistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelStatistics.swift; sourceTree = "<group>"; };
+		EAC018000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountUsage.swift; sourceTree = "<group>"; };
+		C0A271126570000000000012 /* ChannelStatisticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelStatisticsView.swift; sourceTree = "<group>"; };
+		E7109D3B1A5A4166BCE32111 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentScan.swift; sourceTree = "<group>"; };
+		E7109D3B1A5A4166BCE32103 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailPrint.swift; sourceTree = "<group>"; };
+		B10000000000000000000050 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageCapture.swift; sourceTree = "<group>"; };
+		B10000000000000000000040 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentSharing.swift; sourceTree = "<group>"; };
+		B1000000000000000000003E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipientField.swift; sourceTree = "<group>"; };
+		B1000000000000000000003D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemberPrivacy.swift; sourceTree = "<group>"; };
+		B1000000000000000000003A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichEmailEditor.swift; sourceTree = "<group>"; };
+		B10000000000000000000039 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageSharing.swift; sourceTree = "<group>"; };
+		B10000000000000000000038 = {isa = PBXFileReference; lastKnownFileType = text.json; path = Policies.json; sourceTree = "<group>"; };
+		B10000000000000000000037 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recents.swift; sourceTree = "<group>"; };
+		B10000000000000000000035 /* AccountPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountPlan.swift; sourceTree = "<group>"; };
+		B10000000000000000000033 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAppVerification.swift; sourceTree = "<group>"; };
+		B10000000000000000000032 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRuntime.swift; sourceTree = "<group>"; };
+		B10000000000000000000031 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fax.swift; sourceTree = "<group>"; };
+		B10000000000000000000030 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemPhone.swift; sourceTree = "<group>"; };
+B1000000000000000000001D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Passkeys.swift; sourceTree = "<group>"; };
+		B1000000000000000000001C /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		B1000000000000000000001B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		B1000000000000000000001A /* LocalizedText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizedText.swift; sourceTree = "<group>"; };
+		B10000000000000000000019 /* CommunityManagement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityManagement.swift; sourceTree = "<group>"; };
+		B10000000000000000000001 /* BasstokApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BasstokApp.swift; sourceTree = "<group>"; };
+		84AFDA89FFBA45B0BE8BD58D /* PersonalPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalPresentation.swift; sourceTree = "<group>"; };
+		84AFDA89FFBA45B0BE8BD58E /* PrivateContactBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateContactBook.swift; sourceTree = "<group>"; };
+		B10000000000000000000002 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		B10000000000000000000003 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		B10000000000000000000004 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		B10000000000000000000005 /* Persistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Persistence.swift; sourceTree = "<group>"; };
+		B10000000000000000000006 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		B10000000000000000000007 /* EntryAndSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryAndSheets.swift; sourceTree = "<group>"; };
+		B10000000000000000000008 /* Home.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Home.swift; sourceTree = "<group>"; };
+		B10000000000000000000009 /* ContentDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentDetail.swift; sourceTree = "<group>"; };
+		B1000000000000000000000A /* Messages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Messages.swift; sourceTree = "<group>"; };
+		B1000000000000000000000B /* ActivitySearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySearch.swift; sourceTree = "<group>"; };
+		B1000000000000000000000C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B1000000000000000000000D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B10000000000000000000011 /* Basstok.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Basstok.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000014 /* Basstok.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Basstok.entitlements; sourceTree = "<group>"; };
+		B10000000000000000000016 /* ExpandedCommunity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpandedCommunity.swift; sourceTree = "<group>"; };
+		B10000000000000000000017 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B10000000000000000000018 /* CallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallView.swift; sourceTree = "<group>"; };
+		B1000000000000000000002A /* MediaOwnership.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaOwnership.swift; sourceTree = "<group>"; };
+		B1000000000000000000002B /* PhoneEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneEndpoint.swift; sourceTree = "<group>"; };
+		B1000000000000000000002D /* DependencyNotices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DependencyNotices.swift; sourceTree = "<group>"; };
+		B1000000000000000000002E /* PhoneDependencyNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = PhoneDependencyNotices.txt; sourceTree = "<group>"; };
+		B1000000000000000000002C /* PhoneBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PhoneBridge.h; sourceTree = "<group>"; };
+		B1000000000000000000002F /* Phone.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Phone.xcconfig; sourceTree = SOURCE_ROOT; };
+		EAC020A0000000000000000C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailboxReader.swift; sourceTree = "<group>"; };
+		EAC020A0000000000000000E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailboxInbox.swift; sourceTree = "<group>"; };
+		EAC020A00000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailboxComposer.swift; sourceTree = "<group>"; };
+		EAC0230F0000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingShareContext.swift; sourceTree = "<group>"; };
+		EAC0230F0000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingSharePayload.swift; sourceTree = "<group>"; };
+		EAC0230F0000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingShareClient.swift; sourceTree = "<group>"; };
+		EAC0230F0000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingShareView.swift; sourceTree = "<group>"; };
+		EAC0230F0000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		EAC0230F0000000000000009 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		EAC0230F000000000000000A = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BasstokShare.entitlements; sourceTree = "<group>"; };
+		EAC0230F000000000000000C = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		EAC0230F000000000000000B = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BasstokShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		1E0DF2325FE43BE0C748499B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtonMailConnectModels.swift; sourceTree = "<group>"; };
+		B9786BCE1E2C36E9E71C792B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtonMailConnect.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F10000000000000000000001 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (EAC0225F0000000000000012, EAC021690000000000000004, A10000000000000000000015 /* WebRTC in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
+		EAC0230F00000000000001F6 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D10000000000000000000002 = {isa = PBXGroup; children = (EAC0230F00000000000001F4, B1000000000000000000002F, D10000000000000000000003 /* Basstok */, D10000000000000000000009 /* Products */, ); sourceTree = "<group>"; };
+		D10000000000000000000003 /* Basstok */ = {isa = PBXGroup; path = Basstok; sourceTree = "<group>"; children = (D10000000000000000000004 /* App */, D10000000000000000000005 /* Core */, D10000000000000000000006 /* Features */, D1000000000000000000000A /* Resources */, ); };
+		D10000000000000000000004 /* App */ = {isa = PBXGroup; path = App; sourceTree = "<group>"; children = (B10000000000000000000001 /* BasstokApp.swift */, B10000000000000000000002 /* AppState.swift */, 84AFDA89FFBA45B0BE8BD58D /* PersonalPresentation.swift */, 84AFDA89FFBA45B0BE8BD58E /* PrivateContactBook.swift */, ); };
+		D10000000000000000000005 /* Core */ = {isa = PBXGroup; path = Core; sourceTree = "<group>"; children = (EAC0F9810000000000000002, EAC024C10000000000000002, EAC0230F0000000000000001, EAC0230F0000000000000002, EAC0230F0000000000000003, EAC024AF0000000000000002, EAC023DF0000000000000002, EAC023BF0000000000000002, EAC0228F0000000000000002, EAC0227F0000000000000002, EAC0225F0000000000000014, EAC0225F0000000000000006, EAC0225F0000000000000004, EAC0225F0000000000000002, EAC022100000000000000011, EAC022010000000000000011, EAC021710000000000000011, EAC020630000000000000011, EAC020620000000000000011, EAC020610000000000000011, EAC020580000000000000011, EAC020570000000000000011, EAC020530000000000000002, EAC020A00000000000000002, EAC019D00000000000000002, EAC018000000000000000011, C0A271126570000000000011, B10000000000000000000033, B10000000000000000000032, B10000000000000000000030, B1000000000000000000002A, B1000000000000000000002B, B1000000000000000000002C, B1000000000000000000001D, B1000000000000000000001A /* LocalizedText.swift */, B10000000000000000000003 /* APIClient.swift */, B10000000000000000000004 /* Models.swift */, B10000000000000000000005 /* Persistence.swift */, 1E0DF2325FE43BE0C748499B, ); };
+D10000000000000000000006 /* Features */ = {isa = PBXGroup; path = Features; sourceTree = "<group>"; children = (AC2026110200000000000002, EAC02C010000000000000011, EAC0F9810000000000000004, EAC198000000000000000002, EAC031D10000000000000002, EAC031C10000000000000002, EAC029100000000000000002, 2B960099514E13D0E8A78333, FF168A9F20F0B69BC968DEA3, 70E05D8754A4A6B8067E1E28, EAC027B10000000000000002, EAC0230F0000000000000004, EAC023CF0000000000000002, EAC0228F0000000000000006, EAC022100000000000000012, EAC021710000000000000013, EAC021690000000000000011, EAC020630000000000000012, EAC020610000000000000012, EAC020570000000000000012, EAC020530000000000000004, EAC020A0000000000000000C, EAC020A0000000000000000E, EAC020A00000000000000010, EAC019B00000000000000002, EAC019A00000000000000002, E7109D3B1A5A4166BCE32311, E7109D3B1A5A4166BCE32211, E8A100000000000000000002, EAC018000000000000000012, C0A271126570000000000012, E7109D3B1A5A4166BCE32111, E7109D3B1A5A4166BCE32103, B10000000000000000000050, B10000000000000000000040, B1000000000000000000003E, B1000000000000000000003D, B1000000000000000000003A, B10000000000000000000039, B10000000000000000000037, B10000000000000000000035, B10000000000000000000031,
+				EAC0FA040000000000000002, B1000000000000000000002D, B10000000000000000000006 /* Components.swift */, B10000000000000000000007 /* EntryAndSheets.swift */, B10000000000000000000008 /* Home.swift */, B10000000000000000000009 /* ContentDetail.swift */, B1000000000000000000000A /* Messages.swift */, B1000000000000000000000B /* ActivitySearch.swift */, B10000000000000000000016 /* ExpandedCommunity.swift */, B10000000000000000000018 /* CallView.swift */, B10000000000000000000019 /* CommunityManagement.swift */, B9786BCE1E2C36E9E71C792B, ); };
+		D10000000000000000000009 /* Products */ = {isa = PBXGroup; name = Products; sourceTree = "<group>"; children = (EAC0230F000000000000000B, B10000000000000000000011 /* Basstok.app */, ); };
+		D1000000000000000000000A /* Resources */ = {isa = PBXGroup; path = Resources; sourceTree = "<group>"; children = (EAC024AF0000000000000006, EAC021690000000000000014, B10000000000000000000038, B1000000000000000000002E, 326C0BCD1E3F2511654C2CFB, B1000000000000000000001C /* InfoPlist.xcstrings */, B1000000000000000000001B /* Localizable.xcstrings */, B1000000000000000000000C /* Assets.xcassets */, B1000000000000000000000D /* Info.plist */, B10000000000000000000014 /* Basstok.entitlements */, B10000000000000000000017 /* PrivacyInfo.xcprivacy */, ); };
+		EAC0230F00000000000001F4 = {isa = PBXGroup; path = BasstokShare; sourceTree = "<group>"; children = (EAC0230F0000000000000006, EAC0230F0000000000000009, EAC0230F000000000000000A, EAC0230F000000000000000C, ); };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E10000000000000000000001 /* Basstok */ = {isa = PBXNativeTarget; buildConfigurationList = 110000000000000000000001; buildPhases = (EAC0230F00000000000001F8, 120000000000000000000001 /* Sources */, F10000000000000000000001 /* Frameworks */, 130000000000000000000001 /* Resources */, ); buildRules = (); dependencies = (EAC0230F00000000000001FB, ); name = Basstok; packageProductDependencies = (EAC0225F0000000000000011, EAC021690000000000000022, 170000000000000000000002 /* WebRTC */, ); productName = Basstok; productReference = B10000000000000000000011 /* Basstok.app */; productType = "com.apple.product-type.application"; };
+		EAC0230F00000000000001FA = {isa = PBXNativeTarget; buildConfigurationList = EAC0230F00000000000001FC; buildPhases = (EAC0230F00000000000001F5, EAC0230F00000000000001F6, EAC0230F00000000000001F7, ); buildRules = (); dependencies = (); name = BasstokShare; productName = BasstokShare; productReference = EAC0230F000000000000000B; productType = "com.apple.product-type.app-extension"; };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D10000000000000000000001 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2600; LastUpgradeCheck = 2600; TargetAttributes = {E10000000000000000000001 = {CreatedOnToolsVersion = 26.0; }; }; }; buildConfigurationList = 110000000000000000000004; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, de, es, fr, pt, ja, zh, ar, Base, ); mainGroup = D10000000000000000000002; packageReferences = (EAC0225F0000000000000010, EAC021690000000000000021, 170000000000000000000001 /* XCRemoteSwiftPackageReference \"WebRTC\" */, ); productRefGroup = D10000000000000000000009 /* Products */; projectDirPath = ""; projectRoot = ""; targets = (EAC0230F00000000000001FA, E10000000000000000000001 /* Basstok */, ); };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		130000000000000000000001 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (EAC024AF0000000000000005, EAC021690000000000000005, A10000000000000000000038, A1000000000000000000002E, 5D07DB3DD43C8320093B3BAF, A1000000000000000000001C /* InfoPlist.xcstrings in Resources */, A1000000000000000000001B /* Localizable.xcstrings in Resources */, A1000000000000000000000C /* Assets.xcassets in Resources */, A10000000000000000000013 /* PrivacyInfo.xcprivacy in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		EAC0230F00000000000001F7 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (EAC0230F00000000000000CE, EAC0230F00000000000000D0 /* Localizable.xcstrings in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		120000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AC2026110200000000000001, EAC02C010000000000000001, EAC0F9810000000000000003, EAC198000000000000000001, EAC0F9810000000000000001, EAC031C10000000000000001, EAC029100000000000000001, 365F741411067DA7C0D038C4, A9B64FE14EDC952060B24125, EFCE7EB8C64FD63A29F1F8D1, EAC027B10000000000000001, EAC024C10000000000000001, EAC0230F0000000000000065, EAC0230F0000000000000066, EAC0230F0000000000000067, EAC0230F0000000000000068, EAC024AF0000000000000001, EAC023DF0000000000000001, EAC023CF0000000000000001, EAC023BF0000000000000001, EAC0228F0000000000000001, EAC0228F0000000000000005, EAC0227F0000000000000001, EAC0225F0000000000000015, EAC0225F0000000000000005, EAC0225F0000000000000003, EAC0225F0000000000000001, EAC022100000000000000001, EAC022100000000000000002, EAC022010000000000000001, EAC021710000000000000001, EAC031D10000000000000001, EAC021710000000000000003, EAC021690000000000000001, EAC020630000000000000001, EAC020630000000000000002, EAC020620000000000000001, EAC020610000000000000001, EAC020610000000000000002, EAC020580000000000000001, EAC020570000000000000001, EAC020570000000000000002, EAC020530000000000000001, EAC020530000000000000003, EAC020A0000000000000000B, EAC020A0000000000000000D, EAC020A0000000000000000F, EAC020A00000000000000001, EAC019D00000000000000001, EAC019B00000000000000001, EAC019A00000000000000001, E7109D3B1A5A4166BCE32310, E7109D3B1A5A4166BCE32210, E8A100000000000000000001, EAC018000000000000000001, C0A271126570000000000001, EAC018000000000000000002, C0A271126570000000000002, E7109D3B1A5A4166BCE32110, E7109D3B1A5A4166BCE32101, A10000000000000000000050, A10000000000000000000040, A1000000000000000000003E, A1000000000000000000003D, A1000000000000000000003A, A10000000000000000000039, A10000000000000000000037, A10000000000000000000035, A10000000000000000000033, A10000000000000000000032, A10000000000000000000031, EAC0FA040000000000000001, A10000000000000000000030, A1000000000000000000002A, A1000000000000000000002B, A1000000000000000000002D, A1000000000000000000001D, A1000000000000000000001A, A10000000000000000000001, A10000000000000000000002, 5C3E07C7CCFD4AAF8CC8AD5A, 5C3E07C7CCFD4AAF8CC8AD5B, A10000000000000000000003, A10000000000000000000004, A10000000000000000000005, A10000000000000000000006, A10000000000000000000007, A10000000000000000000008, A10000000000000000000009, A1000000000000000000000A, A1000000000000000000000B, A10000000000000000000012, A10000000000000000000014, A10000000000000000000019, 5C21F7F462229859E2B381BE, D5DD907D459F47A724682C6E, ); runOnlyForDeploymentPostprocessing = 0; };
+		EAC0230F00000000000001F5 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (EAC0230F00000000000000C9, EAC0230F00000000000000CA, EAC0230F00000000000000CB, EAC0230F00000000000000CC, EAC0230F00000000000000CD, EAC0230F00000000000000CF /* LocalizedText.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		EAC0230F00000000000001FB = {isa = PBXTargetDependency; target = EAC0230F00000000000001FA; targetProxy = EAC0230F00000000000001F9; };
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		150000000000000000000001 /* Debug project */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ANALYZER_NONNULL = YES; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; CLANG_WARN_BOOL_CONVERSION = YES; CLANG_WARN_CONSTANT_CONVERSION = YES; CLANG_WARN_DOCUMENTATION_COMMENTS = YES; CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES; CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE; COPY_PHASE_STRIP = NO; DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_STRICT_OBJC_MSGSEND = YES; ENABLE_TESTABILITY = YES; GCC_C_LANGUAGE_STANDARD = gnu17; GCC_NO_COMMON_BLOCKS = YES; GCC_OPTIMIZATION_LEVEL = 0; GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)", ); IPHONEOS_DEPLOYMENT_TARGET = 18.0; MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE; ONLY_ACTIVE_ARCH = YES; SDKROOT = iphoneos; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)"; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_USE_PARALLEL_WHOLE_MODULE_OPTIMIZATION = YES; }; name = Debug; };
+		150000000000000000000002 /* Release project */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ANALYZER_NONNULL = YES; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; CLANG_WARN_BOOL_CONVERSION = YES; CLANG_WARN_CONSTANT_CONVERSION = YES; CLANG_WARN_DOCUMENTATION_COMMENTS = YES; CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES; CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE; COPY_PHASE_STRIP = NO; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; ENABLE_NS_ASSERTIONS = NO; ENABLE_STRICT_OBJC_MSGSEND = YES; GCC_C_LANGUAGE_STANDARD = gnu17; GCC_NO_COMMON_BLOCKS = YES; IPHONEOS_DEPLOYMENT_TARGET = 18.0; MTL_ENABLE_DEBUG_INFO = NO; SDKROOT = iphoneos; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_USE_PARALLEL_WHOLE_MODULE_OPTIMIZATION = YES; VALIDATE_PRODUCT = YES; }; name = Release; };
+		150000000000000000000003 /* Debug app */ = {isa = XCBuildConfiguration; baseConfigurationReference = B1000000000000000000002F; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_ENTITLEMENTS = Basstok/Resources/Basstok.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; DEVELOPMENT_ASSET_PATHS = ""; ENABLE_PREVIEWS = YES; GENERATE_INFOPLIST_FILE = NO; BASSTOK_TEST_APP_INFOPLIST = Basstok/Resources/Info.plist; INFOPLIST_FILE = "$(BASSTOK_TEST_APP_INFOPLIST)"; MARKETING_VERSION = 0.1.0; PRODUCT_BUNDLE_IDENTIFIER = com.basstok.app; PRODUCT_NAME = "$(TARGET_NAME)"; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_STRICT_CONCURRENCY = complete; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		150000000000000000000004 /* Release app */ = {isa = XCBuildConfiguration; baseConfigurationReference = B1000000000000000000002F; buildSettings = {
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+			BASSTOK_APP_BUILD_NUMBER = 1;
+			BASSTOK_APP_ENTITLEMENTS = Basstok/Resources/Basstok.entitlements;
+			BASSTOK_APP_INFOPLIST = Basstok/Resources/Info.plist;
+			BASSTOK_APP_MARKETING_VERSION = 0.1.0;
+			BASSTOK_APP_SIGNING_IDENTITY = "Apple Development";
+			BASSTOK_APP_SIGNING_STYLE = Automatic;
+			CODE_SIGN_ENTITLEMENTS = "$(BASSTOK_APP_ENTITLEMENTS)";
+			CODE_SIGN_IDENTITY = "$(BASSTOK_APP_SIGNING_IDENTITY)";
+			CODE_SIGN_STYLE = "$(BASSTOK_APP_SIGNING_STYLE)";
+			CURRENT_PROJECT_VERSION = "$(BASSTOK_APP_BUILD_NUMBER)";
+			DEVELOPMENT_TEAM = "$(BASSTOK_APP_TEAM)";
+			GENERATE_INFOPLIST_FILE = NO;
+			INFOPLIST_FILE = "$(BASSTOK_APP_INFOPLIST)";
+			MARKETING_VERSION = "$(BASSTOK_APP_MARKETING_VERSION)";
+			OTHER_CODE_SIGN_FLAGS = "$(BASSTOK_APP_SIGNING_FLAGS)";
+			PRODUCT_BUNDLE_IDENTIFIER = com.basstok.app;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			PROVISIONING_PROFILE_SPECIFIER = "$(BASSTOK_APP_PROFILE)";
+			SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+			SUPPORTS_MACCATALYST = NO;
+			SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+			SWIFT_EMIT_LOC_STRINGS = YES;
+			SWIFT_STRICT_CONCURRENCY = complete;
+			SWIFT_VERSION = 6.0;
+			TARGETED_DEVICE_FAMILY = "1,2";
+		}; name = Release; };
+		EAC0230F00000000000001FD = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = BasstokShare/BasstokShare.entitlements; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = BasstokShare/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 18.0; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; MARKETING_VERSION = 0.1.0; PRODUCT_BUNDLE_IDENTIFIER = com.basstok.app.share; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) BASSTOK_SHARE_EXTENSION"; SWIFT_STRICT_CONCURRENCY = complete; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = "1,2"; CURRENT_PROJECT_VERSION = 1; }; name = Debug; };
+		EAC0230F00000000000001FE = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES;   GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = BasstokShare/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 18.0; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; BASSTOK_APP_MARKETING_VERSION = 0.1.0; MARKETING_VERSION = "$(BASSTOK_APP_MARKETING_VERSION)"; PRODUCT_BUNDLE_IDENTIFIER = com.basstok.app.share; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) BASSTOK_SHARE_EXTENSION"; SWIFT_STRICT_CONCURRENCY = complete; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = "1,2"; BASSTOK_SHARE_PROFILE = ""; BASSTOK_SHARE_ENTITLEMENTS = BasstokShare/BasstokShare.entitlements; CODE_SIGN_ENTITLEMENTS = "$(BASSTOK_SHARE_ENTITLEMENTS)"; CODE_SIGN_IDENTITY = "$(BASSTOK_APP_SIGNING_IDENTITY)"; CODE_SIGN_STYLE = "$(BASSTOK_APP_SIGNING_STYLE)"; DEVELOPMENT_TEAM = "$(BASSTOK_APP_TEAM)"; PROVISIONING_PROFILE_SPECIFIER = "$(BASSTOK_SHARE_PROFILE)"; CURRENT_PROJECT_VERSION = "$(BASSTOK_APP_BUILD_NUMBER)"; }; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		110000000000000000000001 = {isa = XCConfigurationList; buildConfigurations = (150000000000000000000003, 150000000000000000000004, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		110000000000000000000004 = {isa = XCConfigurationList; buildConfigurations = (150000000000000000000001, 150000000000000000000002, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		EAC0230F00000000000001FC = {isa = XCConfigurationList; buildConfigurations = (EAC0230F00000000000001FD, EAC0230F00000000000001FE, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		EAC0225F0000000000000010 = {isa = XCLocalSwiftPackageReference; relativePath = Packages/ZIPFoundation; };
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		EAC021690000000000000021 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/TimOliver/TOCropViewController.git"; requirement = {kind = exactVersion; version = 2.8.0; }; };
+		170000000000000000000001 /* XCRemoteSwiftPackageReference "WebRTC" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stasel/WebRTC.git";
+			requirement = {
+				kind = exactVersion;
+				version = 152.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		EAC0225F0000000000000011 = {isa = XCSwiftPackageProductDependency; package = EAC0225F0000000000000010; productName = ZIPFoundation; };
+		EAC021690000000000000022 = {isa = XCSwiftPackageProductDependency; package = EAC021690000000000000021; productName = TOCropViewController; };
+		170000000000000000000002 /* WebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 170000000000000000000001 /* XCRemoteSwiftPackageReference "WebRTC" */;
+			productName = WebRTC;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = D10000000000000000000001 /* Project object */;
+}

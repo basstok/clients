@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="android_account_verify_title">Bestätige deine Telefonnummer</string>
+    <string name="android_account_phone_number">Telefonnummer</string>
+    <string name="android_account_phone_disclosure">Wir bestätigen deine Nummer für die Anmeldung und, falls unterstützt, für die Rufnummernanzeige bei ausgehenden Anrufen. Wer deine Nummer kennt, kann dich auf Basstok finden.</string>
+    <string name="android_account_security_code">Bestätigungscode</string>
+    <string name="android_account_verify">Bestätigen</string>
+    <string name="android_account_continue">Weiter</string>
+    <string name="android_account_send_new_code">Neuen Code senden</string>
+    <string name="android_account_change_phone">Telefonnummer ändern</string>
+    <string name="android_account_other_sign_in">Andere Anmeldemöglichkeiten</string>
+    <string name="android_account_join_community">Einer Community beitreten</string>
+    <string name="android_account_address">Kontoadresse oder Link</string>
+    <string name="android_account_terms_intro">Lies die Nutzungsbedingungen und die Datenschutzerklärung, um fortzufahren.</string>
+    <string name="android_account_agree_continue">Zustimmen und weiter</string>
+    <string name="android_account_continue_error">Fortfahren nicht möglich. Versuch es erneut.</string>
+    <string name="android_account_phone_unavailable">Die Bestätigung per SMS ist auf Android nicht verfügbar.</string>
+    <string name="android_account_profile">Profil</string>
+    <string name="android_account_subscription">Abonnement</string>
+    <string name="android_account_add_to_basstok">Zu Basstok hinzufügen</string>
+    <string name="android_account_other_mail">Anderes E-Mail-Konto</string>
+    <string name="android_account_verified_phone">Bestätigte Telefonnummer</string>
+    <string name="android_account_delete">Konto löschen</string>
+    <string name="android_account_leave">Community verlassen</string>
+    <string name="android_account_remove_device">Von diesem Gerät entfernen</string>
+    <string name="android_account_remove_explanation">Du wirst auf diesem Gerät abgemeldet. Dein Konto und seine Daten bleiben verfügbar.</string>
+    <string name="android_account_delete_explanation">Gib zur Bestätigung %1$s ein. Der Zugriff endet sofort. Die gespeicherten Daten werden im Hintergrund gelöscht. Unabhängige Sicherungen bleiben erhalten.</string>
+    <string name="android_account_membership_delete_explanation">Damit beantragst du die Löschung deiner Mitgliedschaft und der zugehörigen Daten. Dein Zugriff endet. Einige Daten dürfen aus rechtlichen oder aus Sicherheitsgründen aufbewahrt werden.</string>
+    <string name="android_account_terms_changed">Die Nutzungsbedingungen wurden geändert. Lies sie erneut, um fortzufahren.</string>
+</resources>
