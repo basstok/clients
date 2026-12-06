@@ -1,9 +1,9 @@
 {
   "files": {
     "ASSET-NOTICES.md": {
-      "bytes": 1689,
+      "bytes": 1860,
       "executable": false,
-      "sha256": "095ff69170057058e5f0db25e66506b3fa5b1ae301dceebefa70c2531b996f4c"
+      "sha256": "184481cb7386fc8854901074fe0a042157b8330319dfae342b60c9b5056a8850"
     },
     "LICENSE": {
       "bytes": 1068,
@@ -16,9 +16,9 @@
       "sha256": "331b06a3f8a00f7e532709610d00dc3297c68fe2e62ee812f72818263cc62918"
     },
     "android/app/build.gradle.kts": {
-      "bytes": 9522,
+      "bytes": 7230,
       "executable": false,
-      "sha256": "9e03f64fcbfd7b6ea41765a142e93e347707d07194770ee9b5fc031d4a8187a8"
+      "sha256": "c353760e9e7c73c05dcb54b851b0e5ccbe5d5e8d930de0e74a91a87fc0ab3695"
     },
     "android/app/proguard-rules.pro": {
       "bytes": 142,
@@ -1531,9 +1531,9 @@
       "sha256": "656a45c55fb023971f811ebb39bdbb82536eac10e1d4817b14b2e8c7442a703c"
     },
     "apple/Basstok/Features/MailboxInbox.swift": {
-      "bytes": 122709,
+      "bytes": 122649,
       "executable": false,
-      "sha256": "361fbf26067d3fc9a7b7f1f92ef5f9d74c57c40f1f09ff8f363afc3107ab91fb"
+      "sha256": "48379bc32c3807b7dfdfe2f0d814c5f70646a9b42ece2b49de7205089579e1a7"
     },
     "apple/Basstok/Features/MailboxReader.swift": {
       "bytes": 89356,
@@ -2532,6 +2532,6 @@
     }
   },
   "schema": 1,
-  "source_sha256": "7fa84a65832c0692eb4a34f7d1ec35185d06a8244c7b44a2a8370c8334542b39",
+  "source_sha256": "c2de645bc6364d6816db52958a5afa684e33e111501d99bb9e2631b0d2d8f56b",
   "status": "licensed"
 }

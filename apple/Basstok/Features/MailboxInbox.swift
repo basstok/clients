@@ -352,25 +352,26 @@ private struct MailboxInboxWorkspace: View {
         }
     }
 
-    private var navigation: some View {
-        // Both columns project the same route as compact navigation and
-        // notifications. A native Back or confirmed filing pops that route.
-        NavigationSplitView(preferredCompactColumn: Binding(
-            get: { reader == nil ? .sidebar : .detail },
-            set: { if $0 == .sidebar && !showsColumns && reader != nil { path = mailboxPath } }
-        )) {
-            mailboxStack(Binding(get: { mailboxPath }, set: { if mailboxPath != $0 { path = $0 } }))
-        } detail: {
-            if let destination = reader {
-                screen(destination) {
-                    if reader == destination { path = mailboxPath }
+    @ViewBuilder private var navigation: some View {
+        if showsColumns {
+            NavigationSplitView {
+                mailboxStack(Binding(get: { mailboxPath }, set: { if mailboxPath != $0 { path = $0 } }))
+            } detail: {
+                if let destination = reader {
+                    screen(destination) {
+                        if reader == destination { path = mailboxPath }
+                    }
+                    .id(destination)
+                } else {
+                    ContentUnavailableView(localized("Select an email"), systemImage: "envelope.open")
                 }
-                .id(destination)
-            } else {
-                ContentUnavailableView(localized("Select an email"), systemImage: "envelope.open")
             }
+            .navigationSplitViewStyle(.balanced)
+        } else {
+            // The compact stack owns Back and forwards the same typed route
+            // used by the detail column and notifications.
+            mailboxStack($path)
         }
-        .navigationSplitViewStyle(.balanced)
     }
 
     var body: some View {

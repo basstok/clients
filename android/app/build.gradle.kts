@@ -5,30 +5,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// The shared design directories also contain their own documentation. Stage only
-// the fixture's data/media into the instrumentation APK, never the product APK.
-abstract class StageMarketingTestAssets : DefaultTask() {
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val marketing: DirectoryProperty
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val portraits: DirectoryProperty
-    @get:OutputDirectory
-    abstract val destination: DirectoryProperty
-    @get:javax.inject.Inject
-    abstract val files: FileSystemOperations
-
-    @TaskAction
-    fun stage() {
-        files.sync {
-            from(marketing) { include("football.json", "media/**") }
-            from(portraits) { include("*.jpg") }
-            into(destination)
-        }
-    }
-}
-
 val firebaseInputs = mapOf(
     "google_app_id" to providers.environmentVariable("BASSTOK_ANDROID_FIREBASE_APP_ID").orNull,
     "google_api_key" to providers.environmentVariable("BASSTOK_ANDROID_FIREBASE_API_KEY").orNull,
@@ -155,19 +131,6 @@ android {
         resValues = firebaseConfigured
     }
 
-    sourceSets.getByName("test").resources.directories.add(
-        rootProject.layout.projectDirectory.dir("../docs/contract-fixtures").asFile.absolutePath,
-    )
-}
-
-androidComponents.onVariants { variant ->
-    val assets = variant.androidTest?.sources?.assets ?: return@onVariants
-    val design = rootProject.layout.projectDirectory.dir("../design")
-    val stage = tasks.register<StageMarketingTestAssets>("stage${variant.name.replaceFirstChar { it.uppercaseChar() }}MarketingTestAssets") {
-        marketing.set(design.dir("marketing"))
-        portraits.set(design.dir("photography/marketing-avatars-20261126"))
-    }
-    assets.addGeneratedSourceDirectory(stage, StageMarketingTestAssets::destination)
 }
 
 dependencies {
@@ -195,15 +158,4 @@ dependencies {
     implementation("io.github.webrtc-sdk:android:144.7559.14")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4-accessibility")
-    androidTestImplementation("androidx.test.ext:junit-ktx:1.3.0")
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test.espresso:espresso-intents:3.7.0")
-    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.0")
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260814")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
