@@ -1,6 +1,710 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "The recovery code could not unlock this backup.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recovery code could not unlock this backup."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit diesem Wiederherstellungscode ließ sich die Sicherung nicht öffnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de recuperación no pudo desbloquear esta copia."
+          }
+        }
+      }
+    },
+    "Automatic backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic backup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatische Sicherung"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia automática"
+          }
+        }
+      }
+    },
+    "Back up Messages automatically?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up Messages automatically?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten automatisch sichern?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Guardar una copia automática de Mensajes?"
+          }
+        }
+      }
+    },
+    "Back up now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt sichern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar copia ahora"
+          }
+        }
+      }
+    },
+    "Back up text you’ve already opened or sent. To sync your recovery code between Apple devices, enable Passwords & Keychain in iCloud Settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up text you’ve already opened or sent. To sync your recovery code between Apple devices, enable Passwords & Keychain in iCloud Settings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichere Texte, die du bereits geöffnet oder gesendet hast. Aktiviere „Passwörter & Schlüsselbund“ in den iCloud-Einstellungen, um den Wiederherstellungscode zwischen Apple-Geräten zu synchronisieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda los textos que ya abriste o enviaste. Para sincronizar el código de recuperación entre dispositivos Apple, activa Contraseñas y Llavero en la configuración de iCloud."
+          }
+        }
+      }
+    },
+    "Checking Messages history…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking Messages history…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtenverlauf wird geprüft …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobando el historial de Mensajes…"
+          }
+        }
+      }
+    },
+    "Clear Messages backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear Messages backup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtensicherung löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar la copia de Mensajes"
+          }
+        }
+      }
+    },
+    "Clearing Messages backup…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clearing Messages backup…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtensicherung wird gelöscht …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrando la copia de Mensajes…"
+          }
+        }
+      }
+    },
+    "Continue clearing backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue clearing backup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherung weiter löschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir borrando la copia"
+          }
+        }
+      }
+    },
+    "Couldn’t confirm Messages history. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t confirm Messages history. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Nachrichtenverlauf konnte nicht bestätigt werden. Versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo confirmar el historial de Mensajes. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Discard unfinished backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard unfinished backup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unvollständige Sicherung verwerfen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar copia sin terminar"
+          }
+        }
+      }
+    },
+    "Enter the recovery code for this backup.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the recovery code for this backup."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib den Wiederherstellungscode dieser Sicherung ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingresa el código de recuperación de esta copia."
+          }
+        }
+      }
+    },
+    "Keep a recovery code to restore your backup if it doesn’t sync to your new device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep a recovery code to restore your backup if it doesn’t sync to your new device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewahre den Wiederherstellungscode auf, falls dein neues Gerät ihn nicht synchronisiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda un código de recuperación por si no se sincroniza con tu dispositivo nuevo."
+          }
+        }
+      }
+    },
+    "Keep this code somewhere only you can access.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep this code somewhere only you can access."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewahre den Code an einem Ort auf, zu dem nur du Zugang hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda este código en un lugar al que solo tú tengas acceso."
+          }
+        }
+      }
+    },
+    "Messages backup was cleared.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages backup was cleared."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Nachrichtensicherung wurde gelöscht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se borró la copia de Mensajes."
+          }
+        }
+      }
+    },
+    "Messages history": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtenverlauf"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historial de Mensajes"
+          }
+        }
+      }
+    },
+    "Messages history is backed up.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages history is backed up."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Nachrichtenverlauf ist gesichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se guardó una copia del historial de Mensajes."
+          }
+        }
+      }
+    },
+    "Messages history was restored.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages history was restored."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Nachrichtenverlauf wurde wiederhergestellt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se restauró el historial de Mensajes."
+          }
+        }
+      }
+    },
+    "No Messages backup yet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Messages backup yet."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Nachrichtensicherung."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay una copia de Mensajes."
+          }
+        }
+      }
+    },
+    "No opened or sent text to back up yet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No opened or sent text to back up yet."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine geöffneten oder gesendeten Texte zum Sichern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay textos abiertos o enviados para guardar."
+          }
+        }
+      }
+    },
+    "Only the unfinished backup will be removed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the unfinished backup will be removed."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die unvollständige Sicherung wird entfernt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo se quitará la copia sin terminar."
+          }
+        }
+      }
+    },
+    "Recovery code": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery code"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellungscode"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de recuperación"
+          }
+        }
+      }
+    },
+    "Restore Messages history": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore Messages history"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtenverlauf wiederherstellen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restaurar el historial de Mensajes"
+          }
+        }
+      }
+    },
+    "Save recovery code in Keychain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save recovery code in Keychain"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellungscode im Schlüsselbund sichern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar código de recuperación en el Llavero"
+          }
+        }
+      }
+    },
+    "Show recovery code": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show recovery code"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellungscode anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar código de recuperación"
+          }
+        }
+      }
+    },
+    "The recovery code was saved in Keychain on this device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recovery code was saved in Keychain on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Wiederherstellungscode wurde auf diesem Gerät im Schlüsselbund gesichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de recuperación se guardó en el Llavero de este dispositivo."
+          }
+        }
+      }
+    },
+    "The saved backup will be deleted. You can still read messages already on this device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved backup will be deleted. You can still read messages already on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die gespeicherte Sicherung wird gelöscht. Nachrichten auf diesem Gerät kannst du weiterhin lesen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se eliminará la copia guardada. Podrás seguir leyendo los mensajes que ya tienes en este dispositivo."
+          }
+        }
+      }
+    },
+    "The unfinished backup was discarded.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The unfinished backup was discarded."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die unvollständige Sicherung wurde verworfen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se descartó la copia sin terminar."
+          }
+        }
+      }
+    },
+    "Turn off on this device": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off on this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Gerät deaktivieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivar en este dispositivo"
+          }
+        }
+      }
+    },
+    "Turn on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktivieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar"
+          }
+        }
+      }
+    },
+    "Turn on backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on backup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherung aktivieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar copia"
+          }
+        }
+      }
+    },
+    "Use a recovery code": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a recovery code"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellungscode verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar un código de recuperación"
+          }
+        }
+      }
+    },
     "Review new chat app passwords": {
       "localizations": {
         "en": {
@@ -117724,13 +118428,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Noch keine Beiträge"
+            "value": "Noch keine Storys"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aún no hay publicaciones"
+            "value": "Aún no hay historias"
           }
         }
       }
@@ -132156,13 +132860,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beiträge"
+            "value": "Storys"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Artículos"
+            "value": "Historias"
           }
         }
       }
@@ -133454,13 +134158,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Letzte 7 Tage (UTC). Seitenaufrufe erfassen öffentliche Start-, Themen- und Beitragsseiten, die ohne Anmeldung gelesen wurden. Anfragen umfassen auch den übrigen Datenverkehr dieses Kanals."
+            "value": "Letzte 7 Tage (UTC). Seitenaufrufe erfassen öffentliche Start-, Themen- und Story-Seiten, die ohne Anmeldung gelesen wurden. Anfragen umfassen auch den übrigen Datenverkehr dieses Kanals."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Últimos 7 días (UTC). Las vistas de página incluyen páginas públicas de inicio, temas y publicaciones leídas sin iniciar sesión. Las solicitudes incluyen también el resto del tráfico de este canal."
+            "value": "Últimos 7 días (UTC). Las vistas de página incluyen las páginas públicas de inicio, temas e historias leídas sin iniciar sesión. Las solicitudes incluyen también el resto del tráfico de este canal."
           }
         }
       }
@@ -134554,13 +135258,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beiträge und Antworten"
+            "value": "Storys und Antworten"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publicaciones y respuestas"
+            "value": "Historias y respuestas"
           }
         }
       }
@@ -138301,6 +139005,292 @@
           "stringUnit": {
             "state": "translated",
             "value": "Días UTC con tráfico registrado"
+          }
+        }
+      }
+    },
+    "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei eingehenden und ausgehenden Telefonaten wird dasselbe Guthaben belastet, sobald der Anruf angenommen wird. Verpasste Anrufe verbrauchen kein Guthaben. Ohne Guthaben kommen kostenpflichtige Anrufe nicht zustande."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las llamadas telefónicas entrantes y salientes que se contesten se descuentan del mismo saldo. Las llamadas perdidas no consumen saldo. Sin saldo no se pueden establecer llamadas de pago."
+          }
+        }
+      }
+    },
+    "Check setup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check setup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einrichtung prüfen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar la configuración"
+          }
+        }
+      }
+    },
+    "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei jeder monatlichen Verlängerung erhältst du {0} gemeinsame Gesprächsminuten. Angenommene Anrufe werden mit mindestens {1} Sekunden berechnet und auf {2}-Sekunden-Schritte aufgerundet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada renovación mensual incluye {0} minutos compartidos. Las llamadas contestadas se cobran por un mínimo de {1} segundos, redondeado hacia arriba en intervalos de {2} segundos."
+          }
+        }
+      }
+    },
+    "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei jeder monatlichen Verlängerung erhältst du {0} gemeinsame Gesprächsminuten. Für jedes angenommene Telefonat zählt mindestens eine Minute. Angebrochene Minuten werden aufgerundet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada renovación mensual incluye {0} minutos compartidos. Cada llamada contestada consume al menos un minuto y las fracciones se redondean hacia arriba."
+          }
+        }
+      }
+    },
+    "Keep one personal US number where people can reach you while you subscribe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep one personal US number where people can reach you while you subscribe."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behalte für die Dauer deines Abos eine persönliche US-Rufnummer, unter der du erreichbar bist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva un número personal de Estados Unidos en el que puedan llamarte mientras mantengas la suscripción."
+          }
+        }
+      }
+    },
+    "Make calls": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make calls"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufe tätigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer llamadas"
+          }
+        }
+      }
+    },
+    "Number setup isn’t available for this account yet. Your existing services are unchanged.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number setup isn’t available for this account yet. Your existing services are unchanged."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für dieses Konto kannst du noch keine Nummer einrichten. Deine bestehenden Dienste bleiben verfügbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La configuración de un número aún no está disponible para esta cuenta. Tus servicios actuales siguen igual."
+          }
+        }
+      }
+    },
+    "Receive calls": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receive calls"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufe empfangen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibir llamadas"
+          }
+        }
+      }
+    },
+    "Receive faxes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receive faxes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faxe empfangen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibir faxes"
+          }
+        }
+      }
+    },
+    "Receive texts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receive texts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS empfangen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibir mensajes de texto"
+          }
+        }
+      }
+    },
+    "Send texts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send texts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS senden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar mensajes de texto"
+          }
+        }
+      }
+    },
+    "Set up my number": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up my number"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Nummer einrichten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar mi número"
+          }
+        }
+      }
+    },
+    "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Nummer bleibt dir für den bezahlten Zeitraum und eine mögliche Nachfrist für die Verlängerung erhalten. Danach wird sie freigegeben und kann jemand anderem zugeteilt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservas tu número durante el período pagado y cualquier período de gracia para la renovación. Después, el número se libera y puede asignarse a otra persona."
           }
         }
       }

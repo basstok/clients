@@ -238,8 +238,8 @@ private fun MemberActivity(memberId: String, model: BasstokViewModel, open: (Str
         finally { loading = false }
     }
     SecondaryTabRow(selectedTabIndex = if (commentsSelected) 1 else 0) {
-        Tab(selected = !commentsSelected, onClick = { commentsSelected = false }, modifier = Modifier.testTag("profile-posts"), text = { Text(localized("Posts")) })
-        Tab(selected = commentsSelected, onClick = { commentsSelected = true }, modifier = Modifier.testTag("profile-comments"), text = { Text(localized("Comments")) })
+        Tab(selected = !commentsSelected, onClick = { commentsSelected = false }, modifier = Modifier.testTag("profile-posts"), text = { Text(localized("Stories")) })
+        Tab(selected = commentsSelected, onClick = { commentsSelected = true }, modifier = Modifier.testTag("profile-comments"), text = { Text(localized("Replies")) })
     }
     when {
         loading -> CircularProgressIndicator()
@@ -251,14 +251,14 @@ private fun MemberActivity(memberId: String, model: BasstokViewModel, open: (Str
             posts.forEach { post -> ContentRow(post, state.labels, model, testTag = "profile-post-${post.id}") { open(post.id, null) } }
             comments.forEach { item ->
                 Column(Modifier.fillMaxWidth().testTag("profile-comment-${item.contentId}-${item.comment.id}").clickable { open(item.contentId, item.comment.id) }.padding(vertical = 12.dp)) {
-                    Text(item.contentTitle.ifEmpty { localized("Comments") }, style = MaterialTheme.typography.titleMedium)
+                    Text(item.contentTitle.ifEmpty { localized("Replies") }, style = MaterialTheme.typography.titleMedium)
                     MemberByline(item.comment.authorLabel, item.comment.author.memberId, relative(item.comment.createdAt), model,
                         attribution = item.comment.attribution)
                     CommentBody(item.comment, canModerate)
                 }
             }
             if (posts.isEmpty() && comments.isEmpty() && nextOffset == null)
-                Text(if (commentsSelected) localized("No comments yet") else localized("No posts yet"))
+                Text(if (commentsSelected) localized("No replies yet") else localized("No stories yet"))
             nextOffset?.let { next ->
                 TextButton(onClick = { offset = next; attempt++ }) { Text(localized("Next")) }
             }

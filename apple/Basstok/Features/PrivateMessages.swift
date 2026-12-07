@@ -49,6 +49,384 @@ struct PrivateMessagesCredentialRecovery: View {
     }
 }
 
+struct PrivateMessagesHistoryDestination: Identifiable {
+    let id = UUID()
+    let scope: PersonalPresentation.Scope
+    let fence: AppState.PresentationPublicationFence
+
+    @MainActor func permits(_ state: AppState) -> Bool {
+        state.isAuthenticated && !state.isCommunityContext && state.selectedTab == .messages &&
+            !state.accountPresentationUnavailable && !state.phoneVerificationRequired &&
+            scope.matchesAccountRead(state.personalPresentationScope) && state.canPublishPresentation(fence)
+    }
+}
+
+struct PrivateMessagesBackupConsent: ViewModifier {
+    @Binding var isPresented: Bool
+    let selection: PrivateMessagingRecovery.Head?
+    let deferred: Bool
+    let choose: (PrivateMessagingRecovery.Head, Bool) -> Void
+
+    func body(content: Content) -> some View {
+        content.alert(localized("Back up Messages automatically?"), isPresented: $isPresented,
+            presenting: selection) { selection in
+            Button(localized("Turn on")) { choose(selection, true) }
+            if deferred {
+                Button(localized("Not now"), role: .cancel) { choose(selection, false) }
+            } else {
+                Button(localized("Cancel"), role: .cancel) {}
+            }
+        } message: { _ in
+            Text(localized("Back up text you’ve already opened or sent. To sync your recovery code between Apple devices, enable Passwords & Keychain in iCloud Settings."))
+        }
+    }
+}
+
+
+struct PrivateMessagesHistorySettings: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    let destination: PrivateMessagesHistoryDestination
+    @State private var status: PrivateMessagingRecovery.Status?
+    @State private var task: Task<Void, Never>?
+    @State private var requestID = UUID()
+    @State private var failed = false
+    @State private var notice: Notice?
+    @State private var enableSelection: PrivateMessagingRecovery.Head?
+    @State private var showsBackupConsent = false
+    @State private var review: MaintenanceReview?
+    @State private var codeSheet: CodeSheet?
+
+    private enum Notice {
+        case nothingToBackUp, backedUp, restored, savedKey, cleared, discarded, invalidKey
+
+        var text: String {
+            switch self {
+            case .nothingToBackUp: localized("No opened or sent text to back up yet.")
+            case .backedUp: localized("Messages history is backed up.")
+            case .restored: localized("Messages history was restored.")
+            case .savedKey: localized("The recovery code was saved in Keychain on this device.")
+            case .cleared: localized("Messages backup was cleared.")
+            case .discarded: localized("The unfinished backup was discarded.")
+            case .invalidKey: localized("The recovery code could not unlock this backup.")
+            }
+        }
+
+        var identifier: String {
+            switch self {
+            case .restored: "messages-history-restored"
+            case .cleared: "messages-history-cleared"
+            default: "messages-history-status"
+            }
+        }
+    }
+
+    private enum CodeSheet: Identifiable {
+        case display(String), entry
+
+        var id: Bool {
+            if case .entry = self { return true }
+            return false
+        }
+
+        var value: String? {
+            if case let .display(code) = self { return code }
+            return nil
+        }
+    }
+
+    private struct MaintenanceReview: Identifiable {
+        let id = UUID()
+        let action: PrivateMessagingRecovery.Maintenance
+        let selection: PrivateMessagingRecovery.Head
+
+        var label: String {
+            action == .clear ? localized("Clear Messages backup") : localized("Discard unfinished backup")
+        }
+
+        var explanation: String {
+            action == .clear ?
+                localized("The saved backup will be deleted. You can still read messages already on this device.") :
+                localized("Only the unfinished backup will be removed.")
+        }
+
+        var identifier: String {
+            action == .clear ? "messages-history-confirm-clear" : "messages-history-confirm-discard"
+        }
+    }
+
+    private var admitted: Bool { destination.permits(state) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if admitted {
+                    if let status { controls(status) }
+                    if task != nil {
+                        ProgressView(localized(status?.selection.retirementPending == true ?
+                            "Clearing Messages backup…" : "Checking Messages history…"))
+                    }
+                    if let notice {
+                        Text(notice.text).foregroundStyle(.secondary)
+                            .accessibilityIdentifier(notice.identifier)
+                    }
+                    if failed {
+                        Section {
+                            Text(localized("Couldn’t confirm Messages history. Try again.")).foregroundStyle(.secondary)
+                            Button(localized("Try again")) { refresh() }
+                        }
+                    }
+                }
+            }
+            .disabled(!admitted || task != nil)
+            .navigationTitle(localized("Messages history"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(localized("Close"), systemImage: "xmark") { dismiss() }
+                        .labelStyle(.iconOnly).accessibilityIdentifier("messages-history-done")
+                }
+            }
+            .refreshable { await refreshAndWait() }
+        }
+        .task { refresh() }
+        .modifier(PrivateMessagesBackupConsent(isPresented: $showsBackupConsent, selection: enableSelection,
+            deferred: false) { selection, enabled in
+            if enabled { run(.enableAutomatic(selection)) }
+            enableSelection = nil
+        })
+        .sheet(item: $codeSheet) { sheet in
+            if admitted {
+                PrivateMessagesRecoveryCode(displayed: sheet.value) { key in
+                    codeSheet = nil
+                    run(.restore(key))
+                }
+            }
+        }
+        .sheet(item: $review) { decision in
+            if admitted {
+                maintenanceReview(decision)
+                    .presentationDetents([.medium, .large])
+            }
+        }
+        .onChange(of: admitted) { _, current in if !current { retire(); dismiss() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { retire() }
+            else if admitted { refresh() }
+        }
+        .onDisappear { retire(); status = nil; notice = nil }
+    }
+
+    @ViewBuilder private func controls(_ status: PrivateMessagingRecovery.Status) -> some View {
+        let selection = status.selection
+        let clearing = selection.retirementPending == true
+        let pending = selection.pendingRequestID != nil
+        Section {
+            if status.automatic == true {
+                Button(localized("Turn off on this device")) { run(.disableAutomatic) }
+            } else if !clearing && !pending {
+                Button(localized("Turn on backup")) { enableSelection = selection; showsBackupConsent = true }
+                    .accessibilityIdentifier("messages-history-enable")
+            }
+            if !clearing && !status.mayDiscard {
+                Button(localized("Back up now")) { run(.backup) }
+            }
+        } header: {
+            Text(localized("Automatic backup"))
+        } footer: {
+            if selection.head == nil && !clearing {
+                Text(localized("No Messages backup yet."))
+            }
+        }
+        if selection.head != nil {
+            Section {
+                Button(localized("Use a recovery code")) { codeSheet = .entry }
+                    .accessibilityIdentifier("messages-history-restore-code")
+                Button(localized("Restore Messages history")) { run(.restore(nil)) }
+                Button(localized("Show recovery code")) { run(.revealKey) }
+                    .accessibilityIdentifier("messages-history-show-key")
+                Button(localized("Save recovery code in Keychain")) { run(.saveWithKeychain) }
+            } footer: {
+                Text(localized("Keep a recovery code to restore your backup if it doesn’t sync to your new device."))
+            }
+        }
+        if clearing || status.mayDiscard || (selection.head != nil && !pending) {
+            Section {
+                if clearing {
+                    Button(localized("Continue clearing backup")) { run(.maintenance(.retire, selection)) }
+                } else if status.mayDiscard {
+                    Button(localized("Discard unfinished backup"), role: .destructive) {
+                        review = .init(action: .discard, selection: selection)
+                    }
+                } else {
+                    Button(localized("Clear Messages backup"), role: .destructive) {
+                        review = .init(action: .clear, selection: selection)
+                    }.accessibilityIdentifier("messages-history-clear")
+                }
+            }
+        }
+    }
+
+    private func maintenanceReview(_ decision: MaintenanceReview) -> some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(decision.explanation)
+                }
+                Section {
+                    Button(role: .destructive) {
+                        review = nil
+                        run(.maintenance(decision.action, decision.selection))
+                    } label: {
+                        Text(decision.label).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                    .accessibilityIdentifier(decision.identifier)
+                }
+            }
+            .navigationTitle(decision.label)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(localized("Close"), systemImage: "xmark") { review = nil }
+                        .labelStyle(.iconOnly).accessibilityIdentifier("messages-history-cancel-review")
+                }
+            }
+        }
+    }
+
+    private func retire() {
+        requestID = UUID()
+        task?.cancel()
+        task = nil
+        codeSheet = nil
+        review = nil
+        enableSelection = nil
+        showsBackupConsent = false
+    }
+
+    private func refresh() { run(nil) }
+
+    private func refreshAndWait() async {
+        refresh()
+        await task?.value
+    }
+
+    private func run(_ request: PrivateMessagingRecovery.Request?) {
+        guard admitted, scenePhase == .active, task == nil else { return }
+        let id = UUID()
+        requestID = id
+        failed = false
+        notice = nil
+        task = Task {
+            defer { if requestID == id { task = nil } }
+            do {
+                if let request {
+                    var result = try await perform(request, id: id)
+                    while case .progress(.more) = result {
+                        try await Task.sleep(for: .seconds(1))
+                        guard current(id) else { return }
+                        result = try await perform(request, id: id)
+                    }
+                    guard current(id) else { return }
+                    show(result, for: request)
+                    if case .revealKey = request { return }
+                }
+                let latest = try await state.privateMessagingRecoveryStatus()
+                guard current(id) else { return }
+                status = latest
+                failed = latest == nil
+            } catch PrivateMessagingRecovery.Failure.invalidKey {
+                guard current(id) else { return }
+                if case .some(.restore) = request { notice = .invalidKey }
+                else { failed = true }
+            } catch {
+                guard current(id) else { return }
+                failed = true
+                status = nil
+            }
+        }
+    }
+
+    private func current(_ id: UUID) -> Bool {
+        requestID == id && admitted && scenePhase == .active && !Task.isCancelled
+    }
+
+    private func perform(_ request: PrivateMessagingRecovery.Request, id: UUID) async throws -> PrivateMessagingRecovery.Result {
+        try await state.performPrivateMessagingRecovery(request) { head in
+            guard current(id), let status else { return }
+            self.status = .init(selection: head, automatic: false, mayDiscard: status.mayDiscard)
+        }
+    }
+
+    private func show(_ result: PrivateMessagingRecovery.Result, for request: PrivateMessagingRecovery.Request) {
+        switch (request, result) {
+        case (.backup, .progress(.empty)): notice = .nothingToBackUp
+        case (.backup, .progress(.complete)): notice = .backedUp
+        case (.restore, .progress(.complete)): notice = .restored
+        case (.revealKey, .key(let value)): codeSheet = .display(value)
+        case (.saveWithKeychain, .changed): notice = .savedKey
+        case (.maintenance(.discard, _), .selected): notice = .discarded
+        case (.maintenance, .selected(let head)) where head.head == nil && head.retirementPending != true: notice = .cleared
+        default: break
+        }
+    }
+}
+
+private struct PrivateMessagesRecoveryCode: View {
+    @Environment(\.dismiss) private var dismiss
+    let displayed: String?
+    let restored: (String) -> Void
+    @State private var code = ""
+
+    private var restoreCode: Binding<String> {
+        .init(get: { code }, set: {
+            let candidate = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            code = candidate.utf8.count <= 44 ? candidate : ""
+        })
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let displayed {
+                    Section {
+                        Text(verbatim: displayed).font(.body.monospaced())
+                            .textSelection(.enabled).privacySensitive()
+                            .accessibilityIdentifier("messages-history-recovery-code")
+                    } footer: { Text(localized("Keep this code somewhere only you can access.")) }
+                } else {
+                    Section {
+                        SecureField(localized("Recovery code"), text: restoreCode)
+                            .keyboardType(.asciiCapable).textInputAutocapitalization(.never)
+                            .autocorrectionDisabled().privacySensitive()
+                            .accessibilityIdentifier("messages-history-restore-field")
+                    } footer: { Text(localized("Enter the recovery code for this backup.")) }
+                    Button(localized("Restore Messages history")) {
+                        let key = code
+                        code = ""
+                        restored(key)
+                    }.disabled(PrivateMessagingEnvelope.base64(code, count: 32...32) == nil)
+                        .accessibilityIdentifier("messages-history-restore-apply")
+                }
+            }
+            .navigationTitle(localized("Recovery code"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(localized("Close"), systemImage: "xmark") {
+                        code = ""
+                        dismiss()
+                    }.labelStyle(.iconOnly).accessibilityIdentifier("messages-history-key-done")
+                }
+            }
+        }
+        .onDisappear { code = "" }
+    }
+}
+
 
 struct PrivateMessagesDetail: View {
     @Environment(AppState.self) private var state

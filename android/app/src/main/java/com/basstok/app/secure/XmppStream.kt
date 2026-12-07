@@ -3,7 +3,6 @@ package com.basstok.app.secure
 import android.net.ssl.SSLSockets
 import android.os.Build
 import android.util.Xml
-import androidx.annotation.RequiresApi
 import com.basstok.app.api.XmppAccountEndpoint
 import com.ongres.scram.client.ScramClient
 import com.ongres.scram.client.ChannelBindingPolicy
@@ -12,11 +11,17 @@ import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.security.KeyStore
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManager
+import javax.net.ssl.TrustManagerFactory
+import org.conscrypt.Conscrypt
 import org.xmlpull.v1.XmlPullParser
 
 private const val streams = "http://etherx.jabber.org/streams"
@@ -28,6 +33,7 @@ private const val maximumStreamRead = 192 * 1024
 private const val maximumElements = 256
 private const val maximumDepth = 10
 private const val scramMechanism = "SCRAM-SHA-256-PLUS"
+private const val exporterLabel = "EXPORTER-Channel-Binding"
 
 internal fun xmppBase64(value: ByteArray): String = Base64.getEncoder().encodeToString(value)
 internal fun xmppBytes(value: String, min: Int, max: Int): ByteArray {
@@ -144,13 +150,14 @@ internal class XmppStream private constructor(private val socket: SSLSocket) : A
         return next().also { xmppRequire(it.isName(streams, "features")) }
     }
 
-    @RequiresApi(31)
     private fun signIn(endpoint: XmppAccountEndpoint, password: CharArray) {
         val features = restart(endpoint.host)
         xmppRequire(features.one(sasl, "mechanisms").all(sasl, "mechanism").any { it.text == scramMechanism } &&
             features.one(bindings, "sasl-channel-binding").all(bindings, "channel-binding")
                 .any { it.attribute("type") == "tls-exporter" })
-        val exporter = SSLSockets.exportKeyingMaterial(socket, "EXPORTER-Channel-Binding", byteArrayOf(), 32)
+        val exporter = (if (Build.VERSION.SDK_INT >= 31)
+            SSLSockets.exportKeyingMaterial(socket, exporterLabel, byteArrayOf(), 32)
+        else Conscrypt.exportKeyingMaterial(socket, exporterLabel, byteArrayOf(), 32))
             ?: throw XmppProtocolFailure()
         xmppRequire(exporter.size == 32)
         try {
@@ -186,23 +193,35 @@ internal class XmppStream private constructor(private val socket: SSLSocket) : A
     override fun close() { socket.close() }
 
     companion object {
-        fun supported() = Build.VERSION.SDK_INT >= 31
-
-        fun connectDefault(endpoint: XmppAccountEndpoint, password: CharArray): XmppStream {
-            if (Build.VERSION.SDK_INT < 31) throw XmppDeviceUnavailable()
-            return connect(endpoint, password)
+        // Keep Conscrypt local to this connection while Android selects the
+        // application's trust anchors and domain policy.
+        private val legacyProvider by lazy {
+            Conscrypt.newProviderBuilder().provideTrustManager(false).build()
         }
 
-        @RequiresApi(31)
+        fun supported() = Build.VERSION.SDK_INT >= 31 || Conscrypt.isAvailable()
+
+        fun socketFactory(trust: Array<TrustManager>? = null): SSLSocketFactory {
+            if (Build.VERSION.SDK_INT >= 31 && trust == null) return SSLSocketFactory.getDefault() as SSLSocketFactory
+            val context = if (Build.VERSION.SDK_INT >= 31) SSLContext.getInstance("TLS")
+                else SSLContext.getInstance("TLSv1.3", legacyProvider)
+            val managers = trust ?: TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+                .apply { init(null as KeyStore?) }.trustManagers
+            context.init(null, managers, null)
+            return context.socketFactory
+        }
+
         fun connect(endpoint: XmppAccountEndpoint, password: CharArray,
-                    factory: SSLSocketFactory = SSLSocketFactory.getDefault() as SSLSocketFactory,
-                    address: InetSocketAddress = InetSocketAddress(endpoint.host, endpoint.port),
+                    factory: SSLSocketFactory? = null, address: InetSocketAddress? = null,
                     tlsReady: () -> Unit = {}): XmppStream {
-            xmppRequire(endpoint.jid.substringAfter('@', "") == endpoint.host)
             val tcp = Socket()
+            var tls: SSLSocket? = null
             try {
-                tcp.connect(address, 8_000)
-                val socket = factory.createSocket(tcp, endpoint.host, endpoint.port, true) as SSLSocket
+                xmppRequire(supported() && endpoint.jid.substringAfter('@', "") == endpoint.host)
+                tcp.connect(address ?: InetSocketAddress(endpoint.host, endpoint.port), 8_000)
+                val sockets = factory ?: socketFactory()
+                val socket = sockets.createSocket(tcp, endpoint.host, endpoint.port, true) as SSLSocket
+                tls = socket
                 socket.soTimeout = 12_000
                 socket.enabledProtocols = arrayOf("TLSv1.3")
                 socket.sslParameters = socket.sslParameters.apply {
@@ -211,9 +230,17 @@ internal class XmppStream private constructor(private val socket: SSLSocket) : A
                 }
                 socket.startHandshake()
                 xmppRequire(socket.session.protocol == "TLSv1.3")
+                if (Build.VERSION.SDK_INT < 31) {
+                    // The platform trust manager and the bundled socket can
+                    // have different SSLParameters implementations. Check the
+                    // authenticated peer name before any XMPP bytes are sent.
+                    xmppRequire(Conscrypt.isConscrypt(socket) &&
+                        HttpsURLConnection.getDefaultHostnameVerifier().verify(endpoint.host, socket.session))
+                }
                 tlsReady()
                 return XmppStream(socket).also { it.signIn(endpoint, password) }
             } catch (_: Exception) {
+                runCatching { tls?.close() }
                 runCatching { tcp.close() }
                 // Provider and parser errors may contain parts of the wire.
                 throw XmppProtocolFailure()

@@ -2,10 +2,7 @@ import Foundation
 
 // The private Engine listener selects PEP and one owner-local MAM conversation.
 struct PrivateMessagingWire: Sendable {
-    struct OwnDevice: Equatable, Sendable {
-        let id: UInt32
-        let key: Data
-    }
+    typealias OwnDevice = PrivateMessagingInstallationIdentity
 
     struct ArchiveRow: Sendable {
         let id: String
@@ -111,6 +108,13 @@ struct PrivateMessagingWire: Sendable {
         try await verifyPublication(local, device: device)
     }
 
+    func activate(_ proposal: PrivateMessagingInstallationProposal, bundle: PrivateMessagingBundle) async throws {
+        guard profile.supportsBoundCredentials, proposal.valid, bundle.valid,
+              proposal.device.key == bundle.identity else { throw PrivateMessagingTransportError.invalidExchange }
+        try await guardedPublish(bundle, device: proposal.device.id, replacing: proposal.previous)
+        try await verifyGuardedIdentity(bundle, device: proposal.device.id)
+    }
+
     private func verifyPublication(_ local: PrivateMessagingBundle, device: UInt32) async throws {
         guard try await devices(for: profile.jid) == [device],
               try await bundle(for: profile.jid, device: device) == local
@@ -153,7 +157,8 @@ struct PrivateMessagingWire: Sendable {
             default: throw PrivateMessagingTransportError.invalidExchange
             }
         }
-        guard result.children.isEmpty else { throw PrivateMessagingTransportError.invalidExchange }
+        guard result.attributes["type"] == "result", result.children.isEmpty
+        else { throw PrivateMessagingTransportError.invalidExchange }
     }
 
     func send(to jid: String, origin: String, envelope: PrivateMessagingEnvelope) async throws {

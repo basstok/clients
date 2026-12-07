@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="comm_select_email">اختر رسالة بريد إلكتروني</string>
+    <string name="comm_paid_call_available">تُخصم تكلفة هذه المكالمة من رصيد المكالمات المشترك بعد الرد عليها.</string>
+    <string name="comm_paid_call_unavailable">تتطلب هذه المكالمة خطة مدفوعة سارية ورقمًا موثَّقًا ورصيد مكالمات متاحًا.</string>
+    <string name="comm_phone_plan_summary">تتطلب المكالمات التي تموّلها Basstok أيضًا رقم هاتف موثَّقًا.</string>
 </resources>

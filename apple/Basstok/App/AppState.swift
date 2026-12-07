@@ -6556,8 +6556,9 @@ final class AppState {
         }
     }
 
-    func privateMessagesInbox(cursor: String? = nil) async throws -> PrivateMessagingInboxPage? {
-        try await withPrivateMessagingInstallation { installation, _, _ -> PrivateMessagingInboxPage? in
+    func privateMessagesInbox(cursor: String? = nil) async throws
+        -> (page: PrivateMessagingInboxPage, recoverySupported: Bool)? {
+        try await withPrivateMessagingInstallation { installation, _, _ -> (PrivateMessagingInboxPage, Bool)? in
             guard installation.profile.archiveInbox == true else { return nil }
             let page = try await installation.api.privateMessagingInbox(owner: installation.owner.member,
                 profile: installation.profile, cursor: cursor)
@@ -6567,7 +6568,8 @@ final class AppState {
                 return PrivateMessagingInboxRow(conversationID: row.id, peer: .init(jid: row.peer.jid,
                     identity: row.peer.identity, displayName: name), visibleThrough: row.visibleThrough)
             }
-            return .init(owner: page.owner, items: page.items, encryptedDirect: rows, nextCursor: page.nextCursor)
+            return (.init(owner: page.owner, items: page.items, encryptedDirect: rows, nextCursor: page.nextCursor),
+                    installation.profile.supportsReadableHistoryRecovery)
         } ?? nil
     }
 
@@ -6587,9 +6589,142 @@ final class AppState {
     func enrollPrivateMessaging(retryCredentialSetup: Bool = false, replacing: PrivateMessagingWire.OwnDevice? = nil,
                                 revoking id: String? = nil) async throws
         -> PrivateMessagingInstallation.Enrollment? {
-        try await withPrivateMessagingInstallation { installation, _, _ in
+        let fence = presentationPublicationFence()
+        let result = try await withPrivateMessagingInstallation { installation, _, _ in
             try await installation.enroll(retryCredentialSetup: retryCredentialSetup, replacing: replacing, revoking: id)
         }
+        if case .some(.ready) = result {
+            personalPresentation.privateMessageInbox.scheduleRecoveryBackup(in: self)
+            Task {
+                await resumePrivateMessagingCredentialRetirement(admittedUnder: fence)
+            }
+        }
+        return result
+    }
+
+    private func resumePrivateMessagingCredentialRetirement(admittedUnder fence: PresentationPublicationFence) async {
+        guard canPublishPresentation(fence) else { return }
+        _ = try? await withPrivateMessagingInstallation { installation, _, _ in
+            await installation.refreshDisplacedCredential()
+        }
+    }
+
+    func privateMessagingRecoveryStep(key: String, restoring: Bool) async throws -> PrivateMessagingRecovery.Progress {
+        guard let progress = try await withPrivateMessagingInstallation(operation: { installation, _, _ in
+            try await installation.recoveryStep(key: key, restoring: restoring)
+        }) else { throw PrivateMessagingRecovery.Failure.unavailable }
+        return progress
+    }
+
+    func backUpPrivateMessagingStep() async throws -> PrivateMessagingRecovery.Progress {
+        guard let progress = try await withPrivateMessagingInstallation(operation: { installation, _, _ in
+            try await installation.backupRecoveryStep()
+        }) else { throw PrivateMessagingRecovery.Failure.unavailable }
+        return progress
+    }
+
+    func automaticPrivateMessagingStep(admittedUnder fence: PresentationPublicationFence) async throws
+        -> PrivateMessagingRecovery.Progress {
+        guard canPublishPresentation(fence) else { throw CancellationError() }
+        return try await withPrivateMessagingInstallation { installation, _, _ in
+            guard installation.profile.supportsReadableHistoryRecovery else { return .empty }
+            return try await installation.automaticRecoveryStep()
+        } ?? .empty
+    }
+
+    func restorePrivateMessagingStep() async throws -> PrivateMessagingRecovery.Progress {
+        guard let progress = try await withPrivateMessagingInstallation(operation: { installation, _, _ in
+            try await installation.restoreRecoveryStep()
+        }) else { throw PrivateMessagingRecovery.Failure.unavailable }
+        return progress
+    }
+
+    func restorePrivateMessagingFromKeychain() async throws -> PrivateMessagingRecovery.Progress {
+        try await withPrivateMessagingInstallation { installation, _, _ in
+            guard installation.profile.supportsReadableHistoryRecovery else { return .empty }
+            return try await installation.restoreRecoveryFromKeychain()
+        } ?? .empty
+    }
+
+    func privateMessagingRecoveryCode() async throws -> String {
+        guard let code = try await withPrivateMessagingInstallation(operation: { installation, _, _ in
+            try await installation.recoveryCode()
+        }) else { throw PrivateMessagingRecovery.Failure.unavailable }
+        return code
+    }
+
+    func savePrivateMessagingRecoveryKeyToKeychain(_ key: String? = nil) async throws {
+        guard try await withPrivateMessagingInstallation(operation: { installation, _, _ -> Void in
+            try await installation.saveRecoveryKeyToKeychain(key)
+        }) != nil else { throw PrivateMessagingRecovery.Failure.unavailable }
+    }
+
+    func privateMessagingRecoverySelection() async throws -> PrivateMessagingRecovery.Head? {
+        try await withPrivateMessagingInstallation { installation, _, _ -> PrivateMessagingRecovery.Head? in
+            guard installation.profile.supportsReadableHistoryRecovery else { return nil }
+            return try await installation.recoverySelection()
+        } ?? nil
+    }
+
+    func privateMessagingRecoveryStatus() async throws -> PrivateMessagingRecovery.Status? {
+        try await withPrivateMessagingInstallation { installation, _, _ -> PrivateMessagingRecovery.Status? in
+            guard installation.profile.supportsReadableHistoryRecovery else { return nil }
+            return try await installation.recoveryStatus()
+        } ?? nil
+    }
+
+    func privateMessagingRecoveryOffer() async throws -> PrivateMessagingRecovery.Head? {
+        try await withPrivateMessagingInstallation { installation, _, _ -> PrivateMessagingRecovery.Head? in
+            guard installation.profile.supportsReadableHistoryRecovery else { return nil }
+            return try await installation.recoveryOffer()
+        } ?? nil
+    }
+
+    func setAutomaticPrivateMessagingRecovery(enablingAt selection: PrivateMessagingRecovery.Head?) async throws {
+        guard try await withPrivateMessagingInstallation(operation: { installation, _, _ -> Void in
+            try await installation.setAutomaticRecovery(enablingAt: selection)
+        }) != nil else { throw PrivateMessagingRecovery.Failure.unavailable }
+        let inbox = personalPresentation.privateMessageInbox
+        inbox.hideRecoveryOffer()
+        if selection != nil { inbox.scheduleRecoveryBackup(in: self) }
+        else { inbox.suspendRecoveryBackup() }
+    }
+
+    func performPrivateMessagingRecovery(_ request: PrivateMessagingRecovery.Request,
+        update: @escaping @MainActor @Sendable (PrivateMessagingRecovery.Head) -> Void) async throws
+        -> PrivateMessagingRecovery.Result {
+        switch request {
+        case .backup:
+            return .progress(try await backUpPrivateMessagingStep())
+        case let .restore(key):
+            if let key { return .progress(try await privateMessagingRecoveryStep(key: key, restoring: true)) }
+            return .progress(try await restorePrivateMessagingStep())
+        case .revealKey:
+            return .key(try await privateMessagingRecoveryCode())
+        case .saveWithKeychain:
+            try await savePrivateMessagingRecoveryKeyToKeychain()
+            return .changed
+        case let .enableAutomatic(selection):
+            try await setAutomaticPrivateMessagingRecovery(enablingAt: selection)
+            return .changed
+        case .disableAutomatic:
+            try await setAutomaticPrivateMessagingRecovery(enablingAt: nil)
+            return .changed
+        case let .maintenance(action, selection):
+            let result = try await maintainPrivateMessagingRecovery(action, expected: selection) { value in
+                await update(value)
+            }
+            return .selected(result)
+        }
+    }
+
+    func maintainPrivateMessagingRecovery(_ action: PrivateMessagingRecovery.Maintenance,
+        expected: PrivateMessagingRecovery.Head,
+        progress: @escaping @Sendable (PrivateMessagingRecovery.Head) async -> Void) async throws -> PrivateMessagingRecovery.Head {
+        guard let result = try await withPrivateMessagingInstallation(operation: { installation, _, _ in
+            try await installation.maintainRecovery(action, expected: expected, progress: progress)
+        }) else { throw PrivateMessagingRecovery.Failure.unavailable }
+        return result
     }
 
     private func withPrivateMessagingInstallation<Result: Sendable>(
@@ -6624,11 +6759,13 @@ final class AppState {
         _ session: PrivateMessagingSession, operation: @escaping @Sendable (PrivateMessagingSession) async throws -> Result
     ) async throws -> Result {
         let fence = presentationPublicationFence()
-        return try await withPrivateMessagingAuthorization(admittedUnder: fence, authorize: { [weak self] in
+        let result = try await withPrivateMessagingAuthorization(admittedUnder: fence, authorize: { [weak self] in
             guard let self, self.isAuthenticated, self.canPublishPresentation(fence) else { throw CancellationError() }
         }) {
             try await operation(session)
         }
+        personalPresentation.privateMessageInbox.scheduleRecoveryBackup(in: self)
+        return result
     }
 
     private func withPrivateMessagingAuthorization<Result: Sendable>(

@@ -15,12 +15,19 @@ final class PrivateMessagingInbox {
 
     private var scope: PersonalPresentation.Scope?
     private var generation = UUID()
+    @ObservationIgnored private var recoveryTask: Task<Void, Never>?
+    @ObservationIgnored private var recoveryBackupTask: Task<Void, Never>?
+    @ObservationIgnored private var recoveryBackupPending = false
+    @ObservationIgnored private var recoveryBackupForeground = false
+    @ObservationIgnored private var keychainRecoveryFinished = false
     private(set) var setup: Setup?
     private(set) var rows: [PrivateMessagingInboxRow] = []
     private(set) var next: String?
     private(set) var busy = false
     private(set) var listFailed = false
     private(set) var discardedNewer = false
+    private(set) var recoverySupported = false
+    private(set) var recoveryOffer: PrivateMessagingRecovery.Head?
 
     func isCurrent(in state: AppState) -> Bool {
         scope?.matchesAccountRead(state.personalPresentationScope) == true && state.isAuthenticated && !state.accountPresentationUnavailable &&
@@ -30,17 +37,74 @@ final class PrivateMessagingInbox {
     func suspend() {
         generation = UUID()
         busy = false
+        recoveryTask?.cancel()
+        recoveryTask = nil
     }
 
     func reset() {
-        generation = UUID()
+        suspend()
+        suspendRecoveryBackup()
         scope = nil
+        keychainRecoveryFinished = false
         rows = []
         next = nil
         setup = nil
         busy = false
         listFailed = false
         discardedNewer = false
+        recoverySupported = false
+        recoveryOffer = nil
+    }
+
+    func hideRecoveryOffer() {
+        recoveryOffer = nil
+    }
+
+    func suspendRecoveryBackup() {
+        recoveryBackupTask?.cancel()
+        recoveryBackupTask = nil
+        recoveryBackupPending = false
+    }
+
+    func setRecoveryBackupForeground(_ foreground: Bool, in state: AppState) {
+        recoveryBackupForeground = foreground
+        if foreground {
+            if state.isAuthenticated { scheduleRecoveryBackup(in: state) }
+        } else {
+            suspendRecoveryBackup()
+        }
+    }
+
+    func scheduleRecoveryBackup(in state: AppState) {
+        guard recoveryBackupForeground else { return }
+        recoveryBackupPending = true
+        guard recoveryBackupTask == nil else { return }
+        let fence = state.presentationPublicationFence()
+        recoveryBackupTask = Task(priority: .utility) { [weak self, weak state] in
+            defer { if !Task.isCancelled { self?.recoveryBackupTask = nil } }
+            guard let state, let self else { return }
+            var waits = 0
+            while self.recoveryBackupPending && !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(waits == 0 ? 1 : 5))
+                    guard state.canPublishPresentation(fence) else { return }
+                    self.recoveryBackupPending = false
+                    if try await state.automaticPrivateMessagingStep(admittedUnder: fence) == .more {
+                        self.recoveryBackupPending = true
+                    }
+                    waits = 0
+                } catch let error as BasstokAPIError where error.status == 429 || error.retryable ||
+                               (error.status == 409 && error.code == "update_in_progress") {
+                    guard (error.retryAfter ?? 0) <= 5 else { return }
+                    waits += 1
+                    guard waits <= 2 else { return }
+                    self.recoveryBackupPending = true
+                } catch {
+                    // Ordinary Messages remains ready. The next admitted activity can resume the exact stage.
+                    return
+                }
+            }
+        }
     }
 
     func load(_ state: AppState, more: Bool = false, retryCredentialSetup: Bool = false,
@@ -59,10 +123,20 @@ final class PrivateMessagingInbox {
         let cursor = more ? next : nil
         if more && cursor == nil { return }
         busy = true
-        defer { if generation == request { busy = false } }
         func current() -> Bool {
             generation == request && !Task.isCancelled && state.selectedTab == .messages &&
                 scope.matchesAccountRead(state.personalPresentationScope) && state.canPublishPresentation(fence)
+        }
+        var resumeRecovery = false
+        defer {
+            if generation == request { busy = false }
+            if resumeRecovery, current() { resumeKeychainRecovery(state, scope: scope, admittedUnder: fence) }
+        }
+        if !more, replacing == nil, !retryCredentialSetup, recoveryTask == nil, !keychainRecoveryFinished {
+            let progress = try? await state.restorePrivateMessagingFromKeychain()
+            guard current() else { return }
+            keychainRecoveryFinished = progress == .complete
+            resumeRecovery = progress == .more
         }
         do {
             if retryCredentialSetup || replacing != nil || setup == nil || replacesFailedSetup {
@@ -83,10 +157,12 @@ final class PrivateMessagingInbox {
         }
         guard current() else { return }
         do {
-            let page = try await state.privateMessagesInbox(cursor: cursor)
+            let result = try await state.privateMessagesInbox(cursor: cursor)
             guard current() else { return }
             listFailed = false
-            guard let page else {
+            recoverySupported = result?.recoverySupported == true
+            if !recoverySupported { recoveryOffer = nil }
+            guard let page = result?.page else {
                 rows = []
                 next = nil
                 discardedNewer = false
@@ -111,8 +187,36 @@ final class PrivateMessagingInbox {
             }
             rows = present
             next = page.nextCursor
+            if !more, recoverySupported, !present.isEmpty, case .ready = setup {
+                let offer = try? await state.privateMessagingRecoveryOffer()
+                if current() { recoveryOffer = offer }
+            }
         } catch {
             if current() { listFailed = true }
+        }
+    }
+
+    private func resumeKeychainRecovery(_ state: AppState, scope: PersonalPresentation.Scope,
+                                        admittedUnder fence: AppState.PresentationPublicationFence) {
+        recoveryTask = Task { [weak self, weak state] in
+            defer { if !Task.isCancelled { self?.recoveryTask = nil } }
+            do {
+                while !Task.isCancelled {
+                    try await Task.sleep(for: .seconds(1))
+                    guard let state, self?.isCurrent(in: state) == true,
+                          scope.matchesAccountRead(state.personalPresentationScope), state.canPublishPresentation(fence)
+                    else { return }
+                    let progress = try await state.restorePrivateMessagingFromKeychain()
+                    guard scope.matchesAccountRead(state.personalPresentationScope),
+                          state.canPublishPresentation(fence), !Task.isCancelled else { return }
+                    if progress != .more {
+                        self?.keychainRecoveryFinished = progress == .complete
+                        return
+                    }
+                }
+            } catch {
+                // The owner can resume from the authenticated local position on the next open.
+            }
         }
     }
 

@@ -7,6 +7,7 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -24,6 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -43,6 +45,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.basstok.app.api.BasstokApi
 import com.basstok.app.model.Asset
 import com.basstok.app.model.Comment
+import com.basstok.app.model.Reference
 import com.basstok.app.model.Content
 import com.basstok.app.model.MemberIdentity
 import com.basstok.app.model.Page
@@ -330,6 +333,7 @@ internal fun NewsFeedScreen(
     var topicError by remember(news, source, topic, topicClient) { mutableStateOf(false) }
     var topicLoading by remember(news, source, topic, topicClient) { mutableStateOf(false) }
     var topicRefresh by remember(news, source, topic, topicClient) { mutableIntStateOf(0) }
+    val visibleTopics = remember(state.labels) { state.labels.filter { it.name.isNotBlank() }.map { it.id }.toSet() }
     val selectedTopic = topic
     // Revalidate point and collection after foreground return, preserving only same-owner successes.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -486,8 +490,14 @@ internal fun NewsFeedScreen(
                     verticalAlignment = Alignment.Top,
                     key = { slides[it].key },
                 ) { index ->
-                    NewsFeedCard(news, slides[index], source == null && range.first + index == 0,
-                        openStory, openWebsite)
+                    val slide = slides[index] as NewsFeedRow.Native
+                    val tone = if (slide.source == news.current && slide.page.channel.accountId == state.account?.id) {
+                        newsHighlightTopic(selectedTopic, slide.story.summary.labels, visibleTopics)
+                    } else null
+                    NewsStoryCard(news, slide.source, slide.page.channel, slide.story,
+                        lead = source == null && range.first + index == 0, highlightTopic = tone) {
+                        openStory(slide.source, slide.page, slide.story)
+                    }
                 }
             }
             items(rows.drop(range.last + 1), key = { it.key }) { row ->
@@ -571,8 +581,15 @@ private fun NewsFeedCard(
     }
 }
 
+// A feed supplies ordinary Topic references in Story order. Only its own visible directory resolves them.
+internal fun newsHighlightTopic(active: String?, labels: List<Reference>, visible: Set<String>): String? =
+    active?.takeIf(visible::contains) ?: labels.firstOrNull { it.id in visible }?.id
+
 @Composable
-private fun NewsStoryCard(news: NewsPresentation, source: NewsSource, channel: NewsChannel, story: NewsStory, lead: Boolean, open: () -> Unit) {
+private fun NewsStoryCard(
+    news: NewsPresentation, source: NewsSource, channel: NewsChannel, story: NewsStory, lead: Boolean,
+    highlightTopic: String? = null, open: () -> Unit,
+) {
     val summary = story.summary
     val origin = news.client(source)?.baseUrl.orEmpty()
     val excerpt = remember(summary.excerpt, origin) { newsPreviewText(summary.excerpt, origin) }
@@ -580,6 +597,8 @@ private fun NewsStoryCard(news: NewsPresentation, source: NewsSource, channel: N
     Card(
         onClick = open,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).testTag("content-${summary.id}"),
+        colors = if (highlightTopic == null) CardDefaults.cardColors()
+            else CardDefaults.cardColors(contentColor = MaterialTheme.colorScheme.onSurface),
     ) {
         story.media?.let { media ->
             if (media.type.startsWith("image/")) {
@@ -600,7 +619,10 @@ private fun NewsStoryCard(news: NewsPresentation, source: NewsSource, channel: N
                 ListItem(leadingContent = { Icon(painterResource(icon), null) }) { Text(label) }
             }
         }
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        val copySurface = if (highlightTopic == null) Modifier else Modifier.background(
+            topicAccent(highlightTopic).copy(alpha = 0.16f).compositeOver(CardDefaults.cardColors().containerColor))
+        Column(Modifier.fillMaxWidth().then(copySurface).testTag("story-copy-${summary.id}").padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(channel.name, style = MaterialTheme.typography.labelLargeEmphasized,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (title.isNotBlank() && (summary.title.isNotBlank() || excerpt.isNotBlank())) {

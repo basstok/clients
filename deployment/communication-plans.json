@@ -1,0 +1,10 @@
+{
+  "call_rate": {
+    "increment_seconds": 60,
+    "minimum_seconds": 60
+  },
+  "monthly": {
+    "renewal": "month",
+    "voice_minutes": 20
+  }
+}

@@ -42,6 +42,8 @@ python3 scripts/build_phone_dependencies.py --client-only --target android-x86_6
 
 The Android build emits a locally debug-signed APK at `android/app/build/outputs/apk/debug/` and an unsigned AAB at `android/app/build/outputs/bundle/release/`. Fork releases use their own signing and distribution. Firebase is optional at build time. Play Integrity, Google Play Billing and Firebase features depend on server and platform registration for the specific installed package and signing identity.
 
+Android 8–11 uses the pinned Conscrypt Android provider for the encrypted Messages TLS connection. Android 12 and later use the platform provider. Conscrypt and BoringSSL retain their original terms in `android/app/src/main/assets/omemo-notices/`.
+
 ## Release evidence
 
 A store release record, when provided, identifies the distribution build by platform, version and build number and identifies the exact uploaded IPA or AAB and matching source archive by SHA-256. Compare the archive hash before extraction and individual file hashes afterward. The record establishes provenance when obtained from the publisher’s authenticated release channel. The stores can re-sign, thin or transform the uploaded package. Local builds use your platform SDKs, dependency resolution, configuration, signing identity, and paths. Byte-for-byte reproduction of store packages has not been established.

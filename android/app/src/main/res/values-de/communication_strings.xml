@@ -60,8 +60,8 @@
     <string name="comm_open_mailbox">Postfach einrichten</string>
     <string name="comm_outgoing">Ausgehender Anruf</string>
     <string name="comm_page_count">Seite %1$d von %2$d</string>
-    <string name="comm_paid_call_available">Dieser Anruf nutzt dein Basstok-Kontingent im kostenpflichtigen Tarif.</string>
-    <string name="comm_paid_call_unavailable">Für diesen Anruf brauchst du einen aktiven kostenpflichtigen Tarif, eine bestätigte Nummer und verfügbare Minuten.</string>
+    <string name="comm_paid_call_available">Dieser Anruf verbraucht dein gemeinsames Gesprächsguthaben, sobald er angenommen wird.</string>
+    <string name="comm_paid_call_unavailable">Für diesen Anruf brauchst du einen aktiven kostenpflichtigen Tarif, eine bestätigte Nummer und verfügbares Gesprächsguthaben.</string>
     <string name="comm_phone_number">Telefonnummer</string>
     <string name="comm_phone_send_unconfirmed">Zustellung nicht bestätigt. Prüfe den Verlauf, bevor du erneut sendest.</string>
     <string name="comm_provider_call">Es gelten die Gebühren deines Telefonanbieters.</string>
@@ -84,5 +84,5 @@
     <string name="comm_video_call">Videoanruf</string>
     <string name="comm_phone">Telefon</string>
     <string name="comm_account">Konto</string>
-    <string name="comm_phone_plan_summary">Von Basstok finanzierte Anrufe erfordern einen aktiven kostenpflichtigen Tarif und eine bestätigte Nummer. Für Faxe gilt ein separates Kontingent.</string>
+    <string name="comm_phone_plan_summary">Für von Basstok finanzierte Anrufe brauchst du außerdem eine bestätigte Telefonnummer.</string>
 </resources>

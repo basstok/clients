@@ -134,6 +134,7 @@ struct MessagesView: View {
                 compactView
             }
         }
+        .environment(\.isNewMessagePresented, showsNewMessage)
         .sheet(isPresented: $showsNewMessage, onDismiss: { initialMessageRecipient = "" }) {
             NewMessageView(initialRecipient: initialMessageRecipient) { chat in
                 showsNewMessage = false

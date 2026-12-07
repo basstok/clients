@@ -1,4 +1,5 @@
 import java.util.Properties
+import groovy.json.JsonSlurper
 
 plugins {
     id("com.android.application")
@@ -46,6 +47,16 @@ val nativeToolchain = Properties().apply {
     load(pins.asText.get().reader())
 }
 
+// Only the public offer terms enter the app.
+val planCatalogue = JsonSlurper().parseText(providers.fileContents(
+    rootProject.layout.projectDirectory.file("../deployment/communication-plans.json")).asText.get()) as Map<*, *>
+val monthlyPlan = planCatalogue["monthly"] as Map<*, *>
+val callRate = planCatalogue["call_rate"] as Map<*, *>
+val monthlyVoiceMinutes = monthlyPlan["voice_minutes"] as Int
+val callMinimumSeconds = callRate["minimum_seconds"] as Int
+val callIncrementSeconds = callRate["increment_seconds"] as Int
+require(monthlyPlan["renewal"] == "month" && monthlyVoiceMinutes >= 0 && callMinimumSeconds > 0 && callIncrementSeconds > 0)
+
 android {
     namespace = "com.basstok.app"
     compileSdk {
@@ -64,6 +75,9 @@ android {
         versionName = candidateVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("int", "MONTHLY_VOICE_MINUTES", monthlyVoiceMinutes.toString())
+        buildConfigField("int", "CALL_MINIMUM_SECONDS", callMinimumSeconds.toString())
+        buildConfigField("int", "CALL_INCREMENT_SECONDS", callIncrementSeconds.toString())
         buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseConfigured.toString())
         buildConfigField("boolean", "PUBLIC_FREE_RELEASE", "false")
         if (firebaseConfigured) firebaseInputs.forEach { (name, value) -> resValue("string", name, requireNotNull(value)) }
@@ -136,6 +150,7 @@ android {
 
 dependencies {
     implementation("com.ongres.scram:scram-client:3.4")
+    implementation("org.conscrypt:conscrypt-android:2.10.0")
     implementation("com.android.billingclient:billing-ktx:9.1.0")
     implementation("com.google.android.play:integrity:1.6.0")
     implementation("com.google.firebase:firebase-messaging:25.1.3")
@@ -145,6 +160,10 @@ dependencies {
     implementation("androidx.core:core-telecom:1.0.1")
     implementation("androidx.credentials:credentials:1.5.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0") {
+        exclude(group = "androidx.loader")
+        exclude(group = "androidx.core")
+    }
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material3:material3-adaptive-navigation-suite")
     implementation("androidx.compose.material3.adaptive:adaptive")

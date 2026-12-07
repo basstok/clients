@@ -2203,19 +2203,20 @@ actor BasstokAPI {
         return page
     }
 
-    func privateMessagingCredentialIDs() async throws -> Set<String> {
+    func privateMessagingCredentials() async throws -> PrivateMessagingCredentials {
         let list: PrivateMessagingCredentials = try await privateMessagingRequest("api/v1/xmpp/credentials")
-        let ids = Set(list.items.map(\.id))
-        guard list.items.count <= PrivateMessagingCredential.maximumActive, ids.count == list.items.count,
-              ids.allSatisfy(PrivateMessagingCredential.validHex) else { throw BasstokTransportError.invalidResponse }
-        return ids
+        guard list.valid else { throw BasstokTransportError.invalidResponse }
+        return list
     }
 
-    func issuePrivateMessagingCredential() async throws -> PrivateMessagingCredential {
+    func issuePrivateMessagingCredential(installation: PrivateMessagingInstallationProposal? = nil)
+            async throws -> PrivateMessagingCredential {
+        struct Body: Encodable { let installation: PrivateMessagingInstallationProposal }
+        guard installation?.valid ?? true else { throw BasstokTransportError.invalidResponse }
+        let body = try installation.map { try encoder.encode(Body(installation: $0)) }
         let credential: PrivateMessagingCredential = try await privateMessagingRequest("api/v1/xmpp/credentials",
-            method: "POST", status: 201)
-        guard PrivateMessagingCredential.validHex(credential.id), PrivateMessagingCredential.validHex(credential.password)
-        else { throw BasstokTransportError.invalidResponse }
+            method: "POST", status: 201, body: body)
+        guard credential.valid else { throw BasstokTransportError.invalidResponse }
         return credential
     }
 
@@ -2223,6 +2224,42 @@ actor BasstokAPI {
         guard PrivateMessagingCredential.validHex(id) else { throw BasstokTransportError.invalidResponse }
         let _: PrivateMessagingNoContent = try await privateMessagingRequest("api/v1/xmpp/credentials/\(id)",
             method: "DELETE", status: 204)
+    }
+
+    func privateMessagingRecoveryHead() async throws -> PrivateMessagingRecovery.Head {
+        let head: PrivateMessagingRecovery.Head = try await privateMessagingRequest("api/v1/xmpp/recovery")
+        guard head.valid else { throw BasstokTransportError.invalidResponse }
+        return head
+    }
+
+    func privateMessagingRecoverySegment(cursor: String) async throws -> PrivateMessagingRecovery.Segment {
+        guard PrivateMessagingRecovery.validCursor(cursor) else { throw BasstokTransportError.invalidResponse }
+        let segment: PrivateMessagingRecovery.Segment = try await privateMessagingRequest("api/v1/xmpp/recovery",
+            query: [.init(name: "cursor", value: cursor)], limit: PrivateMessagingRecovery.maximumResponseBytes)
+        return segment
+    }
+
+    func appendPrivateMessagingRecovery(_ pending: PrivateMessagingRecovery.Pending,
+                                        installation: PrivateMessagingCredential) async throws -> PrivateMessagingRecovery.Head {
+        guard pending.valid, installation.valid else { throw BasstokTransportError.invalidResponse }
+        let body = try PrivateMessagingRecovery.Append(pending, installation: installation).requestBody()
+        let head: PrivateMessagingRecovery.Head = try await privateMessagingRequest("api/v1/xmpp/recovery",
+            method: "POST", body: body)
+        guard head.valid else { throw BasstokTransportError.invalidResponse }
+        return head
+    }
+
+    func maintainPrivateMessagingRecovery(_ action: PrivateMessagingRecovery.Maintenance, revision: String,
+        requestID: String?, installation: PrivateMessagingCredential) async throws -> PrivateMessagingRecovery.Head {
+        guard PrivateMessagingRecovery.decimal(revision) != nil, installation.valid,
+              action == .retire ? requestID == nil : requestID.map(PrivateMessagingRecovery.nonceID) == true
+        else { throw BasstokTransportError.invalidResponse }
+        let body = try encoder.encode(PrivateMessagingRecovery.MaintenanceRequest(revision: revision,
+            requestID: requestID, installation: installation))
+        let receipt: PrivateMessagingRecovery.MaintenanceReceipt = try await privateMessagingRequest(
+            "api/v1/xmpp/recovery/" + action.rawValue, method: "POST", body: body)
+        guard receipt.valid else { throw BasstokTransportError.invalidResponse }
+        return receipt.selection
     }
 
     func privateMessagingStored(destination: String, origin: String,
@@ -2234,7 +2271,10 @@ actor BasstokAPI {
                 query: [.init(name: "to", value: destination), .init(name: "origin_id", value: origin)],
                 limit: 128 * 1024)
             guard receipt.to == destination, receipt.originID == origin, receipt.content == content,
-                  PrivateMessagingCredential.validHex(receipt.archiveID)
+                  PrivateMessagingCredential.validHex(receipt.archiveID),
+                  receipt.recordedAtMS.map({
+                      PrivateMessagingRecovery.decimal($0).map { (1...PrivateMessagingRecovery.maximumTimestamp).contains($0) } == true
+                  }) ?? true
             else { throw BasstokTransportError.invalidResponse }
             return receipt
         } catch let error as BasstokAPIError where error.status == 404 {
@@ -2243,15 +2283,17 @@ actor BasstokAPI {
     }
 
     private func privateMessagingRequest<Response: Decodable>(
-        _ path: String, method: String = "GET", status: Int = 200, query: [URLQueryItem] = [], limit: Int = 4096
+        _ path: String, method: String = "GET", status: Int = 200, query: [URLQueryItem] = [], limit: Int = 4096,
+        body: Data? = nil
     ) async throws -> Response {
         try requireCurrentAuthorizationContext()
         guard let context = authorizationContext, let origin = baseURL, origin.scheme == "https",
               let bearerToken, !bearerToken.isEmpty
         else { throw APIAuthorizationContextError.staleOrMissingContext }
         let url = try Self.endpointURL(baseURL: origin, path: path, query: query)
-        let (data, response) = try await dataRequest(path, method: method, query: query, timeout: 10,
-                                                     maximumResponseBytes: limit, delegate: NoHTTPRedirects())
+        let (data, response) = try await dataRequest(path, method: method, query: query, body: body,
+            contentType: body == nil ? nil : "application/json", timeout: 10,
+            maximumResponseBytes: limit, delegate: NoHTTPRedirects())
         try Task.checkCancellation()
         guard authorizationContext == context, baseURL == origin,
               let response = response as? HTTPURLResponse, response.statusCode == status, response.url == url

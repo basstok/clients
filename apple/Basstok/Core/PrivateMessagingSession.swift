@@ -198,7 +198,9 @@ struct PrivateMessagingSession: Sendable {
             guard let receipt = try await transmit(connection, origin: pending.originID, envelope: pending.envelope)
             else { return .init(result: .pending, line: nil) }
             try await confirm(pending, receipt: receipt)
-            let line = Line(id: receipt.archiveID, stamp: Date(), mine: true, body: pending.body)
+            let time = receipt.recordedAtMS.flatMap(PrivateMessagingRecovery.decimal)
+                .map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date()
+            let line = Line(id: receipt.archiveID, stamp: time, mine: true, body: pending.body)
             return .init(result: .accepted, line: line)
         } catch {
             try await check()
@@ -206,13 +208,19 @@ struct PrivateMessagingSession: Sendable {
         }
     }
 
-    private func confirm(_ pending: PrivateMessagingPendingSend, receipt: PrivateMessagingSentReceipt) async throws {
+    private func confirm(_ pending: PrivateMessagingPendingSend, receipt: PrivateMessagingSentReceipt,
+                         portable: PrivateMessagingRecovery.Row? = nil) async throws {
+        let saved = try portable ?? receipt.recordedAtMS.map { value in
+            guard let stamp = PrivateMessagingRecovery.decimal(value) else { throw PrivateMessagingRecovery.Failure.invalidSegment }
+            return try PrivateMessagingRecovery.archiveEvidence(owner: owner, peer: recipient, archive: receipt.archiveID,
+                origin: receipt.originID, direction: .outgoing, stamp: stamp, content: receipt.content).text(pending.body)
+        }
         try await check()
         try await state.update { current in
             guard var peer = current.peer, peer.pending == pending else { throw Failure.earlierSubmission }
             peer.pending = nil
             current.peer = peer
-            let value = try PrivateMessagingState.History(body: pending.body, envelope: pending.envelope)
+            let value = try PrivateMessagingState.History(body: pending.body, envelope: pending.envelope, portable: saved)
             return .init(result: (), archive: .init(id: receipt.archiveID, value: value))
         }
     }
@@ -237,7 +245,12 @@ struct PrivateMessagingSession: Sendable {
             if let saved = try await state.history(id: row.id) {
                 guard try saved.matches(row.envelope), control == (saved.body == nil)
                 else { throw PrivateMessagingStateError.identityChanged }
-                if !control { lines.append(.init(id: row.id, stamp: row.stamp, mine: mine, body: saved.body)) }
+                if let body = saved.body {
+                    if saved.portable == nil {
+                        try await recordPortableHistory(row, saved: saved, body: body)
+                    }
+                    lines.append(.init(id: row.id, stamp: row.stamp, mine: mine, body: body))
+                }
                 if !cursorBlocked { committedThrough = row.id }
                 continue
             }
@@ -245,11 +258,21 @@ struct PrivateMessagingSession: Sendable {
                 guard staged.envelope == row.envelope else { throw PrivateMessagingStateError.identityChanged }
                 let receipt = PrivateMessagingSentReceipt(archiveID: row.id, originID: row.origin,
                     to: recipient.jid, content: row.envelope)
-                try await confirm(staged, receipt: receipt)
+                let evidence = try PrivateMessagingRecovery.archiveEvidence(row, owner: owner, peer: recipient)
+                try await confirm(staged, receipt: receipt, portable: evidence.text(staged.body))
                 pendingSend = nil
                 lines.append(.init(id: row.id, stamp: row.stamp, mine: true, body: staged.body))
                 if !cursorBlocked { committedThrough = row.id }
                 continue
+            }
+            if !control {
+                let evidence = try PrivateMessagingRecovery.archiveEvidence(row, owner: owner, peer: recipient)
+                if let recovered = try await state.recoveredHistory(evidence) {
+                    guard evidence.authenticates(recovered) else { throw PrivateMessagingRecovery.Failure.conflictingHistory }
+                    lines.append(.init(id: row.id, stamp: row.stamp, mine: mine, body: recovered.body))
+                    if !cursorBlocked { committedThrough = row.id }
+                    continue
+                }
             }
             var body: String?
             let targetsCurrentDevice = !mine && row.envelope.keys.contains(where: { $0.device == connection.local.id })
@@ -273,7 +296,8 @@ struct PrivateMessagingSession: Sendable {
             if !control { lines.append(.init(id: row.id, stamp: row.stamp, mine: mine, body: body)) }
         }
         let updated = try await state.snapshot()
-        if let local = updated.device, local.keys != connection.local.keys {
+        if let local = updated.device, local.keys != connection.local.keys,
+           !connection.wire.profile.supportsBoundCredentials || connection.boundActive {
             try await check()
             let bundle = try PrivateMessagingCrypto(keys: local.keys).bundle()
             do {
@@ -312,6 +336,17 @@ struct PrivateMessagingSession: Sendable {
                      pending: updated.peer?.pending != nil)
     }
 
+    private func recordPortableHistory(_ row: PrivateMessagingWire.ArchiveRow, saved: PrivateMessagingState.History,
+                                       body: String) async throws {
+        let evidence = try PrivateMessagingRecovery.archiveEvidence(row, owner: owner, peer: recipient)
+        var enriched = saved
+        enriched.portable = evidence.text(body)
+        let value = enriched
+        try await check()
+        try? await state.update { _ in .init(result: (), archive: .init(id: row.id, value: value)) }
+        try await check()
+    }
+
     private typealias Received = (body: String?, heartbeat: PrivateMessagingState.Heartbeat?)
 
     private func receive(_ row: PrivateMessagingWire.ArchiveRow, remote: Remote, remember: Bool) async throws -> Received? {
@@ -334,7 +369,13 @@ struct PrivateMessagingSession: Sendable {
                 current.device = local
                 current.peer = peer
                 if let name = recipient.displayName.nilIfEmpty { current.attribution = name }
-                let history = try PrivateMessagingState.History(body: decoded.body, envelope: row.envelope)
+                let portable: PrivateMessagingRecovery.Row?
+                if let body = decoded.body {
+                    portable = try PrivateMessagingRecovery.archiveEvidence(row, owner: owner, peer: recipient).text(body)
+                } else {
+                    portable = nil
+                }
+                let history = try PrivateMessagingState.History(body: decoded.body, envelope: row.envelope, portable: portable)
                 let result: Received = (decoded.body, heartbeat)
                 return .init(result: result, archive: .init(id: row.id, value: history))
             }
@@ -458,6 +499,20 @@ struct PrivateMessagingInstallation: Sendable {
         let wire: PrivateMessagingWire
         let local: PrivateMessagingState.Device
         let bundle: PrivateMessagingBundle
+        let boundActive: Bool
+
+        init(wire: PrivateMessagingWire, local: PrivateMessagingState.Device, bundle: PrivateMessagingBundle,
+             boundActive: Bool = false) {
+            self.wire = wire
+            self.local = local
+            self.bundle = bundle
+            self.boundActive = boundActive
+        }
+    }
+
+    private struct SelectedInstallation: Error {
+        let device: PrivateMessagingWire.OwnDevice
+        let replacementAvailable: Bool
     }
 
     private struct GateKey: Hashable, Sendable {
@@ -467,10 +522,30 @@ struct PrivateMessagingInstallation: Sendable {
 
     private actor Gate {
         private var active: Set<GateKey> = []
+        private var automatic: Set<GateKey> = []
+        private var retirements: Set<GateKey> = []
+
         func acquire(_ key: GateKey) throws {
             guard active.insert(key).inserted else { throw Failure.busy }
         }
         func release(_ key: GateKey) { active.remove(key) }
+
+        func beginAutomatic(_ key: GateKey) -> Bool {
+            !active.contains(key) && automatic.insert(key).inserted
+        }
+        func acquireRecovery(_ key: GateKey) async throws {
+            let deadline = ContinuousClock.now + .seconds(15)
+            while automatic.contains(key) {
+                guard ContinuousClock.now < deadline else { throw Failure.busy }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            try Task.checkCancellation()
+            try acquire(key)
+        }
+        func endAutomatic(_ key: GateKey) { _ = automatic.remove(key) }
+
+        func beginRetirement(_ key: GateKey) -> Bool { retirements.insert(key).inserted }
+        func endRetirement(_ key: GateKey) { _ = retirements.remove(key) }
     }
 
     private static let gate = Gate()
@@ -480,7 +555,7 @@ struct PrivateMessagingInstallation: Sendable {
     let state: PrivateMessagingState
     let authorize: @Sendable () async throws -> Void
 
-    private var supportsReplacement: Bool {
+    private var supportsFixtureReplacement: Bool {
         // The current guarded publication selects a PEP device. First-party
         // credential fencing is a separate serving requirement for replacement.
         return false
@@ -488,7 +563,18 @@ struct PrivateMessagingInstallation: Sendable {
 
     func enroll(retryCredentialSetup: Bool = false, replacing: PrivateMessagingWire.OwnDevice? = nil,
                 revoking id: String? = nil) async throws -> Enrollment {
-        guard replacing == nil || supportsReplacement else { throw Failure.unavailable }
+        if profile.supportsBoundCredentials {
+            do {
+                try await withConnection(retryCredentialSetup: retryCredentialSetup, revoking: id,
+                    replacing: replacing) { connection in
+                    guard connection.boundActive else { throw Failure.unavailable }
+                }
+            } catch let selection as SelectedInstallation {
+                return .previousInstallation(selection.device, replacementAvailable: selection.replacementAvailable)
+            }
+            return .ready
+        }
+        guard replacing == nil || supportsFixtureReplacement else { throw Failure.unavailable }
         return try await withConnection(retryCredentialSetup: retryCredentialSetup, revoking: id) { connection in
             if let previous = try await previousInstallation(connection), previous != replacing {
                 return .previousInstallation(previous, replacementAvailable: replacementAvailable(connection))
@@ -504,17 +590,153 @@ struct PrivateMessagingInstallation: Sendable {
         }
     }
 
+    func refreshDisplacedCredential() async {
+        guard profile.supportsBoundCredentials else { return }
+        let key = GateKey(origin: owner.origin, member: owner.member)
+        guard await Self.gate.beginRetirement(key) else { return }
+        // Enrolling and sending use the confirmed installation while a failed
+        // cleanup keeps the bound vault entry for the next ordinary open.
+        try? await retireDisplacedCredential()
+        await Self.gate.endRetirement(key)
+    }
+
+    func recoveryStep(key text: String, restoring: Bool) async throws -> PrivateMessagingRecovery.Progress {
+        let recoveryKey = try PrivateMessagingRecovery.key(text)
+        return try await withRecovery { operation in
+            if restoring { return try await operation.restoreStep(key: recoveryKey) }
+            return try await operation.backupStep(key: recoveryKey, login: recoveryLogin())
+        }
+    }
+
+    func backupRecoveryStep() async throws -> PrivateMessagingRecovery.Progress {
+        try await withRecovery { operation in
+            let automatic = try await state.automaticRecoveryEnabled()
+            return try await operation.backupStep(login: recoveryLogin(), saveWithPlatform: automatic)
+        }
+    }
+
+    func automaticRecoveryStep() async throws -> PrivateMessagingRecovery.Progress {
+        guard profile.supportsReadableHistoryRecovery, try await state.automaticRecoveryNeedsWork() else { return .empty }
+        let key = GateKey(origin: owner.origin, member: owner.member)
+        guard await Self.gate.beginAutomatic(key) else { return .more }
+        let operation = PrivateMessagingRecovery.Operation(api: api, owner: owner, state: state, authorize: {
+            try await check()
+            guard try await state.automaticRecoveryEnabled() else { throw CancellationError() }
+        })
+        do {
+            let progress = try await operation.backupStep(login: recoveryLogin(), saveWithPlatform: true, automatic: true)
+            await Self.gate.endAutomatic(key)
+            return progress
+        } catch {
+            await Self.gate.endAutomatic(key)
+            throw error
+        }
+    }
+
+    func restoreRecoveryStep() async throws -> PrivateMessagingRecovery.Progress {
+        try await withRecovery { operation in try await operation.restoreStep() }
+    }
+
+    func restoreRecoveryFromKeychain() async throws -> PrivateMessagingRecovery.Progress {
+        try await withRecovery { operation in
+            try await operation.restoreStep(from: state.recoveryKeychain)
+        }
+    }
+
+    func recoveryCode() async throws -> String {
+        try await withRecovery { operation in try await operation.recoveryCode() }
+    }
+
+    func saveRecoveryKeyToKeychain(_ text: String? = nil) async throws {
+        let key = try text.map(PrivateMessagingRecovery.key)
+        let keychain = state.recoveryKeychain
+        try await withRecovery { operation in
+            try await operation.rememberKey(key, in: keychain)
+        }
+    }
+
+    func recoverySelection() async throws -> PrivateMessagingRecovery.Head {
+        try await withRecovery { operation in try await operation.inspect() }
+    }
+
+    func recoveryStatus() async throws -> PrivateMessagingRecovery.Status {
+        try await withRecovery { operation in try await operation.status() }
+    }
+
+    func recoveryOffer() async throws -> PrivateMessagingRecovery.Head? {
+        guard try await state.automaticRecoveryPreference() == nil else { return nil }
+        let status = try await recoveryStatus()
+        let head = status.selection
+        guard status.automatic == nil, head.revision == "0", head.pendingRequestID == nil,
+              head.retirementPending != true else { return nil }
+        return head
+    }
+
+    func setAutomaticRecovery(enablingAt selection: PrivateMessagingRecovery.Head?) async throws {
+        try await withRecovery { operation in
+            if let selection { try await operation.enableAutomatic(expected: selection) }
+            else { try await operation.disableAutomatic() }
+        }
+    }
+
+    func maintainRecovery(_ action: PrivateMessagingRecovery.Maintenance, expected: PrivateMessagingRecovery.Head,
+        progress: @escaping @Sendable (PrivateMessagingRecovery.Head) async -> Void) async throws -> PrivateMessagingRecovery.Head {
+        var current = try await maintainRecoveryStep(action, expected: expected)
+        await progress(current)
+        while action != .discard, current.retirementPending == true {
+            try await Task.sleep(for: .seconds(1))
+            current = try await maintainRecoveryStep(.retire, expected: current)
+            await progress(current)
+        }
+        return current
+    }
+
+    private func maintainRecoveryStep(_ action: PrivateMessagingRecovery.Maintenance,
+        expected: PrivateMessagingRecovery.Head) async throws -> PrivateMessagingRecovery.Head {
+        try await withRecovery { operation in
+            try await operation.maintain(action, expected: expected, login: recoveryLogin())
+        }
+    }
+
+    private func recoveryLogin() async throws -> PrivateMessagingCredential {
+        guard let login = try await state.snapshot().device?.boundLogin, login.confirmed, let credential = login.credential
+        else { throw PrivateMessagingRecovery.Failure.unavailable }
+        return credential
+    }
+
+    private func withRecovery<Result: Sendable>(
+        _ operation: @Sendable (PrivateMessagingRecovery.Operation) async throws -> Result
+    ) async throws -> Result {
+        guard profile.supportsReadableHistoryRecovery else { throw PrivateMessagingRecovery.Failure.unavailable }
+        let key = GateKey(origin: owner.origin, member: owner.member)
+        try await Self.gate.acquireRecovery(key)
+        do {
+            let result = try await operation(.init(api: api, owner: owner, state: state, authorize: check))
+            try await check()
+            await Self.gate.release(key)
+            return result
+        } catch {
+            await Self.gate.release(key)
+            throw error
+        }
+    }
+
     private func previousInstallation(_ connection: Connection) async throws -> PrivateMessagingWire.OwnDevice? {
-        let announced = try await connection.wire.devices(for: owner.jid)
-        if announced.isEmpty || announced == [connection.local.id] { return nil }
+        try await announcedInstallation(connection.wire, excluding: connection.local.id)
+    }
+
+    private func announcedInstallation(_ wire: PrivateMessagingWire, excluding localID: UInt32? = nil)
+            async throws -> PrivateMessagingWire.OwnDevice? {
+        let announced = try await wire.devices(for: owner.jid)
+        if announced.isEmpty || (announced.count == 1 && announced.first == localID) { return nil }
         guard announced.count == 1, let previous = announced.first,
-              let bundle = try await connection.wire.bundle(for: owner.jid, device: previous)
+              let bundle = try await wire.bundle(for: owner.jid, device: previous)
         else { throw PrivateMessagingStateError.existingInstallation }
         return .init(id: previous, key: bundle.identity)
     }
 
     private func replacementAvailable(_ connection: Connection) -> Bool {
-        supportsReplacement && !connection.local.published
+        supportsFixtureReplacement && !connection.local.published
     }
 
     func exchange<Result: Sendable>(retryCredentialSetup: Bool = false,
@@ -532,8 +754,12 @@ struct PrivateMessagingInstallation: Sendable {
         operation: @escaping @Sendable (Connection, ReadAvailability) async throws -> Result
     ) async throws -> Result {
         let peerCurrent = try await admitPeer()
-        return try await withConnection(retryCredentialSetup: retryCredentialSetup, revoking: id) { connection in
+        return try await withConnection(retryCredentialSetup: retryCredentialSetup, revoking: id,
+                                        allowLegacyRead: true) { connection in
             guard peerCurrent else { return try await operation(connection, .peerUnavailable) }
+            if profile.supportsBoundCredentials && !connection.boundActive {
+                return try await operation(connection, .previousInstallation)
+            }
             let published: Connection
             do {
                 published = try await publish(connection)
@@ -545,6 +771,7 @@ struct PrivateMessagingInstallation: Sendable {
     }
 
     private func withConnection<Result: Sendable>(retryCredentialSetup: Bool, revoking id: String? = nil,
+        replacing: PrivateMessagingWire.OwnDevice? = nil, allowLegacyRead: Bool = false,
         admitPeer: @escaping @Sendable () async throws -> Void = {},
         operation: @escaping @Sendable (Connection) async throws -> Result
     ) async throws -> Result {
@@ -557,17 +784,22 @@ struct PrivateMessagingInstallation: Sendable {
             guard let current = try await api.privateMessagingProfile(), current.jid == profile.jid,
                   current.host == profile.host, current.port == profile.port, current.supportsFirstParty,
                   profile.archiveInbox != true || current.archiveInbox == true,
-                  profile.guardedDeviceEnrollment != true || current.guardedDeviceEnrollment == true
+                  profile.guardedDeviceEnrollment != true || current.guardedDeviceEnrollment == true,
+                  current.supportsBoundCredentials == profile.supportsBoundCredentials
             else { throw Failure.unavailable }
             try await admitPeer()
             let local = try await installation()
-            let login = try await credential(local, retrySetup: retryCredentialSetup, revoking: id)
             let bundle = try PrivateMessagingCrypto(keys: local.keys).bundle()
-            try await check()
-            let result = try await PrivateMessagingStream.authenticated(profile: profile, login: login) { stream in
-                let wire = PrivateMessagingWire(stream: stream, profile: profile, authorize: check)
-                try await check()
-                return try await operation(.init(wire: wire, local: local, bundle: bundle))
+            let result: Result
+            if profile.supportsBoundCredentials {
+                result = try await withBoundConnection(local: local, bundle: bundle, retrySetup: retryCredentialSetup,
+                    replacing: replacing, revoking: id, allowLegacyRead: allowLegacyRead, operation: operation)
+            } else {
+                guard local.boundLogin == nil else { throw Failure.unavailable }
+                let login = try await credential(local, retrySetup: retryCredentialSetup, revoking: id)
+                result = try await connected(login) { wire in
+                    try await operation(.init(wire: wire, local: local, bundle: bundle))
+                }
             }
             try await check()
             await Self.gate.release(key)
@@ -581,6 +813,7 @@ struct PrivateMessagingInstallation: Sendable {
     private func publish(_ connection: Connection, replacing: PrivateMessagingWire.OwnDevice? = nil) async throws -> Connection {
         let local = connection.local
         try await check()
+        guard !profile.supportsBoundCredentials || connection.boundActive else { throw Failure.unavailable }
         try await connection.wire.publish(connection.bundle, device: local.id, previouslyPublished: local.published,
                                           replacing: replacing)
         guard !local.published else { return connection }
@@ -594,6 +827,16 @@ struct PrivateMessagingInstallation: Sendable {
         return .init(wire: connection.wire, local: updated, bundle: connection.bundle)
     }
 
+    private func connected<Result: Sendable>(_ login: PrivateMessagingCredential,
+        _ operation: @escaping @Sendable (PrivateMessagingWire) async throws -> Result
+    ) async throws -> Result {
+        try await check()
+        return try await PrivateMessagingStream.authenticated(profile: profile, login: login) { stream in
+            try await check()
+            return try await operation(.init(stream: stream, profile: profile, authorize: check))
+        }
+    }
+
     private func check() async throws {
         try Task.checkCancellation()
         try await authorize()
@@ -605,9 +848,7 @@ struct PrivateMessagingInstallation: Sendable {
         let owner = owner
         return try await state.update { current in
             if let saved = current.device { return .init(result: saved) }
-            let native = try PrivateMessagingCrypto()
-            let created = try PrivateMessagingState.Device(owner: owner, id: .random(in: 1...UInt32(Int32.max)),
-                keys: native.snapshot(device: true), login: nil, credentialInventoryBeforeIssue: nil, published: false)
+            let created = try PrivateMessagingState.Device.fresh(for: owner)
             current.device = created
             return .init(result: created)
         }
@@ -615,24 +856,13 @@ struct PrivateMessagingInstallation: Sendable {
 
     private func credential(_ local: PrivateMessagingState.Device, retrySetup: Bool,
                             revoking id: String?) async throws -> PrivateMessagingCredential {
-        var active = try await api.privateMessagingCredentialIDs()
+        var active = try await api.privateMessagingCredentials().ids
         if let login = local.login {
             guard id == nil, active.contains(login.id) else { throw Failure.unavailable }
             return login
         }
         if let before = local.credentialInventoryBeforeIssue {
-            if let id {
-                guard retrySetup, !before.contains(id), PrivateMessagingCredential.validHex(id) else {
-                    throw Failure.credentialUnconfirmed(active.subtracting(before).sorted())
-                }
-                if active.contains(id) {
-                    try await check()
-                    try await api.revokePrivateMessagingCredential(id)
-                    active = try await api.privateMessagingCredentialIDs()
-                }
-            }
-            let unreviewed = active.subtracting(before).sorted()
-            guard retrySetup, unreviewed.isEmpty else { throw Failure.credentialUnconfirmed(unreviewed) }
+            active = try await reconcileIssue(before: before, credentials: active, retrySetup: retrySetup, revoking: id)
         } else if id != nil {
             throw Failure.unavailable
         }
@@ -651,7 +881,7 @@ struct PrivateMessagingInstallation: Sendable {
             issued = try await api.issuePrivateMessagingCredential()
         } catch {
             try await check()
-            let latest = try await api.privateMessagingCredentialIDs()
+            let latest = try await api.privateMessagingCredentials().ids
             throw Failure.credentialUnconfirmed(latest.subtracting(observed).sorted())
         }
         do {
@@ -671,6 +901,347 @@ struct PrivateMessagingInstallation: Sendable {
             }
             throw error
         }
+    }
+
+    private func reconcileIssue(before: Set<String>, credentials: Set<String>, retrySetup: Bool,
+                                revoking id: String?, protecting: String? = nil) async throws -> Set<String> {
+        var active = credentials
+        let reviewed = active.subtracting(before).filter { $0 != protecting }
+        if !retrySetup {
+            throw Failure.credentialUnconfirmed(reviewed.sorted())
+        }
+        if let id {
+            guard id != protecting, !before.contains(id), PrivateMessagingCredential.validHex(id) else {
+                throw Failure.credentialUnconfirmed(reviewed.sorted())
+            }
+            if active.contains(id) {
+                try await check()
+                let current = try await api.privateMessagingCredentials()
+                guard current.selected?.id == protecting else { throw Failure.unavailable }
+                try await api.revokePrivateMessagingCredential(id)
+                active = try await api.privateMessagingCredentials().ids
+            }
+        }
+        let unreviewed = active.subtracting(before).filter { $0 != protecting }.sorted()
+        guard unreviewed.isEmpty else { throw Failure.credentialUnconfirmed(unreviewed) }
+        return active
+    }
+
+    private func differentInstallation(_ item: PrivateMessagingCredentials.Item, local: PrivateMessagingState.Device,
+        proposed: PrivateMessagingWire.OwnDevice) throws -> SelectedInstallation {
+        guard let selected = item.activeInstallation else { throw Failure.unavailable }
+        return .init(device: selected, replacementAvailable: !local.published &&
+            selected.id != proposed.id && selected.key != proposed.key)
+    }
+
+    private func stageBoundLogin(local: PrivateMessagingState.Device, device: PrivateMessagingWire.OwnDevice,
+        previous: PrivateMessagingWire.OwnDevice?, previousID: String?,
+        inventory: Set<String>) async throws -> PrivateMessagingState.BoundLogin {
+        let login = PrivateMessagingState.BoundLogin(proposal: .init(device: device, previous: previous),
+            previousCredentialID: previousID, credential: nil, inventoryBeforeIssue: inventory)
+        guard login.valid else { throw Failure.unavailable }
+        try await check()
+        return try await state.update { current in
+            guard var saved = current.device, saved.id == local.id, saved.boundLogin?.credential == nil
+            else { throw Failure.unavailable }
+            saved.boundLogin = login
+            current.device = saved
+            return .init(result: login)
+        }
+    }
+
+    private func issueBoundLogin(_ staged: PrivateMessagingState.BoundLogin, local: PrivateMessagingState.Device)
+            async throws -> PrivateMessagingState.BoundLogin {
+        guard let before = staged.inventoryBeforeIssue, before.count < PrivateMessagingCredential.maximumActive
+        else { throw Failure.unavailable }
+        try await check()
+        let issued: PrivateMessagingCredential
+        do {
+            issued = try await api.issuePrivateMessagingCredential(installation: staged.proposal)
+        } catch let error as BasstokAPIError where error.status == 409 && error.code == "xmpp_conflict" {
+            try await clearBoundLogin(staged)
+            if let selected = try await api.privateMessagingCredentials().selected,
+               selected.id != staged.previousCredentialID {
+                throw try differentInstallation(selected, local: local, proposed: staged.proposal.device)
+            }
+            throw Failure.unavailable
+        } catch {
+            try await check()
+            let latest = try await api.privateMessagingCredentials()
+            throw Failure.credentialUnconfirmed(latest.ids.subtracting(before).filter { $0 != latest.selected?.id }.sorted())
+        }
+        do {
+            try await check()
+            return try await state.update { current in
+                guard var saved = current.device, var login = saved.boundLogin, login.proposal == staged.proposal,
+                      login.credential == nil, login.inventoryBeforeIssue == before else { throw Failure.unavailable }
+                login.credential = issued
+                login.inventoryBeforeIssue = nil
+                saved.boundLogin = login
+                current.device = saved
+                return .init(result: login)
+            }
+        } catch {
+            if (try? await state.snapshot().device?.boundLogin?.credential?.id) != issued.id {
+                try? await api.revokePrivateMessagingCredential(issued.id)
+            }
+            throw error
+        }
+    }
+
+    private func clearBoundLogin(_ bound: PrivateMessagingState.BoundLogin) async throws {
+        try await check()
+        try await state.update { current in
+            guard var saved = current.device, let pending = saved.boundLogin,
+                  !pending.confirmed, pending.proposal == bound.proposal,
+                  pending.credential?.id == bound.credential?.id else { throw Failure.unavailable }
+            saved.boundLogin = nil
+            current.device = saved
+            return .init(result: ())
+        }
+    }
+
+    private func confirmBoundLogin(_ bound: PrivateMessagingState.BoundLogin, credential: PrivateMessagingCredential,
+        local: PrivateMessagingState.Device) async throws -> PrivateMessagingState.Device {
+        let list = try await api.privateMessagingCredentials()
+        guard list.selected?.id == credential.id, list.selected?.activeInstallation == bound.proposal.device
+        else { throw PrivateMessagingStateError.existingInstallation }
+        try await check()
+        if bound.confirmed, local.login == nil { return local }
+        let device = try await state.update { current in
+            guard var saved = current.device, var selected = saved.boundLogin,
+                  selected.credential?.id == credential.id, selected.proposal == bound.proposal
+            else { throw Failure.unavailable }
+            if !selected.confirmed, selected.proposal.previous != selected.proposal.device,
+               let displaced = selected.previousCredentialID {
+                saved.displacedCredentialID = displaced
+            }
+            selected.confirmed = true
+            saved.boundLogin = selected
+            saved.published = true
+            current.device = saved
+            return .init(result: saved)
+        }
+        if let original = device.login, original.id != credential.id {
+            try await check()
+            if list.ids.contains(original.id) {
+                try await api.revokePrivateMessagingCredential(original.id)
+                let latest = try await api.privateMessagingCredentials()
+                guard !latest.ids.contains(original.id), latest.selected?.id == credential.id,
+                      latest.selected?.activeInstallation == bound.proposal.device else { throw Failure.unavailable }
+            }
+            return try await state.update { current in
+                guard var saved = current.device, saved.boundLogin?.credential?.id == credential.id,
+                      saved.login?.id == original.id else { throw Failure.unavailable }
+                saved.login = nil
+                current.device = saved
+                return .init(result: saved)
+            }
+        }
+        return device
+    }
+
+    private func retireDisplacedCredential() async throws {
+        try await check()
+        guard let local = try await state.snapshot().device, let displaced = local.displacedCredentialID,
+              let selected = local.boundLogin, selected.confirmed, let successor = selected.credential?.id
+        else { return }
+        let installation = selected.proposal.device
+        var inventory = try await api.privateMessagingCredentials()
+        switch inventory.displacedCredentialStatus(displaced, successor: successor, installation: installation) {
+        case .unconfirmed: return
+        case .present:
+            try await deleteDisplacedCredential(displaced)
+            try await check()
+            inventory = try await api.privateMessagingCredentials()
+            guard inventory.displacedCredentialStatus(displaced, successor: successor, installation: installation)
+                    == .absent else { return }
+        case .absent: break
+        }
+        try await check()
+        try await state.update { current in
+            guard var saved = current.device, saved.displacedCredentialID == displaced,
+                  let bound = saved.boundLogin, bound.confirmed, bound.credential?.id == successor,
+                  bound.proposal.device == installation else { throw Failure.unavailable }
+            saved.displacedCredentialID = nil
+            current.device = saved
+            return .init(result: ())
+        }
+    }
+
+    private func deleteDisplacedCredential(_ id: String) async throws {
+        try await check()
+        try await api.revokePrivateMessagingCredential(id)
+    }
+
+    private func withBoundConnection<Result: Sendable>(local: PrivateMessagingState.Device,
+        bundle: PrivateMessagingBundle, retrySetup: Bool, replacing: PrivateMessagingWire.OwnDevice?,
+        revoking id: String?, allowLegacyRead: Bool,
+        operation: @escaping @Sendable (Connection) async throws -> Result
+    ) async throws -> Result {
+        let proposed = PrivateMessagingWire.OwnDevice(id: local.id, key: bundle.identity)
+        let bound = try await prepareBoundLogin(local: local, proposed: proposed, retrySetup: retrySetup,
+            replacing: replacing, revoking: id, allowLegacyRead: allowLegacyRead)
+        let credential: PrivateMessagingCredential
+        let checked: PrivateMessagingState.Device
+        switch bound {
+        case let .legacy(login):
+            return try await connected(login) { wire in
+                try await operation(.init(wire: wire, local: local, bundle: bundle))
+            }
+        case let .active(saved):
+            guard let login = saved.credential else { throw Failure.unavailable }
+            credential = login
+            checked = saved.confirmed && local.login == nil ? local :
+                try await confirmBoundLogin(saved, credential: login, local: local)
+        case let .pending(staged):
+            let actual = staged.credential == nil ? try await issueBoundLogin(staged, local: local) : staged
+            guard let login = actual.credential else { throw Failure.unavailable }
+            return try await connected(login) { wire in
+                do {
+                    try await wire.activate(actual.proposal, bundle: bundle)
+                } catch PrivateMessagingStateError.existingInstallation {
+                    try await check()
+                    let winner = try await api.privateMessagingCredentials()
+                    if let selection = winner.selected, selection.id != login.id,
+                       selection.id != actual.previousCredentialID {
+                        try await abandonBoundLogin(actual, inventory: winner)
+                        throw try differentInstallation(selection, local: local, proposed: proposed)
+                    }
+                    throw PrivateMessagingStateError.existingInstallation
+                }
+                let ready = try await confirmBoundLogin(actual, credential: login, local: local)
+                return try await operation(.init(wire: wire, local: ready, bundle: bundle, boundActive: true))
+            }
+        }
+        return try await connected(credential) { wire in
+            try await operation(.init(wire: wire, local: checked, bundle: bundle, boundActive: true))
+        }
+    }
+
+    private enum BoundPreparation {
+        case active(PrivateMessagingState.BoundLogin)
+        case pending(PrivateMessagingState.BoundLogin)
+        case legacy(PrivateMessagingCredential)
+    }
+
+    private func prepareBoundLogin(local: PrivateMessagingState.Device, proposed: PrivateMessagingWire.OwnDevice,
+        retrySetup: Bool, replacing: PrivateMessagingWire.OwnDevice?, revoking id: String?,
+        allowLegacyRead: Bool
+    ) async throws -> BoundPreparation {
+        var inventory = try await api.privateMessagingCredentials()
+        var bound = local.boundLogin
+        if let saved = bound {
+            guard saved.proposal.device == proposed else { throw Failure.unavailable }
+            // A lost activation is read back by exact credential, device and key.
+            let active = saved.credential.map { inventory.selected?.id == $0.id &&
+                inventory.selected?.activeInstallation == proposed } ?? false
+            if active {
+                guard id == nil, replacing == nil || saved.proposal.previous == replacing else { throw Failure.unavailable }
+                return .active(saved)
+            }
+            if saved.confirmed {
+                if let selected = inventory.selected, selected.activeInstallation != proposed {
+                    throw try differentInstallation(selected, local: local, proposed: proposed)
+                }
+                guard let previous = saved.credential, !inventory.ids.contains(previous.id), inventory.selected == nil,
+                      replacing == nil, id == nil else { throw Failure.unavailable }
+                try await check()
+                try await state.update { current in
+                    guard var saved = current.device, saved.boundLogin?.credential?.id == previous.id,
+                          saved.boundLogin?.confirmed == true else { throw Failure.unavailable }
+                    saved.boundLogin = nil
+                    current.device = saved
+                    return .init(result: ())
+                }
+                bound = nil
+            } else if let selected = inventory.selected, selected.id != saved.previousCredentialID {
+                if let before = saved.inventoryBeforeIssue {
+                    let unreviewed = inventory.ids.subtracting(before).subtracting([selected.id])
+                    guard retrySetup || unreviewed.isEmpty else {
+                        throw Failure.credentialUnconfirmed(unreviewed.sorted())
+                    }
+                    _ = try await reconcileIssue(before: before, credentials: inventory.ids, retrySetup: true,
+                        revoking: id, protecting: selected.id)
+                    try await clearBoundLogin(saved)
+                } else {
+                    try await abandonBoundLogin(saved, inventory: inventory)
+                }
+                throw try differentInstallation(selected, local: local, proposed: proposed)
+            } else if let pending = saved.credential, !inventory.ids.contains(pending.id) {
+                try await clearBoundLogin(saved)
+                bound = nil
+            } else if saved.previousCredentialID != nil, inventory.selected == nil {
+                // An unselected inventory cannot distinguish revocation
+                // from a changed PEP list. Keep the exact proposal for review.
+                throw Failure.unavailable
+            }
+        }
+        if allowLegacyRead, let selected = inventory.selected, selected.activeInstallation != proposed,
+           let legacy = local.login, inventory.ids.contains(legacy.id), id == nil, replacing == nil {
+            return .legacy(legacy)
+        }
+        if bound == nil {
+            if let before = local.credentialInventoryBeforeIssue {
+                _ = try await reconcileIssue(before: before, credentials: inventory.ids, retrySetup: retrySetup,
+                    revoking: id, protecting: inventory.selected?.id)
+                try await check()
+                try await state.update { current in
+                    guard var saved = current.device, saved.id == local.id, saved.login == nil,
+                          saved.credentialInventoryBeforeIssue == before else { throw Failure.unavailable }
+                    saved.credentialInventoryBeforeIssue = nil
+                    current.device = saved
+                    return .init(result: ())
+                }
+                inventory = try await api.privateMessagingCredentials()
+            } else if id != nil {
+                throw Failure.unavailable
+            }
+            let previous: PrivateMessagingWire.OwnDevice?
+            if let selection = inventory.selected {
+                guard let selected = selection.activeInstallation else { throw Failure.unavailable }
+                guard selected == replacing, !local.published, selected.id != proposed.id, selected.key != proposed.key
+                else { throw try differentInstallation(selection, local: local, proposed: proposed) }
+                previous = selected
+            } else if replacing != nil {
+                throw Failure.unavailable
+            } else if local.published {
+                previous = proposed
+            } else if let legacy = local.login, inventory.ids.contains(legacy.id) {
+                let remote = try await connected(legacy) { wire in
+                    try await announcedInstallation(wire)
+                }
+                if let remote, remote != proposed {
+                    if allowLegacyRead { return .legacy(legacy) }
+                    throw SelectedInstallation(device: remote, replacementAvailable: false)
+                }
+                previous = remote
+            } else {
+                previous = nil
+            }
+            bound = try await stageBoundLogin(local: local, device: proposed, previous: previous,
+                previousID: inventory.selected?.id, inventory: inventory.ids)
+        } else if let pending = bound, let before = pending.inventoryBeforeIssue {
+            guard replacing == nil || replacing == pending.proposal.previous else { throw Failure.unavailable }
+            let reconciled = try await reconcileIssue(before: before, credentials: inventory.ids, retrySetup: retrySetup,
+                revoking: id, protecting: inventory.selected?.id)
+            bound = try await stageBoundLogin(local: local, device: proposed, previous: pending.proposal.previous,
+                previousID: pending.previousCredentialID, inventory: reconciled)
+        } else if id != nil {
+            throw Failure.unavailable
+        }
+        guard let staged = bound else { throw Failure.unavailable }
+        guard replacing == nil || replacing == staged.proposal.previous else { throw Failure.unavailable }
+        return .pending(staged)
+    }
+
+    private func abandonBoundLogin(_ bound: PrivateMessagingState.BoundLogin,
+        inventory: PrivateMessagingCredentials) async throws {
+        if let pending = bound.credential, inventory.ids.contains(pending.id) {
+            try await check()
+            try await api.revokePrivateMessagingCredential(pending.id)
+        }
+        try await clearBoundLogin(bound)
     }
 
 }

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="secure_chat_verify">Gerät bestätigen</string>
+    <string name="secure_chat_own_fingerprint">Fingerabdruck deines Geräts</string>
+    <string name="secure_chat_compare">Bitte die andere Person persönlich oder über einen vertrauten Weg um den Fingerabdruck ihres Geräts. Gib ihn unten ein.</string>
+    <string name="secure_chat_checked_fingerprint">Fingerabdruck des anderen Geräts</string>
+    <string name="secure_chat_wrong_fingerprint">Der Fingerabdruck stimmt nicht überein. Prüfe ihn mit der anderen Person.</string>
+    <string name="secure_chat_waiting">Warte, bis die andere Person verschlüsselte Nachrichten eingerichtet hat. Aktualisiere dann den Chat.</string>
+    <string name="secure_chat_first_use">Sende oder lies eine verschlüsselte Nachricht, um dir das Gerät der anderen Person zu merken.</string>
+    <string name="secure_chat_inbox_row">Verschlüsselter Chat</string>
+    <string name="secure_chat_inbox_more">Weitere verschlüsselte Chats</string>
+    <string name="secure_chat_inbox_retry">Verschlüsselte Chats aktualisieren</string>
+    <string name="secure_chat_read_only">Verschlüsselter Verlauf · Senden nicht verfügbar</string>
+    <string name="secure_chat_newer">Neuere verschlüsselte Nachrichten</string>
+    <string name="secure_chat_remembered">Ende-zu-Ende-verschlüsselt · Gerät gemerkt</string>
+    <string name="secure_chat_verified">Ende-zu-Ende-verschlüsselt · Gerät bestätigt</string>
+    <string name="secure_chat_compare_action">Gerätefingerabdrücke vergleichen</string>
+    <string name="secure_chat_changed_title">Überprüfe das neue Gerät der anderen Person</string>
+    <string name="secure_chat_previous_fingerprint">Bisher gespeicherter Fingerabdruck</string>
+    <string name="secure_chat_reported_fingerprint">Fingerabdruck des anderen Geräts</string>
+    <string name="secure_chat_previous_device_pending">Eine Nachricht an das bisherige Gerät ist noch nicht bestätigt. Aktualisiere den Chat, bevor du dieses Gerät bestätigst.</string>
+    <string name="secure_chat_refresh">Verschlüsselte Nachrichten aktualisieren</string>
+    <string name="secure_chat_earlier">Ältere Nachrichten</string>
+    <string name="secure_chat_pending">Versand nicht bestätigt</string>
+    <string name="secure_chat_retry">Verschlüsselte Nachricht erneut senden</string>
+    <string name="secure_chat_unavailable">Verschlüsselte Nachrichten konnten nicht geladen werden. Versuche es erneut.</string>
+    <string name="secure_chat_device_unavailable">Für verschlüsselte Nachrichten braucht jede Person ein aktives Gerät.</string>
+    <string name="secure_chat_previous_installation">Verschlüsselte Nachrichten sind auf einer anderen Installation aktiv.</string>
+    <string name="secure_chat_replace_installation">Bisherige Installation ersetzen</string>
+    <string name="secure_chat_replace_installation_explanation">Wenn du die unten angezeigte Installation ersetzt, kannst du verschlüsselte Nachrichten auf diesem Gerät senden und empfangen. Auf der bisherigen Installation endet der Zugriff. Nachrichten für das bisherige Gerät bleiben hier möglicherweise unlesbar.</string>
+    <string name="secure_chat_device_changed">Die andere Person hat ihr Gerät gewechselt. Aktualisiere den Chat, um es zu überprüfen.</string>
+    <string name="secure_chat_cannot_read">Dieses Gerät kann die Nachricht nicht entschlüsseln.</string>
+    <string name="secure_chat_access_unavailable">Verschlüsselte Nachrichten sind nicht verfügbar.</string>
+    <string name="secure_chat_former_history">Wähle „Neue Nachricht“, um eine verschlüsselte Nachricht zu senden.</string>
+    <string name="secure_chat_review_login">Die Einrichtung wurde unterbrochen. Öffne in deinem Konto das Profil und wähle „Chat-App verbinden“. Widerrufe dort das App-Passwort für die unterbrochene Einrichtung und kehre hierher zurück.</string>
+    <string name="secure_chat_retry_setup_description">Die Einrichtung wurde unterbrochen. Es gibt keine neuen App-Passwörter zu überprüfen.</string>
+    <string name="secure_chat_retry_setup">Einrichtung erneut versuchen</string>
+</resources>

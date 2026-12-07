@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="comm_select_email">Sélectionnez un e-mail</string>
+    <string name="comm_paid_call_available">Cet appel sera décompté de votre solde de crédit partagé dès que quelqu’un décrochera.</string>
+    <string name="comm_paid_call_unavailable">Cet appel nécessite un abonnement payant actif, un numéro vérifié et du crédit d’appel.</string>
+    <string name="comm_phone_plan_summary">Les appels pris en charge par Basstok nécessitent aussi un numéro de téléphone vérifié.</string>
 </resources>

@@ -683,6 +683,17 @@ class BasstokApi(
         return com.basstok.app.model.accountPlan(response)
     }
 
+    internal suspend fun accountPhoneNumber(action: AccountPhoneNumberAction): AccountPhoneNumber {
+        val path = "/api/v1/account/phone-number"
+        val response = when (action) {
+            AccountPhoneNumberAction.Load -> request(path, auth = true)
+            is AccountPhoneNumberAction.SetUp -> request("$path/ensure", method = "POST", auth = true,
+                body = JSONObject().put("release_on_expiry", true).putOpt("setup_token", action.token))
+            AccountPhoneNumberAction.CheckSetup -> request("$path/ensure", method = "POST", auth = true, body = JSONObject())
+        }
+        return com.basstok.app.model.accountPhoneNumber(response)
+    }
+
     suspend fun accountPhone(action: AccountPhoneAction = AccountPhoneAction.Load): MemberPhone {
         val response = when (action) {
             AccountPhoneAction.Load -> request("/api/v1/member-access/phone", auth = true)

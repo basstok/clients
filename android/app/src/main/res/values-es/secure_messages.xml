@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="secure_chat_verify">Verificar dispositivo</string>
+    <string name="secure_chat_own_fingerprint">Huella de tu dispositivo</string>
+    <string name="secure_chat_compare">Pídele a la otra persona la huella de su dispositivo en persona o por un medio en el que ya confíes. Introdúcela abajo.</string>
+    <string name="secure_chat_checked_fingerprint">Huella del otro dispositivo</string>
+    <string name="secure_chat_wrong_fingerprint">La huella no coincide. Verifícala con la otra persona.</string>
+    <string name="secure_chat_waiting">Espera a que la otra persona configure los mensajes cifrados. Luego, actualiza el chat.</string>
+    <string name="secure_chat_first_use">Envía o lee un mensaje cifrado para recordar el dispositivo de la otra persona.</string>
+    <string name="secure_chat_inbox_row">Chat cifrado</string>
+    <string name="secure_chat_inbox_more">Más chats cifrados</string>
+    <string name="secure_chat_inbox_retry">Actualizar los chats cifrados</string>
+    <string name="secure_chat_read_only">Historial cifrado · Envío no disponible</string>
+    <string name="secure_chat_newer">Mensajes cifrados más recientes</string>
+    <string name="secure_chat_remembered">Cifrado de extremo a extremo · Dispositivo recordado</string>
+    <string name="secure_chat_verified">Cifrado de extremo a extremo · Dispositivo verificado</string>
+    <string name="secure_chat_compare_action">Comparar las huellas de los dispositivos</string>
+    <string name="secure_chat_changed_title">Revisa el nuevo dispositivo de la otra persona</string>
+    <string name="secure_chat_previous_fingerprint">Huella guardada anteriormente</string>
+    <string name="secure_chat_reported_fingerprint">Huella del otro dispositivo</string>
+    <string name="secure_chat_previous_device_pending">Aún no se confirmó el envío de un mensaje al dispositivo anterior. Actualiza el chat para revisarlo antes de verificar este dispositivo.</string>
+    <string name="secure_chat_refresh">Actualizar los mensajes cifrados</string>
+    <string name="secure_chat_earlier">Mensajes anteriores</string>
+    <string name="secure_chat_pending">Envío sin confirmar</string>
+    <string name="secure_chat_retry">Reintentar el envío cifrado</string>
+    <string name="secure_chat_unavailable">No se pudieron cargar los mensajes cifrados. Inténtalo de nuevo.</string>
+    <string name="secure_chat_device_unavailable">Los mensajes cifrados requieren un dispositivo activo por persona.</string>
+    <string name="secure_chat_previous_installation">Los mensajes cifrados están activos en otra instalación.</string>
+    <string name="secure_chat_replace_installation">Reemplazar la instalación anterior</string>
+    <string name="secure_chat_replace_installation_explanation">Al reemplazar la instalación de abajo, podrás enviar y recibir mensajes cifrados en este dispositivo. Terminará el acceso desde la instalación anterior. Es posible que aquí no puedas leer los mensajes cifrados para el dispositivo anterior.</string>
+    <string name="secure_chat_device_changed">La otra persona cambió de dispositivo. Actualiza el chat para revisarlo.</string>
+    <string name="secure_chat_cannot_read">Este dispositivo no puede descifrar el mensaje.</string>
+    <string name="secure_chat_access_unavailable">Los mensajes cifrados no están disponibles.</string>
+    <string name="secure_chat_former_history">Elige «Nuevo mensaje» para enviar un mensaje cifrado.</string>
+    <string name="secure_chat_review_login">La configuración se interrumpió. Abre Perfil en tu cuenta y elige «Conectar una app de chat». Revoca la contraseña de la app que quedó sin configurar y vuelve aquí.</string>
+    <string name="secure_chat_retry_setup_description">La configuración se interrumpió. No hay nuevas contraseñas de apps que revisar.</string>
+    <string name="secure_chat_retry_setup">Reintentar la configuración</string>
+</resources>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xmpp_history_title">Copia de seguridad de Mensajes</string>
+    <string name="xmpp_history_description">Haz una copia de los textos cifrados que hayas leído o enviado desde este dispositivo. También puedes guardar una clave de recuperación para restaurarlos manualmente.</string>
+    <string name="xmpp_history_save">Guardar copia de los mensajes</string>
+    <string name="xmpp_history_restore">Restaurar mensajes</string>
+    <string name="xmpp_history_show_key">Mostrar clave de recuperación</string>
+    <string name="xmpp_history_key">Clave de recuperación</string>
+    <string name="xmpp_history_key_input">Introduce la clave de recuperación de esta cuenta.</string>
+    <string name="xmpp_history_key_save">Guarda esta clave en un lugar seguro. Permite acceder a tus mensajes guardados.</string>
+    <string name="xmpp_history_continue">Continuar</string>
+    <string name="xmpp_history_restored">Mensajes restaurados</string>
+    <string name="xmpp_history_saved">Copia de seguridad guardada</string>
+    <string name="xmpp_history_empty">Aún no hay mensajes guardados.</string>
+    <string name="xmpp_history_no_messages">Lee o envía un mensaje en este dispositivo para guardarlo.</string>
+    <string name="xmpp_history_more">Hay más mensajes disponibles. Continúa cuando quieras.</string>
+    <string name="xmpp_history_device">Configura Mensajes en este dispositivo para guardar una copia.</string>
+    <string name="xmpp_history_wrong_key">Introduce la clave de recuperación de esta copia de Mensajes.</string>
+    <string name="xmpp_history_error">No se pudo confirmar la copia de Mensajes. Inténtalo de nuevo.</string>
+    <string name="xmpp_history_discard_pending">Descartar copia sin terminar</string>
+    <string name="xmpp_history_discard_description">Descarta el intento sin terminar para que este dispositivo pueda hacer otra copia. La última copia completa sigue disponible.</string>
+    <string name="xmpp_history_clear">Eliminar copia de seguridad</string>
+    <string name="xmpp_history_clear_description">Elimina la copia guardada de esta cuenta. Los mensajes que ya puedes leer en tus dispositivos seguirán allí.</string>
+    <string name="xmpp_history_clear_continue">Terminar de eliminar la copia anterior</string>
+    <string name="xmpp_history_delete_more">La eliminación sigue en curso.</string>
+    <string name="xmpp_history_cleared">Se eliminó la copia de Mensajes.</string>
+    <string name="xmpp_history_discarded">Se descartó la copia sin terminar.</string>
+    <string name="xmpp_history_android_unavailable">Este dispositivo no puede guardar la clave con Android de forma segura. Conserva tu clave de recuperación.</string>
+    <string name="xmpp_history_android_missing">Android no encontró la clave de esta copia. Introduce tu clave de recuperación.</string>
+    <string name="xmpp_history_automatic_offer">Guardar Mensajes automáticamente</string>
+    <string name="xmpp_history_automatic_description">Basstok guardará una copia de los textos cifrados que hayas leído o enviado. Android puede guardar la clave de recuperación en tu copia cifrada de Google. Después de reinstalar la app, inicia sesión en la misma cuenta de Basstok. Puedes desactivar la copia automática en Cuenta.</string>
+    <string name="xmpp_history_automatic_enable">Activar</string>
+    <string name="xmpp_history_automatic_turn_off">Desactivar copia automática</string>
+    <string name="xmpp_history_automatic_enabled">La copia automática de Mensajes está activada.</string>
+    <string name="xmpp_history_automatic_disabled">La copia automática está desactivada en este dispositivo. Tu copia guardada sigue disponible.</string>
+</resources>

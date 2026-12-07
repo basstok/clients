@@ -54,15 +54,15 @@ private const val XmppClipboardLifetimeMillis = 60_000L
 // The personal Profile owns discovery
 // and navigation. The authenticated Account supplies the available endpoint.
 @Composable
-internal fun AccountChatAppEntry(model: BasstokViewModel, owner: MemberIdentity, open: () -> Unit) {
+internal fun AccountChatAppEntry(model: BasstokViewModel, owner: MemberIdentity, open: () -> Unit, history: () -> Unit) {
     var resumeGeneration by remember { mutableIntStateOf(0) }
     var activeResume by remember { mutableStateOf<Int?>(null) }
-    var available by remember { mutableStateOf(false) }
+    var available by remember { mutableStateOf<XmppAccountEndpoint?>(null) }
     LifecycleResumeEffect(owner) {
         activeResume = ++resumeGeneration
         onPauseOrDispose {
             activeResume = null
-            available = false
+            available = null
         }
     }
     val resume = activeResume
@@ -70,14 +70,16 @@ internal fun AccountChatAppEntry(model: BasstokViewModel, owner: MemberIdentity,
         if (resume == null) return@LaunchedEffect
         try {
             val endpoint = model.communication(owner) { xmppAccountEndpoint() }
-            if (activeResume == resume) available = endpoint != null
+            if (activeResume == resume) available = endpoint
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            if (activeResume == resume) available = false
+            if (activeResume == resume) available = null
         }
     }
-    if (available) AccountRow(stringResource(R.string.chat_app_connect), tag = "account-chat-app", action = open)
+    if (available != null) AccountRow(stringResource(R.string.chat_app_connect), tag = "account-chat-app", action = open)
+    if (available?.readableHistoryRecovery == true)
+        AccountRow(stringResource(R.string.xmpp_history_title), tag = "account-messages-history", action = history)
 }
 
 private data class ChatAppAccess(val endpoint: XmppAccountEndpoint, val passwords: List<String>)

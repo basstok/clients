@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en" tools:ignore="MissingTranslation">
+    <string name="xmpp_history_title">Messages backup</string>
+    <string name="xmpp_history_description">Back up the encrypted text you’ve read or sent from this device. You can also keep a recovery key for a manual restore.</string>
+    <string name="xmpp_history_save">Back up messages</string>
+    <string name="xmpp_history_restore">Restore messages</string>
+    <string name="xmpp_history_show_key">Show recovery key</string>
+    <string name="xmpp_history_key">Recovery key</string>
+    <string name="xmpp_history_key_input">Enter the recovery key for this Account.</string>
+    <string name="xmpp_history_key_save">Save this key somewhere private. It unlocks your backed-up messages.</string>
+    <string name="xmpp_history_continue">Continue</string>
+    <string name="xmpp_history_restored">Messages restored</string>
+    <string name="xmpp_history_saved">Messages backed up</string>
+    <string name="xmpp_history_empty">There are no backed-up messages yet.</string>
+    <string name="xmpp_history_no_messages">Read or send a message on this device to back it up.</string>
+    <string name="xmpp_history_more">More messages are available. Continue when you’re ready.</string>
+    <string name="xmpp_history_device">Set up Messages on this device to back up its messages.</string>
+    <string name="xmpp_history_wrong_key">Enter the recovery key that belongs to this Messages backup.</string>
+    <string name="xmpp_history_error">Couldn’t confirm the Messages backup. Try again.</string>
+    <string name="xmpp_history_discard_pending">Discard unfinished backup</string>
+    <string name="xmpp_history_discard_description">Discard the unfinished attempt so this device can back up again. The last completed backup stays available.</string>
+    <string name="xmpp_history_clear">Delete backup</string>
+    <string name="xmpp_history_clear_description">Delete the saved backup for this Account. Messages already readable on your devices stay there.</string>
+    <string name="xmpp_history_clear_continue">Finish deleting previous backup</string>
+    <string name="xmpp_history_delete_more">Deletion is still in progress.</string>
+    <string name="xmpp_history_cleared">Messages backup deleted.</string>
+    <string name="xmpp_history_discarded">Unfinished backup discarded.</string>
+    <string name="xmpp_history_android_unavailable">Secure Android key backup is unavailable on this device. Keep your recovery key.</string>
+    <string name="xmpp_history_android_missing">Android didn’t find a key for this backup. Enter your recovery key.</string>
+    <string name="xmpp_history_automatic_offer">Back up Messages automatically</string>
+    <string name="xmpp_history_automatic_description">Basstok will back up encrypted text you’ve read or sent. Android can save the recovery key in your encrypted Google backup. To restore after reinstalling, sign in to the same Basstok account. You can turn off automatic backup under Account.</string>
+    <string name="xmpp_history_automatic_enable">Turn on</string>
+    <string name="xmpp_history_automatic_turn_off">Turn off automatic backup</string>
+    <string name="xmpp_history_automatic_enabled">Automatic Messages backup is on.</string>
+    <string name="xmpp_history_automatic_disabled">Automatic backup is off on this device. Your saved backup remains available.</string>
+</resources>

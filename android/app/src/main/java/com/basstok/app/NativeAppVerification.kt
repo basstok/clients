@@ -46,12 +46,12 @@ class PlayAppAttestation(context: Context) : NativeAppAttestation {
             .setCloudProjectNumber(projectNumber).build()).resultAwait()
         return provider.request(StandardIntegrityTokenRequest.builder().setRequestHash(requestHash).build()).resultAwait().token()
     }
+}
 
-    private suspend fun <Value> Task<Value>.resultAwait(): Value = suspendCancellableCoroutine { continuation ->
-        addOnSuccessListener { if (continuation.isActive) continuation.resume(it) }
-        addOnFailureListener { if (continuation.isActive) continuation.resumeWithException(it) }
-        addOnCanceledListener { if (continuation.isActive) continuation.resumeWithException(IllegalStateException()) }
-    }
+internal suspend fun <Value> Task<Value>.resultAwait(): Value = suspendCancellableCoroutine { continuation ->
+    addOnSuccessListener { if (continuation.isActive) continuation.resume(it) }
+    addOnFailureListener { if (continuation.isActive) continuation.resumeWithException(it) }
+    addOnCanceledListener { if (continuation.isActive) continuation.resumeWithException(IllegalStateException()) }
 }
 
 internal class NativeAppAdmission(private val scope: CoroutineScope, private val attestation: NativeAppAttestation) {

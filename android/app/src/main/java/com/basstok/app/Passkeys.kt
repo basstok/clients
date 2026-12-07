@@ -26,7 +26,9 @@ internal enum class PasskeyAction(val route: String) {
 
 @Suppress("DEPRECATION")
 internal fun installedPasskeySigningSha256(context: Context): String {
-    check(Build.VERSION.SDK_INT >= 28) { localized("Passkeys require Android 9 or later. You can still browse this community.") }
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+        throw IllegalStateException(localized("Passkeys require Android 9 or later. You can still browse this community."))
+    }
     val installed = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
     val signer = checkNotNull(installed.signingInfo?.apkContentsSigners?.singleOrNull()) {
         localized("This community does not support Android passkeys.")

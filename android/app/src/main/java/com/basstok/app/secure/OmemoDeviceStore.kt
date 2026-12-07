@@ -3,7 +3,10 @@ package com.basstok.app.secure
 import android.content.Context
 import com.basstok.app.httpsAuthenticationOrigin
 import com.basstok.app.api.MaximumXmppAppPasswords
+import com.basstok.app.api.XmppInstallationIdentity
+import com.basstok.app.api.XmppInstallationProposal
 import com.basstok.app.model.MemberIdentity
+import com.basstok.app.model.strictString
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -13,6 +16,8 @@ import java.nio.charset.CharacterCodingException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 private const val recordVersion = 1
 private val bareJidPattern = Regex("[a-z0-9_.+-]{1,128}@[a-z0-9.-]{1,253}")
@@ -59,6 +64,17 @@ internal class OmemoVerifiedPeer(val owner: MemberIdentity, val jid: String, val
 internal class OmemoReceived(val body: ByteArray, val heartbeat: OmemoEnvelope?)
 internal class OmemoPending<T>(val id: String, val value: T)
 internal class XmppLocalLogin(val id: String, val password: CharArray)
+internal data class XmppBoundSetup(
+    val proposal: XmppInstallationProposal,
+    val before: Set<String>,
+    val legacyId: String?,
+    val previousBoundId: String? = null,
+)
+internal data class XmppBoundRetirement(
+    val successorId: String,
+    val successor: XmppInstallationIdentity,
+    val previousId: String,
+)
 internal data class OmemoPeerTrust(val device: Int, val identity: OmemoPublicKey, val verified: Boolean)
 internal class XmppEarlierDevicePending : Exception("Earlier secure submission pending")
 
@@ -119,14 +135,19 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
         } finally { clear.fill(0) }
     }
 
-    fun confirmSend(peer: OmemoVerifiedPeer, originId: String, archiveId: String? = null) =
+    fun confirmSend(peer: OmemoVerifiedPeer, originId: String, archiveId: String? = null,
+                    history: XmppHistoryCoordinate? = null) =
         accessPeer(peer) { rows, scope, record ->
             if (record.outgoing != null) {
                 check(record.outgoing.id == originId)
                 if (archiveId != null) {
                     require(isXmppArchiveId(archiveId))
                     val draft = checkNotNull(rows.read("$scope/draft"))
-                    try { rows.write("${contactScope(peer)}/history/$archiveId", draft) } finally { draft.fill(0) }
+                    try {
+                        rows.write("${contactScope(peer)}/history/$archiveId", draft)
+                        check(history == null || history.mine && history.archiveId == archiveId && history.sender == local.owner)
+                        history?.let { retainKnownHistory(rows, it, draft) }
+                    } finally { draft.fill(0) }
                 }
                 rows.remove("$scope/draft")
                 saveRecord(rows, scope, PeerRecord(record.identity, record.session, null, record.incoming))
@@ -144,7 +165,7 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
      * receipt and takes custody of a generated heartbeat.
      */
     fun receive(peer: OmemoVerifiedPeer, archiveId: String, message: OmemoMessage,
-                rememberOnFirstUse: Boolean = false): OmemoReceived? {
+                rememberOnFirstUse: Boolean = false, history: XmppHistoryCoordinate? = null): OmemoReceived? {
         require(validReference(archiveId))
         if (rememberOnFirstUse) {
             require(isXmppArchiveId(archiveId))
@@ -171,7 +192,7 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
                                 received.body.fill(0)
                                 return@withNative null
                             }
-                            retainReceived(rows, scope, peer, archiveId, received)
+                            retainReceived(rows, scope, peer, archiveId, received, history)
                             saveTrust(rows, peer, verified = false)
                         }
                         if (record.session.isEmpty() && message.envelope.prekey) {
@@ -190,14 +211,15 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
         }
     }
 
-    fun confirmReceive(peer: OmemoVerifiedPeer, archiveId: String, retainHistory: Boolean = false) =
+    fun confirmReceive(peer: OmemoVerifiedPeer, archiveId: String, retainHistory: Boolean = false,
+                       history: XmppHistoryCoordinate? = null) =
         accessPeer(peer) { rows, scope, record ->
             if (record.incoming != null) {
                 check(record.incoming.id == archiveId)
                 if (retainHistory) {
                     require(isXmppArchiveId(archiveId))
                     val received = readReceived(record.incoming.content)
-                    try { retainReceived(rows, scope, peer, archiveId, received) }
+                    try { retainReceived(rows, scope, peer, archiveId, received, history) }
                     finally { received.body.fill(0) }
                 }
                 saveRecord(rows, scope, PeerRecord(record.identity, record.session, record.outgoing, null))
@@ -205,9 +227,13 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
         }
 
     private fun retainReceived(rows: OmemoStorage.Rows, scope: String, peer: OmemoVerifiedPeer, archiveId: String,
-                               received: OmemoReceived) {
+                               received: OmemoReceived, history: XmppHistoryCoordinate?) {
         if (received.body.isEmpty()) rows.write("$scope/control/$archiveId", byteArrayOf(1))
-        else rows.write("${contactScope(peer)}/history/$archiveId", received.body)
+        else {
+            rows.write("${contactScope(peer)}/history/$archiveId", received.body)
+            check(history == null || !history.mine && history.archiveId == archiveId && history.sender == peer.owner)
+            history?.let { retainKnownHistory(rows, it, received.body) }
+        }
         received.heartbeat?.let { envelope ->
             check(rows.read("$scope/heartbeat") == null)
             val iv = ByteArray(12).also(random::nextBytes)
@@ -221,18 +247,33 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
             record.incoming?.let { OmemoPending(it.id, readReceived(it.content)) }
         }
 
-    fun archivedBody(peer: OmemoVerifiedPeer, archiveId: String, message: XmppEncrypted, localCopy: Boolean): ByteArray? =
-        archivedBody(peer.owner, peer.jid, archiveId, message, localCopy)
+    fun archivedBody(peer: OmemoVerifiedPeer, archiveId: String, message: XmppEncrypted, localCopy: Boolean,
+                     history: XmppHistoryCoordinate? = null): ByteArray? =
+        archivedBody(peer.owner, peer.jid, archiveId, message, localCopy, history)
 
-    fun archivedBody(owner: MemberIdentity, jid: String, archiveId: String, message: XmppEncrypted, localCopy: Boolean): ByteArray? {
+    fun archivedBody(owner: MemberIdentity, jid: String, archiveId: String, message: XmppEncrypted,
+                     localCopy: Boolean, history: XmppHistoryCoordinate? = null): ByteArray? {
         require(isXmppArchiveId(archiveId))
         if (localCopy && message.senderDevice != local.device.toUInt()) return null
         val archivedDevice = if (localCopy) message.keys.singleOrNull()?.device else message.senderDevice
         return transact { rows ->
-            rows.read("${contactScope(owner, jid)}/history/$archiveId") ?:
+            val body = rows.read("${contactScope(owner, jid)}/history/$archiveId") ?:
                 archivedDevice?.let { rows.read("${legacyPeerScope(owner, jid, it.toString())}/history/$archiveId") }
+            if (body != null && history != null) {
+                try { retainKnownHistory(rows, history, body) }
+                catch (failure: Exception) {
+                    body.fill(0)
+                    throw failure
+                }
+            }
+            body
         }
     }
+
+    fun knownHistoryBatch(after: Long?): XmppHistoryBatch? =
+        transact { readKnownHistoryBatch(it, after) }
+
+    fun historyDeviceId(): String = owner
 
     fun sawControl(peer: OmemoVerifiedPeer, archiveId: String): Boolean {
         require(isXmppArchiveId(archiveId))
@@ -320,26 +361,32 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
     private fun peerStateScope(peer: OmemoVerifiedPeer) =
         "${legacyPeerScope(peer)}/${omemoScopeKey(xmppBase64(peer.identity.bytes()))}"
 
-    fun login(): XmppLocalLogin? = transact { rows ->
-        val saved = rows.read("login") ?: return@transact null
+    private fun readLogin(rows: OmemoStorage.Rows, key: String): XmppLocalLogin? {
+        val saved = rows.read(key) ?: return null
         try {
             check(saved.size == 128)
-            XmppLocalLogin(saved.decodeToString(0, 64), CharArray(64) { saved[64 + it].toInt().toChar() })
+            return XmppLocalLogin(saved.decodeToString(0, 64), CharArray(64) { saved[64 + it].toInt().toChar() })
         } finally { saved.fill(0) }
     }
 
-    fun saveLogin(login: XmppLocalLogin) = transact { rows ->
-        val existing = rows.read("login")
-        try { check(existing == null) } finally { existing?.fill(0) }
+    private fun writeLogin(rows: OmemoStorage.Rows, key: String, login: XmppLocalLogin) {
         val bytes = ByteArray(128)
         try {
             require(login.id.matches(credentialReference) && login.password.size == 64 &&
                 login.password.all { it in 'a'..'f' || it in '0'..'9' })
             login.id.encodeToByteArray().copyInto(bytes)
             login.password.forEachIndexed { index, digit -> bytes[64 + index] = digit.code.toByte() }
-            rows.write("login", bytes)
-            rows.remove("login-attempt")
+            rows.write(key, bytes)
         } finally { bytes.fill(0) }
+    }
+
+    fun login(): XmppLocalLogin? = transact { readLogin(it, "login") }
+
+    fun saveLogin(login: XmppLocalLogin) = transact { rows ->
+        val existing = rows.read("login")
+        try { check(existing == null) } finally { existing?.fill(0) }
+        writeLogin(rows, "login", login)
+        rows.remove("login-attempt")
     }
 
     fun loginAttempt(): Set<String>? = transact { rows ->
@@ -352,6 +399,145 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
     fun recordLoginAttempt(activeIds: List<String>) = transact { rows ->
         require(activeIds.size <= MaximumXmppAppPasswords && activeIds.all(credentialReference::matches))
         rows.write("login-attempt", byteArrayOf(1) + activeIds.joinToString("").encodeToByteArray())
+    }
+
+    fun boundSetup(): XmppBoundSetup? = transact(action = ::readBoundSetup)
+
+    fun pendingBoundLogin(): XmppLocalLogin? = transact { readLogin(it, "bound-pending-login") }
+
+    fun activeBoundLogin(): XmppLocalLogin? = transact { readLogin(it, "bound-login") }
+
+    fun hasBoundSetup(): Boolean = transact { rows ->
+        val active = rows.read("bound-login")
+        try {
+            active != null || rows.read("bound-setup") != null
+        } finally { active?.fill(0) }
+    }
+
+    private fun readBoundSetup(rows: OmemoStorage.Rows): XmppBoundSetup? {
+        val encoded = rows.read("bound-setup") ?: return null
+        val value = JSONObject(encoded.decodeToString(throwOnInvalidSequence = true))
+        val prior = value.getJSONArray("before")
+        check(value.getInt("version") == 1 && prior.length() <= MaximumXmppAppPasswords)
+        val ids = List(prior.length()) { (prior.get(it) as String).also { id ->
+            check(credentialReference.matches(id))
+        } }.toSet()
+        check(ids.size == prior.length())
+        val legacyId = if (value.has("legacy_id")) value.strictString("legacy_id") else null
+        val previousBoundId = if (value.has("previous_bound_id")) value.strictString("previous_bound_id") else null
+        check(legacyId == null || credentialReference.matches(legacyId))
+        val proposal = XmppInstallationProposal.fromJson(value.getJSONObject("proposal"))
+        check(previousBoundId == null || (legacyId == null && credentialReference.matches(previousBoundId) &&
+            previousBoundId in ids && proposal.previous != null && proposal.previous != proposal.device))
+        return XmppBoundSetup(proposal, ids, legacyId, previousBoundId)
+    }
+
+    /** Record the exact proposal and observed owner credentials before its one-time HTTPS issuance. */
+    fun recordBoundSetup(setup: XmppBoundSetup) = transact { rows ->
+        val pending = rows.read("bound-pending-login")
+        try { check(pending == null) } finally { pending?.fill(0) }
+        require(setup.before.size <= MaximumXmppAppPasswords && setup.before.all(credentialReference::matches))
+        val value = JSONObject().put("version", 1).put("proposal", setup.proposal.json())
+            .put("before", JSONArray(setup.before))
+        setup.legacyId?.let { value.put("legacy_id", it) }
+        setup.previousBoundId?.let {
+            require(setup.legacyId == null && it in setup.before && setup.proposal.previous != null &&
+                setup.proposal.previous != setup.proposal.device)
+            value.put("previous_bound_id", it)
+        }
+        rows.write("bound-setup", value.toString().encodeToByteArray())
+    }
+
+    fun savePendingBoundLogin(setup: XmppBoundSetup, login: XmppLocalLogin) = transact { rows ->
+        check(readBoundSetup(rows) == setup && login.id !in setup.before)
+        val pending = rows.read("bound-pending-login")
+        try { check(pending == null) } finally { pending?.fill(0) }
+        writeLogin(rows, "bound-pending-login", login)
+    }
+
+    fun clearPendingBoundLogin(setup: XmppBoundSetup, id: String) = transact { rows ->
+        check(readBoundSetup(rows) == setup)
+        val pending = checkNotNull(readLogin(rows, "bound-pending-login"))
+        try { check(pending.id == id) } finally { pending.password.fill('\u0000') }
+        rows.remove("bound-pending-login")
+    }
+
+    fun clearUnissuedBoundSetup(setup: XmppBoundSetup) = transact { rows ->
+        check(readBoundSetup(rows) == setup)
+        val pending = rows.read("bound-pending-login")
+        try { check(pending == null) } finally { pending?.fill(0) }
+        rows.remove("bound-setup")
+    }
+
+    fun abandonInactiveBoundSetup(setup: XmppBoundSetup, id: String) = transact { rows ->
+        check(readBoundSetup(rows) == setup)
+        val pending = checkNotNull(readLogin(rows, "bound-pending-login"))
+        try { check(pending.id == id) } finally { pending.password.fill('\u0000') }
+        rows.remove("bound-pending-login")
+        rows.remove("bound-setup")
+    }
+
+    /** The caller has independently read back this credential's exact active device and public key. */
+    fun activateBoundLogin(setup: XmppBoundSetup, id: String) = transact { rows ->
+        check(readBoundSetup(rows) == setup)
+        val pending = checkNotNull(readLogin(rows, "bound-pending-login"))
+        try {
+            check(pending.id == id)
+            writeLogin(rows, "bound-login", pending)
+        } finally { pending.password.fill('\u0000') }
+        setup.legacyId?.let { legacyId ->
+            val legacy = checkNotNull(readLogin(rows, "login"))
+            try { check(legacy.id == legacyId && legacyId != id) }
+            finally { legacy.password.fill('\u0000') }
+            rows.write("bound-retire-legacy", legacyId.encodeToByteArray())
+            rows.remove("login")
+        }
+        val earlier = readBoundRetirement(rows)
+        val previousId = setup.previousBoundId ?: earlier?.previousId
+        if (previousId != null) {
+            check(previousId != id && (earlier == null ||
+                setup.previousBoundId == null && setup.proposal.previous == earlier.successor))
+            val value = JSONObject().put("version", 1).put("successor_id", id)
+                .put("successor", setup.proposal.device.json()).put("previous_id", previousId)
+            rows.write("bound-retire-installation", value.toString().encodeToByteArray())
+        }
+        rows.remove("bound-pending-login")
+        rows.remove("bound-setup")
+        rows.remove("login-attempt")
+        rows.write("published", byteArrayOf(1))
+    }
+
+    fun retiringLegacyLogin(): String? = transact { rows ->
+        rows.read("bound-retire-legacy")?.decodeToString()?.also { check(credentialReference.matches(it)) }
+    }
+
+    fun finishLegacyRetirement(id: String) = transact { rows ->
+        check(rows.read("bound-retire-legacy")?.decodeToString() == id)
+        rows.remove("bound-retire-legacy")
+    }
+
+    fun boundRetirement(): XmppBoundRetirement? = transact(action = ::readBoundRetirement)
+
+    fun finishBoundRetirement(pending: XmppBoundRetirement) = transact { rows ->
+        if (readBoundRetirement(rows) == pending) rows.remove("bound-retire-installation")
+    }
+
+    private fun readBoundRetirement(rows: OmemoStorage.Rows): XmppBoundRetirement? {
+        val encoded = rows.read("bound-retire-installation") ?: return null
+        val value = JSONObject(encoded.decodeToString(throwOnInvalidSequence = true))
+        val successorId = value.strictString("successor_id")
+        val previousId = value.strictString("previous_id")
+        check(value.getInt("version") == 1 && successorId != previousId &&
+            credentialReference.matches(successorId) && credentialReference.matches(previousId))
+        return XmppBoundRetirement(successorId,
+            XmppInstallationIdentity.fromJson(value.getJSONObject("successor")), previousId)
+    }
+
+    fun canReplaceFromFreshDevice(): Boolean = transact { rows ->
+        val legacy = rows.read("login")
+        try {
+            legacy == null && rows.read("login-attempt") == null && rows.read("published") == null
+        } finally { legacy?.fill(0) }
     }
 
     private fun readReceived(clear: ByteArray): OmemoReceived {

@@ -489,7 +489,7 @@ internal fun BasstokApp(
                             IconButton(onClick = { model.navigate(Destination.Search) }) { Icon(painterResource(R.drawable.ms_search), localized("Search")) }
                         if (nearbyToday) NearbyNewsMenu(nearby)
                         if (state.destination == Destination.Messages)
-                            IconButton(onClick = openChat) { Icon(painterResource(R.drawable.ms_edit), localized("New message")) }
+                            CommunicationComposeButton(localized("New message"), openChat, Modifier.testTag("messages-compose"))
                     }
                     if (newsScroll != null) MediumFlexibleTopAppBar(title = titleContent, navigationIcon = navigation,
                         actions = actions, scrollBehavior = newsScroll, modifier = Modifier.testTag("news-root-app-bar"))
@@ -629,7 +629,7 @@ internal fun BasstokApp(
 private fun screenTitle(state: AppState): String = when (state.destination) {
     Destination.Basstok -> localized("News")
     Destination.Email -> localized("Email")
-    Destination.Home -> state.selectedContent?.let { contentHeading(it.title, it.body) } ?: localized("Posts")
+    Destination.Home -> state.selectedContent?.let { contentHeading(it.title, it.body) } ?: localized("Stories")
     Destination.Messages -> state.selectedChat?.displayTitle(state.memberId) ?: localized("Messages")
     Destination.Activity -> localized("Activity")
     Destination.Search -> localized("Search")

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+    <configuration>
+        <verify-metadata>true</verify-metadata>
+        <verify-signatures>false</verify-signatures>
+        <trusted-artifacts>
+            <trust group="^(?!org[.]conscrypt$).*$" regex="true" reason="Keep the existing resolution policy for other dependencies"/>
+        </trusted-artifacts>
+    </configuration>
+    <components>
+        <component group="org.conscrypt" name="conscrypt-android" version="2.10.0">
+            <artifact name="conscrypt-android-2.10.0.aar">
+                <sha256 value="ac0f6c1b6ae6625603b8f68bb1dd5b9120115d97f2428e98679bf97c3e520551"/>
+            </artifact>
+            <artifact name="conscrypt-android-2.10.0.module">
+                <sha256 value="54ffc8a24d0ab5ba9f19fec6b3962caa25e500392a5e6b9317aae7d821b85efb"/>
+            </artifact>
+            <artifact name="conscrypt-android-2.10.0.pom">
+                <sha256 value="4acb2df768854c57f02ea5a8d064fcd965a1d4c4226526f9170d5b09fb72fe11"/>
+            </artifact>
+            <artifact name="conscrypt-android-2.10.0-sources.jar">
+                <sha256 value="6ba6bc12339f40c50391cbcf1fc9e6c92c4bda4d282de2e5c75a063c06b701c7"/>
+            </artifact>
+        </component>
+    </components>
+</verification-metadata>

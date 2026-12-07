@@ -6,10 +6,16 @@ import com.basstok.app.api.ApiFailure
 import com.basstok.app.api.BasstokApi
 import com.basstok.app.api.MaximumXmppAppPasswords
 import com.basstok.app.api.XmppAccountEndpoint
+import com.basstok.app.api.XmppAccepted
+import com.basstok.app.api.XmppCredentialStatus
+import com.basstok.app.api.XmppInstallationIdentity
+import com.basstok.app.api.XmppInstallationProposal
 import com.basstok.app.api.XmppRecipient
 import com.basstok.app.api.createXmppAppPassword
 import com.basstok.app.api.revokeXmppAppPassword
+import com.basstok.app.api.xmppAccountEndpoint
 import com.basstok.app.api.xmppAppPasswords
+import com.basstok.app.api.xmppCredentialStatuses
 import com.basstok.app.api.xmppRecipient
 import com.basstok.app.model.DirectRecipientInput
 import com.basstok.app.model.MemberIdentity
@@ -17,15 +23,18 @@ import java.security.SecureRandom
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal class XmppChatSelection(val title: String, val fence: PresentationAuthorityFence, val chat: XmppPrivateChat,
-                                 val conversationId: String? = null)
+                                 val conversationId: String? = null,
+                                 val prepareHistory: (suspend () -> XmppHistoryOutcome?)? = null)
 
 internal class XmppTrustPresentation(
     val localFingerprint: String,
@@ -61,7 +70,16 @@ internal class XmppIdentityChanged : Exception("Secure message identity changed"
 internal class XmppAccessUnavailable : Exception("Secure message access unavailable")
 internal class XmppCredentialSetupUnconfirmed(val hasUnreviewedLogins: Boolean) :
     Exception("Secure message setup unconfirmed")
+internal class XmppInstallationChanged(val selection: XmppCredentialStatus) :
+    Exception("Another secure messaging installation is active") {
+    val fingerprint: String
+        get() = checkNotNull(selection.activeInstallation).identityKey.let { key ->
+            OmemoPublicKey(xmppBytes(key, OmemoPublicKeySize, OmemoPublicKeySize)).fingerprint()
+        }
+}
 internal enum class XmppSendResult { Accepted, AwaitingReceipt, EarlierSubmissionAwaitingReceipt }
+
+private data class XmppRetirementOwner(val origin: String, val owner: MemberIdentity, val jid: String)
 
 /** The signed-in installation and its scoped XMPP credential. */
 internal class XmppInstallation(
@@ -70,12 +88,19 @@ internal class XmppInstallation(
     private val owner: MemberIdentity,
     val endpoint: XmppAccountEndpoint,
     private val connectStream: (XmppAccountEndpoint, CharArray) -> XmppStream,
+    private val retirementScope: CoroutineScope,
+    private val checkRetirementAuthority: suspend () -> Unit,
+    private val revokeDisplacedLogin: suspend BasstokApi.(String) -> Unit,
+    private val makeHistoryProvider: (Context, String, XmppHistoryOwner) -> XmppHistoryKeyProvider,
 ) {
     suspend fun publish() = operate(createIfAbsent = true) { _, _, _ -> Unit }
 
     private val context = context.applicationContext
     private val activeStream = java.util.concurrent.atomic.AtomicReference<XmppStream?>()
     @Volatile private var closed = false
+    val historyOwner get() = XmppHistoryOwner(owner, endpoint.jid)
+    val restoredHistory by lazy { XmppHistoryStore(context, api.baseUrl, historyOwner) }
+    val historyBlockStore by lazy { makeHistoryProvider(context, api.baseUrl, historyOwner) }
 
     fun close() {
         closed = true
@@ -90,42 +115,323 @@ internal class XmppInstallation(
     suspend fun <T> operate(
         retryCredentialSetup: Boolean = false,
         createIfAbsent: Boolean = false,
+        replace: XmppCredentialStatus? = null,
+        unavailableHistory: (suspend (OmemoDeviceStore, XmppWire) -> T)? = null,
         action: suspend (OmemoDeviceStore, XmppWire, OmemoLocalDevice) -> T,
     ): T = withContext(Dispatchers.IO) {
         lock.withLock {
             requireCurrent()
-            val install = installStorage(context, api.baseUrl, owner)
-            val id = synchronized(omemoStoreLock) {
-                install.transact(create = true) { rows ->
-                    val key = "id/${endpoint.jid}"
-                    val existing = rows.read(key)
-                    if (existing != null) {
-                        check(existing.size == 4)
-                        java.nio.ByteBuffer.wrap(existing).int.also { check(it > 0) }
-                    } else {
-                        val allocated = random.nextInt(Int.MAX_VALUE - 1) + 1
-                        rows.write(key, java.nio.ByteBuffer.allocate(4).putInt(allocated).array())
-                        allocated
+            val local = checkNotNull(localDevice(create = true))
+            val store = OmemoDeviceStore(context, local)
+            val bundle = store.bundle(create = true)
+            // An open compose surface can outlive a capability rollout or withdrawal.
+            if (api.xmppAccountEndpoint() != endpoint) throw XmppAccessUnavailable()
+            val credential = if (endpoint.boundDeviceCredentials) {
+                try { boundCredential(store, bundle, retryCredentialSetup, replace) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (failure: Exception) {
+                    if (unavailableHistory == null || replace != null ||
+                        failure !is XmppDeviceUnavailable && failure !is XmppIdentityChanged &&
+                        failure !is XmppCredentialSetupUnconfirmed)
+                        throw failure
+                    val history = store.login() ?: throw failure
+                    return@withLock withWire(history) { unavailableHistory(store, it) }
+                }
+            } else {
+                check(replace == null)
+                if (store.hasBoundSetup()) throw XmppAccessUnavailable()
+                credential(store, retryCredentialSetup)
+            }
+            if (endpoint.boundDeviceCredentials) {
+                try { store.boundRetirement()?.let { scheduleBoundRetirement(store, it) } }
+                catch (_: Exception) { /* The selected credential can proceed while cleanup is unavailable. */ }
+            }
+            withWire(credential) { wire ->
+                if (createIfAbsent) ensurePublished(wire, store.bundle())
+                requireCurrent()
+                action(store, wire, local)
+            }
+        }
+    }
+
+    suspend fun <T> withHistoryDevice(action: suspend (OmemoDeviceStore, XmppLocalLogin) -> T): T =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                requireCurrent()
+                checkRetirementAuthority()
+                if (!endpoint.readableHistoryRecovery || api.xmppAccountEndpoint() != endpoint) throw XmppAccessUnavailable()
+                val local = localDevice(create = false) ?: throw XmppDeviceUnavailable()
+                val store = OmemoDeviceStore(context, local)
+                val login = store.activeBoundLogin() ?: throw XmppDeviceUnavailable()
+                try {
+                    val active = api.xmppCredentialStatuses().singleOrNull {
+                        it.id == login.id && it.activeInstallation == store.bundle().installationIdentity()
                     }
+                    if (active == null) throw XmppDeviceUnavailable()
+                    checkRetirementAuthority()
+                    action(store, login)
+                } finally {
+                    login.password.fill('\u0000')
                 }
             }
-            val local = OmemoLocalDevice(api.baseUrl, owner, endpoint.jid, id)
-            val store = OmemoDeviceStore(context, local)
-            store.bundle(create = true)
-            val credential = credential(store, retryCredentialSetup)
+        }
+
+    suspend fun requireHistoryAuthority() {
+        requireCurrent()
+        checkRetirementAuthority()
+    }
+
+    private fun localDevice(create: Boolean): OmemoLocalDevice? {
+        val install = installStorage(context, api.baseUrl, owner)
+        val id = synchronized(omemoStoreLock) {
+            if (!create && !install.exists()) return null
+            install.transact(create) { rows ->
+                val key = "id/${endpoint.jid}"
+                val existing = rows.read(key)
+                if (existing != null) {
+                    check(existing.size == 4)
+                    java.nio.ByteBuffer.wrap(existing).int.also { check(it > 0) }
+                } else if (create) {
+                    val allocated = random.nextInt(Int.MAX_VALUE - 1) + 1
+                    rows.write(key, java.nio.ByteBuffer.allocate(4).putInt(allocated).array())
+                    allocated
+                } else null
+            }
+        }
+        return id?.let { OmemoLocalDevice(api.baseUrl, owner, endpoint.jid, it) }
+    }
+
+    private suspend fun <T> withWire(login: XmppLocalLogin, action: suspend (XmppWire) -> T): T {
+        try {
+            requireCurrent()
+            return connectStream(endpoint, login.password).use { stream ->
+                activeStream.set(stream)
+                try {
+                    requireCurrent()
+                    action(XmppWire(stream, endpoint.jid))
+                } finally { activeStream.compareAndSet(stream, null) }
+            }
+        } finally { login.password.fill('\u0000') }
+    }
+
+    private suspend fun boundCredential(store: OmemoDeviceStore, local: OmemoBundle, retry: Boolean,
+                                        replace: XmppCredentialStatus?): XmppLocalLogin {
+        val identity = local.installationIdentity()
+        var statuses = api.xmppCredentialStatuses()
+        val initialActive = statuses.singleOrNull { it.activeInstallation != null }
+        if (replace != null && initialActive != replace) throw XmppDeviceUnavailable()
+        val saved = store.activeBoundLogin()
+        if (saved != null) {
             try {
-                requireCurrent()
-                connectStream(endpoint, credential.password).use { stream ->
-                    activeStream.set(stream)
-                    try {
-                        requireCurrent()
-                        val wire = XmppWire(stream, endpoint.jid)
-                        if (createIfAbsent) ensurePublished(wire, store.bundle())
-                        requireCurrent()
-                        action(store, wire, local)
-                    } finally { activeStream.compareAndSet(stream, null) }
+                if (initialActive != null && initialActive.id == saved.id && initialActive.activeInstallation == identity) {
+                    retireLegacyLogin(store, statuses.map { it.id }.toSet())
+                    return saved
                 }
-            } finally { credential.password.fill('\u0000') }
+                if (statuses.any { it.id == saved.id }) throw XmppDeviceUnavailable()
+            } catch (failure: Exception) {
+                saved.password.fill('\u0000')
+                throw failure
+            }
+            saved.password.fill('\u0000')
+        }
+
+        var earlier = store.boundSetup()
+        val pending = store.pendingBoundLogin()
+        if (pending != null) {
+            val setup = checkNotNull(earlier)
+            val selectedPending = initialActive != null && initialActive.id == pending.id &&
+                initialActive.activeInstallation == identity
+            if (selectedPending || setup.allows(initialActive)) {
+                return finishBoundSetup(store, local, setup, pending, statuses)
+            }
+            abandonBoundProposal(store, setup, pending, statuses)
+            statuses = api.xmppCredentialStatuses()
+            earlier = null
+        }
+        val active = statuses.singleOrNull { it.activeInstallation != null }
+        if (replace != null && active != replace) throw XmppDeviceUnavailable()
+        val interrupted = earlier
+        if (interrupted != null && !interrupted.allows(active)) {
+            val unreviewed = statuses.any { it.id !in interrupted.before && it.activeInstallation == null }
+            if (unreviewed) throw XmppCredentialSetupUnconfirmed(true)
+            store.clearUnissuedBoundSetup(interrupted)
+            earlier = null
+        }
+        if (active != null && earlier == null) {
+            val previous = checkNotNull(active.activeInstallation)
+            if (!store.canReplaceFromFreshDevice() || previous.device == identity.device ||
+                previous.identityKey == identity.identityKey) throw XmppDeviceUnavailable()
+            if (replace != active) throw XmppInstallationChanged(active)
+        }
+        val before = statuses.map { it.id }.toSet()
+        if (earlier != null) {
+            check(earlier.proposal.device == identity)
+            val unreviewed = before.any { it !in earlier.before }
+            if (unreviewed || !retry) throw XmppCredentialSetupUnconfirmed(unreviewed)
+        }
+        // Preserve the existing review rule if a pre-binding password request was interrupted.
+        store.loginAttempt()?.let { attempted ->
+            val unreviewed = before.any { it !in attempted }
+            if (unreviewed || !retry) throw XmppCredentialSetupUnconfirmed(unreviewed)
+        }
+        val setup = when {
+            earlier != null -> earlier.copy(before = before, previousBoundId = active?.id)
+            active != null -> XmppBoundSetup(
+                XmppInstallationProposal(identity, checkNotNull(active.activeInstallation)), before, null, active.id,
+            )
+            else -> newBoundSetup(store, identity, before, saved != null)
+        }
+        return issueBoundCredential(store, local, setup)
+    }
+
+    private suspend fun issueBoundCredential(store: OmemoDeviceStore, local: OmemoBundle,
+                                             setup: XmppBoundSetup): XmppLocalLogin {
+        if (setup.before.size >= MaximumXmppAppPasswords) throw XmppAccessUnavailable()
+        requireCurrent()
+        store.recordBoundSetup(setup)
+        val issued = try { api.createXmppAppPassword(setup.proposal) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (failure: Exception) {
+            val current = api.xmppCredentialStatuses()
+            if (current.any { it.id !in setup.before && it.activeInstallation == null })
+                throw XmppCredentialSetupUnconfirmed(true)
+            if (failure is ApiFailure && failure.status == 409 && failure.code == "xmpp_conflict") {
+                store.clearUnissuedBoundSetup(setup)
+                throw XmppDeviceUnavailable()
+            }
+            throw XmppCredentialSetupUnconfirmed(false)
+        }
+        val login = XmppLocalLogin(issued.id, issued.password.toCharArray())
+        try { store.savePendingBoundLogin(setup, login) }
+        catch (failure: Exception) {
+            login.password.fill('\u0000')
+            throw failure
+        }
+        try {
+            return finishBoundSetup(store, local, setup, login, api.xmppCredentialStatuses())
+        } finally { login.password.fill('\u0000') }
+    }
+
+    private suspend fun newBoundSetup(store: OmemoDeviceStore, identity: XmppInstallationIdentity, ids: Set<String>,
+                                      retiredBinding: Boolean): XmppBoundSetup {
+        val legacy = store.login()
+        val previous = if (legacy == null) {
+            identity.takeIf { retiredBinding }
+        } else if (legacy.id in ids) {
+            withWire(legacy) { wire ->
+                val devices = wire.devices(endpoint.jid)
+                if (devices.isEmpty()) null
+                else {
+                    if (devices != listOf(identity.device)) throw XmppDeviceUnavailable()
+                    val key = wire.bundle(endpoint.jid, identity.device)?.identity ?: throw XmppDeviceUnavailable()
+                    if (xmppBase64(key.bytes()) != identity.identityKey) throw XmppIdentityChanged()
+                    identity
+                }
+            }
+        } else {
+            legacy.password.fill('\u0000')
+            // The server checks whether the sealed identity still matches the prior device.
+            identity
+        }
+        return XmppBoundSetup(XmppInstallationProposal(identity, previous), ids, legacy?.id)
+    }
+
+    private fun XmppBoundSetup.allows(selected: XmppCredentialStatus?): Boolean =
+        if (previousBoundId == null) selected == null
+        // A reissued credential for the same public key represents the same installation. The
+        // Engine separately validates the exact credential it captured when it issued the proposal.
+        else selected != null && selected.activeInstallation == proposal.previous
+
+    private suspend fun abandonBoundProposal(store: OmemoDeviceStore, setup: XmppBoundSetup,
+                                              pending: XmppLocalLogin, statuses: List<XmppCredentialStatus>) {
+        pending.password.fill('\u0000')
+        requireCurrent()
+        val known = statuses.singleOrNull { it.id == pending.id }
+        if (known != null) {
+            if (known.activeInstallation != null) throw XmppDeviceUnavailable()
+            // A different confirmed winner prevents this immutable proposal from activating.
+            val winner = statuses.singleOrNull { it.activeInstallation != null } ?: throw XmppDeviceUnavailable()
+            if (setup.allows(winner)) throw XmppDeviceUnavailable()
+            api.revokeXmppAppPassword(pending.id)
+        }
+        store.abandonInactiveBoundSetup(setup, pending.id)
+    }
+
+    private suspend fun finishBoundSetup(store: OmemoDeviceStore, local: OmemoBundle, setup: XmppBoundSetup,
+                                         login: XmppLocalLogin, statuses: List<XmppCredentialStatus>): XmppLocalLogin {
+        val id = login.id
+        val confirmed = try {
+            check(setup.proposal.device == local.installationIdentity())
+            val status = statuses.singleOrNull { it.id == id }
+            if (status?.activeInstallation == setup.proposal.device) statuses else {
+                if (status?.activeInstallation != null || !setup.allows(statuses.singleOrNull { it.activeInstallation != null }))
+                    throw XmppDeviceUnavailable()
+                if (status == null) {
+                    store.clearPendingBoundLogin(setup, id)
+                    throw XmppCredentialSetupUnconfirmed(statuses.any { it.id !in setup.before })
+                }
+                // A successful IQ and a lost IQ receipt use the same independent HTTPS proof.
+                val failure = try {
+                    withWire(login) { it.publishGuardedDevice(local, setup.proposal.previous) }
+                    null
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (problem: Exception) { problem }
+                val refreshed = api.xmppCredentialStatuses()
+                if (refreshed.none { it.id == id && it.activeInstallation == setup.proposal.device }) {
+                    if (refreshed.none { it.id == id }) {
+                        store.clearPendingBoundLogin(setup, id)
+                        throw XmppCredentialSetupUnconfirmed(refreshed.any { it.id !in setup.before })
+                    }
+                    if (failure is XmppDeviceUnavailable || !setup.allows(refreshed.singleOrNull { it.activeInstallation != null }))
+                        throw XmppDeviceUnavailable()
+                    throw XmppCredentialSetupUnconfirmed(false)
+                }
+                refreshed
+            }
+        } finally { login.password.fill('\u0000') }
+        requireCurrent()
+        store.activateBoundLogin(setup, id)
+        retireLegacyLogin(store, confirmed.map { it.id }.toSet())
+        return checkNotNull(store.activeBoundLogin())
+    }
+
+    private suspend fun retireLegacyLogin(store: OmemoDeviceStore, ids: Set<String>) {
+        val id = store.retiringLegacyLogin() ?: return
+        requireCurrent()
+        if (id in ids) {
+            try { api.revokeXmppAppPassword(id) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { return }
+        }
+        store.finishLegacyRetirement(id)
+    }
+
+    private fun scheduleBoundRetirement(store: OmemoDeviceStore, pending: XmppBoundRetirement) {
+        val scope = XmppRetirementOwner(api.baseUrl, owner, endpoint.jid)
+        retirementScope.launch(Dispatchers.IO) {
+            if (!synchronized(retiringOwners) { retiringOwners.add(scope) }) return@launch
+            try {
+                if (store.boundRetirement() != pending) return@launch
+                checkRetirementAuthority()
+                if (api.xmppAccountEndpoint() != endpoint) return@launch
+                val current = api.xmppCredentialStatuses()
+                val selected = XmppCredentialStatus(pending.successorId, pending.successor)
+                if (current.singleOrNull { it.activeInstallation != null } != selected) return@launch
+                if (current.any { it.id == pending.previousId }) {
+                    if (store.boundRetirement() != pending) return@launch
+                    checkRetirementAuthority()
+                    api.revokeDisplacedLogin(pending.previousId)
+                    if (api.xmppCredentialStatuses().any { it.id == pending.previousId }) return@launch
+                }
+                checkRetirementAuthority()
+                store.finishBoundRetirement(pending)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep the sealed intent through failures and lost responses.
+            } finally {
+                synchronized(retiringOwners) { retiringOwners.remove(scope) }
+            }
         }
     }
 
@@ -166,7 +472,8 @@ internal class XmppInstallation(
         val device = local.device.toUInt()
         if (announced.any { it != device }) throw XmppDeviceUnavailable()
         val currentList = if (announced.isEmpty() && endpoint.guardedDeviceEnrollment) {
-            wire.publishFirstDevice(local)
+            if (endpoint.boundDeviceCredentials) throw XmppDeviceUnavailable()
+            wire.publishGuardedDevice(local)
             wire.devices(endpoint.jid).also { xmppRequire(it == listOf(device)) }
         } else announced
         val published = if (device in currentList) wire.bundle(endpoint.jid, device) else null
@@ -187,6 +494,7 @@ internal class XmppInstallation(
     companion object {
         private val random = SecureRandom()
         private val lock = Mutex()
+        private val retiringOwners = mutableSetOf<XmppRetirementOwner>()
 
         private fun installStorage(context: Context, origin: String, owner: MemberIdentity): OmemoStorage {
             val scope = omemoScopeKey(*omemoOwnerScope(origin, owner, "installation"))
@@ -201,15 +509,19 @@ internal class XmppPrivateChat(
     private val api: BasstokApi,
     private val recipient: XmppRecipient,
     private val input: DirectRecipientInput?,
-    private val readAcceptance: suspend BasstokApi.(String, String, XmppEncrypted) -> String?,
+    private val readAcceptance: suspend BasstokApi.(String, String, XmppEncrypted) -> XmppAccepted?,
     private val peerBundle: (XmppWire, String, UInt) -> XmppRemoteBundle?,
+    private val historyChanged: () -> Unit,
 ) {
     private val endpoint get() = installation.endpoint
     fun close() = installation.close()
     private suspend fun requireCurrent() = installation.requireCurrent()
 
-    suspend fun open(retryCredentialSetup: Boolean = false, after: String? = null): XmppChatOpening =
-        operate(retryCredentialSetup, activePeer = input != null) { store, wire, local ->
+    suspend fun open(retryCredentialSetup: Boolean = false, after: String? = null,
+                     replacement: XmppInstallationChanged? = null): XmppChatOpening =
+        operate(retryCredentialSetup, activePeer = input != null, replace = replacement?.selection, unavailableHistory =
+            if (input == null) ({ store, wire -> XmppChatOpening.Ready(readOnlyHistory(store, wire)) }) else null
+        ) { store, wire, local ->
         val peer = findForRead(store, wire)
         if (peer == null) return@operate if (input == null) {
             XmppChatOpening.Ready(readOnlyHistory(store, wire))
@@ -237,7 +549,10 @@ internal class XmppPrivateChat(
         refresh(store, wire, local, peer, XmppTrustLevel.Verified)
     }
 
-    suspend fun refresh(before: String? = null): XmppChatPage = operate(activePeer = input != null) { store, wire, local ->
+    suspend fun refresh(before: String? = null): XmppChatPage = operate(
+        activePeer = input != null,
+        unavailableHistory = if (input == null) ({ store, wire -> readOnlyHistory(store, wire, before) }) else null,
+    ) { store, wire, local ->
         val peer = findForRead(store, wire) ?: return@operate readOnlyHistory(store, wire, before)
         val known = store.peerTrust(peer)
         if (known != null && !known.matches(peer)) throw XmppIdentityChanged()
@@ -266,7 +581,10 @@ internal class XmppPrivateChat(
         if (pending == null) return@operate XmppSendResult.Accepted
         try {
             val receipt = transmit(wire, local, peer, pending.id, pending.value)
-            if (receipt != null) store.confirmSend(peer, pending.id, receipt)
+            if (receipt != null) {
+                val content = XmppEncrypted.single(local.device, peer.device, pending.value)
+                store.confirmSend(peer, pending.id, receipt.id, outgoingHistory(receipt, pending.id, content))
+            }
             if (receipt != null) XmppSendResult.Accepted else XmppSendResult.AwaitingReceipt
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -277,7 +595,7 @@ internal class XmppPrivateChat(
     }
 
     private suspend fun transmit(wire: XmppWire, local: OmemoLocalDevice, peer: OmemoVerifiedPeer,
-                                 origin: String, message: OmemoMessage): String? {
+                                 origin: String, message: OmemoMessage): XmppAccepted? {
         val expected = XmppEncrypted.single(local.device, peer.device, message)
         api.readAcceptance(recipient.jid, origin, expected)?.let { return it }
         requireCurrent()
@@ -294,7 +612,7 @@ internal class XmppPrivateChat(
         store.stagedSend(old)?.let { pending ->
             val content = XmppEncrypted.single(local.device, old.device, pending.value)
             val archive = api.readAcceptance(peer.jid, pending.id, content) ?: throw XmppEarlierDevicePending()
-            store.confirmSend(old, pending.id, archive)
+            store.confirmSend(old, pending.id, archive.id, outgoingHistory(archive, pending.id, content))
         }
     }
 
@@ -335,17 +653,22 @@ internal class XmppPrivateChat(
             val mine = row.from == endpoint.jid
             val control = row.content.ciphertext == null
             if (control && (mine || store.sawControl(peer, row.id))) return@mapNotNull null
-            var clear = if (control) null else store.archivedBody(peer, row.id, row.content, mine)
+            val history = if (control) null else archiveHistory(row)
+            var clear = if (control) null else store.archivedBody(peer, row.id, row.content, mine, history)
+            if (history != null && clear == null) {
+                val recovered = installation.restoredHistory.body(history)
+                if (recovered != null) return@mapNotNull XmppChatLine(row.id, row.at, mine, recovered)
+            }
             if (canReceive && clear == null && !mine && row.content.senderDevice == peer.device.toUInt()) {
                 requireCurrent()
                 val remember = currentLevel == XmppTrustLevel.FirstUse
                 row.content.forDevice(local.device)?.let { body ->
-                    val received = store.receive(peer, row.id, body, rememberOnFirstUse = remember)
+                    val received = store.receive(peer, row.id, body, rememberOnFirstUse = remember, history = history)
                     if (received != null) {
                         clear = received.body
                         try {
                             if (remember) currentLevel = XmppTrustLevel.Remembered
-                            else store.confirmReceive(peer, row.id, retainHistory = true)
+                            else store.confirmReceive(peer, row.id, retainHistory = true, history = history)
                             if (received.heartbeat != null)
                                 canReceive = flushReceivedHeartbeat(store, wire, local, peer)
                         } catch (failure: Exception) {
@@ -378,14 +701,30 @@ internal class XmppPrivateChat(
         val lines = page.items.mapNotNull { row ->
             if (row.content.ciphertext == null) return@mapNotNull null
             val mine = row.from == endpoint.jid
-            val clear = store.archivedBody(recipient.owner, recipient.jid, row.id, row.content, mine)
-            try { XmppChatLine(row.id, row.at, mine, clear?.omemoText()) } finally { clear?.fill(0) }
+            val history = archiveHistory(row)
+            val clear = store.archivedBody(recipient.owner, recipient.jid, row.id, row.content, mine, history)
+            try {
+                XmppChatLine(row.id, row.at, mine, clear?.omemoText() ?: history?.let(installation.restoredHistory::body))
+            } finally { clear?.fill(0) }
         }
         return XmppChatPage(lines, page.continuation, false, XmppTrustLevel.FirstUse, "", canCompose = false)
     }
 
+    private fun archiveHistory(row: XmppArchivedMessage): XmppHistoryCoordinate? =
+        if (endpoint.readableHistoryRecovery) knownHistoryCoordinate(
+            installation.historyOwner, XmppHistoryOwner(recipient.owner, recipient.jid), row,
+        ) else null
+
+    private fun outgoingHistory(receipt: XmppAccepted, origin: String, content: XmppEncrypted): XmppHistoryCoordinate? =
+        receipt.recordedAtMillis?.takeIf { endpoint.readableHistoryRecovery }?.let { stamp ->
+            knownOutgoingHistoryCoordinate(installation.historyOwner, XmppHistoryOwner(recipient.owner, recipient.jid),
+                receipt.id, origin, stamp, content)
+        }
+
     private suspend fun <T> operate(retryCredentialSetup: Boolean = false,
                                     activePeer: Boolean = false,
+                                    replace: XmppCredentialStatus? = null,
+                                    unavailableHistory: (suspend (OmemoDeviceStore, XmppWire) -> T)? = null,
                                     action: suspend (OmemoDeviceStore, XmppWire, OmemoLocalDevice) -> T): T {
         requireCurrent()
         if (activePeer && input != null) {
@@ -395,7 +734,8 @@ internal class XmppPrivateChat(
             }
             if (current.jid != recipient.jid || current.owner != recipient.owner) throw XmppIdentityChanged()
         }
-        return installation.operate(retryCredentialSetup, createIfAbsent = input != null || activePeer, action = action)
+        return installation.operate(retryCredentialSetup, createIfAbsent = input != null || activePeer,
+            replace = replace, unavailableHistory = unavailableHistory, action = action).also { historyChanged() }
     }
 
     private fun findForRead(store: OmemoDeviceStore, wire: XmppWire): OmemoVerifiedPeer? {
@@ -435,6 +775,8 @@ internal class XmppPrivateChat(
 
 private fun OmemoPublicKey.fingerprint() = bytes().drop(1).joinToString("") { "%02x".format(it.toInt() and 0xff) }
     .chunked(8).joinToString(" ")
+
+private fun OmemoBundle.installationIdentity() = XmppInstallationIdentity(device.toUInt(), xmppBase64(identity.bytes()))
 
 private fun OmemoPeerTrust.matches(peer: OmemoVerifiedPeer) = device == peer.device && identity == peer.identity
 private fun OmemoPeerTrust.level() = if (verified) XmppTrustLevel.Verified else XmppTrustLevel.Remembered

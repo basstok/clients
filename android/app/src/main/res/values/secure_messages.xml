@@ -25,9 +25,11 @@
     <string name="secure_chat_retry">Retry encrypted send</string>
     <string name="secure_chat_unavailable">Couldn’t load encrypted messages. Try again.</string>
     <string name="secure_chat_device_unavailable">Encrypted messaging needs one active device per person.</string>
+    <string name="secure_chat_previous_installation">Another installation is active for encrypted messaging.</string>
+    <string name="secure_chat_replace_installation">Replace previous installation</string>
+    <string name="secure_chat_replace_installation_explanation">Replacing the installation below enables encrypted messaging on this device and ends messaging on the previous installation. Messages encrypted for the previous device may remain unreadable here.</string>
     <string name="secure_chat_device_changed">This person’s device changed. Refresh the conversation to review it.</string>
     <string name="secure_chat_cannot_read">This device can’t decrypt this message.</string>
-    <string name="secure_chat_unsupported_android">Encrypted messaging needs Android 12 or later.</string>
     <string name="secure_chat_access_unavailable">Encrypted messaging is unavailable.</string>
     <string name="secure_chat_former_history">To send an encrypted message, start from New message.</string>
     <string name="secure_chat_review_login">Setup was interrupted. Review any new app passwords under Account, Profile, then Connect a chat app. Revoke the interrupted setup password before returning here.</string>

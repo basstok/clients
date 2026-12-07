@@ -2723,7 +2723,7 @@
       "get": {
         "operationId": "readXmppProfile",
         "summary": "Read your private messaging login profile",
-        "description": "Available on the admitted personal founder's canonical HTTPS origin while its private direct TLS XMPP listener is active. Requires the owner's current human session. New chat app passwords support channel-bound SCRAM-SHA-256 over direct TLS. The assigned opaque bare JID remains stable when that Account moves storage. The sent_archive capability indicates an exact owner-local read of committed outgoing ciphertext. The archive_inbox capability indicates the encrypted_direct Messages section and unfiltered, counterpart-scoped MAM forward paging from an exact archive ID. The encrypted section currently requires managed Account storage. The guarded_device_enrollment capability indicates the owner-only XMPP command to conditionally publish a device and its public key bundle together. Responses are no-store.",
+        "description": "Available on the admitted personal founder's canonical HTTPS origin while the verified private direct TLS XMPP listener is active and enabled for that Account. Requires the owner's current human session. New chat app passwords support channel-bound SCRAM-SHA-256 over direct TLS. The assigned opaque bare JID remains stable when that Account moves storage. The sent_archive capability indicates an exact owner-local read of committed outgoing ciphertext. The archive_inbox capability indicates the encrypted_direct Messages section and unfiltered, counterpart-scoped MAM forward paging from an exact archive ID. Managed and customer-owned Accounts with verified archive receipt placement can advertise discovery. Earlier customer-owned Accounts retain scoped history access while discovery awaits verified migration. The guarded_device_enrollment capability indicates the owner-only XMPP command to conditionally publish a device and its public key bundle together. The bound_device_credentials capability indicates exact installation-scoped passwords and authenticated activation readback. The readable_history_recovery capability indicates opaque backup of already authenticated text under a client-held key. Responses are no-store.",
         "security": [{"memberBearer": []}],
         "responses": {
           "200": {"description": "Current messaging profile.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppProfile"}}}},
@@ -2736,7 +2736,7 @@
       "get": {
         "operationId": "listXmppCredentials",
         "summary": "List your current chat app logins",
-        "description": "Requires the owner and private listener conditions of the XMPP profile. Returns only identifiers of the owner's current credentials. Responses are no-store.",
+        "description": "Requires the owner and private listener conditions of the XMPP profile. Returns the owner's current credential identifiers. The selected eligible first-party credential also includes its exact active device ID and public identity key. Pending and displaced credentials can be explicitly revoked by identifier. Responses are no-store.",
         "security": [{"memberBearer": []}],
         "responses": {
           "200": {"description": "Current chat app credential identifiers.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppCredentials"}}}},
@@ -2746,11 +2746,13 @@
       "post": {
         "operationId": "issueXmppCredential",
         "summary": "Issue one scoped chat app login",
-        "description": "Requires the owner and private listener conditions of the XMPP profile. Submit an empty request body. Explicitly issues one independently revocable credential for XMPP. The password appears only in this response. The owner can keep up to eight current logins. Browser presence protection applies. Responses are no-store.",
+        "description": "Requires the owner and private listener conditions of the XMPP profile. An empty body issues an independently revocable app login. A typed first-party proposal binds the new login to its immutable proposed device ID and public identity key. Distinct guarded replacement requires the observed previous device and identity key with a current bound credential at issuance and activation. A pending login authenticates for own public device discovery and its exact guarded publication. That publication activates the credential and disables the displaced bound credential. To keep an existing installation and its current prekeys, specify its exact identity as both device and previous. This requires that the earlier binding is untyped or its credential has been retired. Activation is confirmed by the matching active_installation on the exact authenticated credential identifier. The password appears only in this response. The owner can keep up to eight current credential records and revoke stale records by identifier. Browser presence protection applies. Responses are no-store.",
         "security": [{"memberBearer": []}],
+        "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppCredentialProposal"}}}},
         "responses": {
           "201": {"description": "New chat app password, shown once.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppIssuedCredential"}}}},
-          "409": {"description": "The scoped credential limit has been reached, or a current write must settle."},
+          "400": {"description": "The installation proposal has invalid fields or public identity."},
+          "409": {"description": "The previous installation changed, the scoped credential limit was reached, or a current write must settle."},
           "default": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -2798,6 +2800,82 @@
         "responses": {
           "200": {"description": "The exact encrypted message visible in the sender's archive.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppSent"}}}},
           "404": {"description": "The sent message is not visible or the private messaging profile is unavailable."},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/recovery": {
+      "get": {
+        "operationId": "readXmppRecovery",
+        "summary": "Read your sealed history backup head or one segment",
+        "description": "Requires the current admitted human founder on this Account's canonical HTTPS origin and the private messaging profile. An earlier installation's chat login is unnecessary. Without a cursor, returns the current revision and optional committed head. With a cursor, returns one committed segment and its continuation. Follow all continuations for complete recovery. Cursors are scoped to the exact session, selection and serving process. Read the head again after a stale cursor. Missing or changed bytes fail delivery. Responses are no-store.",
+        "security": [{"memberBearer": []}],
+        "parameters": [
+          {"name": "cursor", "in": "query", "schema": {"$ref": "#/components/schemas/XmppRecoveryCursor"}}
+        ],
+        "responses": {
+          "200": {"description": "Selected head or one committed segment when a cursor was supplied.", "content": {"application/json": {"schema": {"oneOf": [
+            {"$ref": "#/components/schemas/XmppRecoverySelection"}, {"$ref": "#/components/schemas/XmppRecoveryPage"}
+          ]}}}},
+          "400": {"description": "Invalid recovery query or cursor."},
+          "404": {"description": "The current human cannot access this private recovery profile."},
+          "409": {"description": "The cursor is stale or the current operation must settle."},
+          "503": {"description": "The selected storage or committed segment is unavailable."},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "appendXmppRecovery",
+        "summary": "Append one sealed segment of previously authenticated text",
+        "description": "Requires the admitted human and exact active first-party installation ID and XMPP password. Supply the current revision and exact previous head, or omit previous for a first segment in a new epoch. Existing selected history stays readable while an append is pending. Retry an uncertain result with the same request ID, revision and sealed bytes. Once another append has advanced the head, follow the selected chain and match the original request and ciphertext digest. New epochs must wait for any prior retirement. Never send the encryption key. The body limit is 91,136 bytes. Responses are no-store.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRecoveryAppend"}}}},
+        "responses": {
+          "200": {"description": "The confirmed committed head and continuation.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRecoverySelection"}}}},
+          "400": {"description": "Invalid recovery request or noncanonical sealed bytes."},
+          "404": {"description": "The human or exact active installation does not have access."},
+          "409": {"description": "The expected revision, request or selection has changed."},
+          "413": {"description": "The HTTP request body exceeds its bounded size."},
+          "503": {"description": "The storage or result of a mutation is temporarily unavailable."},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/recovery/clear": {
+      "post": {
+        "operationId": "clearXmppRecovery",
+        "summary": "Clear your selected sealed history backup",
+        "description": "Requires the admitted human and exact active first-party installation. Compare the revision and retire the selected generation, closing all its recovery links immediately. Settle outstanding append and retirement work before clearing. Retirement removes current ciphertext through bounded requests. Provider version retention and local key deletion have separate lifecycles.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRecoveryExactLifecycle"}}}},
+        "responses": {
+          "200": {"description": "The current selection and remaining retirement work.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRecoveryLifecycle"}}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/recovery/discard": {
+      "post": {
+        "operationId": "discardXmppRecoveryAppend",
+        "summary": "Discard one exact pending history backup append",
+        "description": "Requires the admitted human and exact active first-party installation. Supply the current revision and pending_request_id from the head response. Only the exact staged request's ciphertext is retired. The selected history remains readable.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRecoveryExactLifecycle"}}}},
+        "responses": {
+          "200": {"description": "The current selection and remaining retirement work.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRecoveryLifecycle"}}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/recovery/retire": {
+      "post": {
+        "operationId": "retireXmppRecoverySegment",
+        "summary": "Retire one segment from a prior history backup",
+        "description": "Requires the admitted human and exact active first-party installation. Supply the current selection revision. Each request reclaims ciphertext from at most one segment of the already inaccessible prior generation. Continue while retirement_pending is true.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRecoveryRetire"}}}},
+        "responses": {
+          "200": {"description": "The current selection and remaining retirement work.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRecoveryLifecycle"}}}},
           "default": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -2890,7 +2968,7 @@
               "minLength": 1,
               "maxLength": 4096
             },
-            "description": "Exact continuation from the same scope and query. Encrypted conversation continuations also bind the current hosted generation."
+            "description": "Exact continuation from the same scope and query. Encrypted conversation continuations also bind the current hosted generation and customer storage enrollment when applicable."
           },
           {
             "name": "limit",
@@ -2935,6 +3013,12 @@
           },
           "404": {
             "description": "The encrypted direct section is unavailable on this Account or listener."
+          },
+          "502": {
+            "description": "The selected encrypted archive inventory or a referenced customer archive head failed verification."
+          },
+          "503": {
+            "description": "Earlier customer storage needs receipt migration and returns encrypted_history_unavailable. The selected archive storage can also be temporarily unavailable."
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -5228,7 +5312,7 @@
         "operationId": "findBasstok",
         "summary": "Open a Basstok by its exact name",
         "security": [],
-        "description": "Exact hostname lookup returns active or incomplete setup status without membership or private profile data.",
+        "description": "Exact hostname lookup returns active or incomplete setup status without membership or private profile data. Unassigned infrastructure names are unavailable for Account creation.",
         "parameters": [
           {
             "name": "hostname",
@@ -7950,8 +8034,8 @@
     "/api/v1/account/storage/resume": {
       "post": {
         "operationId": "resumeAccountStorage",
-        "summary": "Resume the current storage transfer",
-        "description": "Current human Managers only. Uses the already admitted connection; send an empty request body. Does not replace its target or credentials. A transfer already running returns 409; an already completed transfer returns 200. Failed transfers remain paused until their connection can be used again.",
+        "summary": "Resume Account storage maintenance",
+        "description": "Current human Managers only. Uses the already admitted connection with an empty request body and preserves its target and credentials. Resumes an admitted transfer or starts and resumes verification of encrypted conversation history on earlier customer storage. Ordinary Account activity pauses during either operation. A running operation returns 409. A completed operation returns 200. Failed operations remain paused until their required storage access returns.",
         "security": [
           {
             "memberBearer": []
@@ -7959,7 +8043,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The transfer is already complete",
+            "description": "Storage maintenance is already complete",
             "content": {
               "application/json": {
                 "schema": {
@@ -7969,7 +8053,7 @@
             }
           },
           "202": {
-            "description": "Transfer resumed",
+            "description": "Transfer or encrypted history verification admitted",
             "content": {
               "application/json": {
                 "schema": {
@@ -7989,6 +8073,9 @@
           },
           "409": {
             "description": "The storage operation is already running; read storage status."
+          },
+          "502": {
+            "description": "Storage maintenance could not start or its admission could not be confirmed. Read the current storage status and resume the admitted operation."
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -19152,7 +19239,9 @@
           "omemo": {"type": "string", "enum": ["eu.siacs.conversations.axolotl"]},
           "sent_archive": {"type": "boolean", "default": false},
           "archive_inbox": {"type": "boolean", "default": false},
-          "guarded_device_enrollment": {"type": "boolean", "default": false}
+          "guarded_device_enrollment": {"type": "boolean", "default": false},
+          "bound_device_credentials": {"type": "boolean", "default": false},
+          "readable_history_recovery": {"type": "boolean", "default": false}
         }
       },
       "XmppCredentialId": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
@@ -19165,6 +19254,31 @@
           "password": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
         }
       },
+      "XmppInstallationIdentity": {
+        "type": "object",
+        "required": ["device", "identity_key"],
+        "additionalProperties": false,
+        "properties": {
+          "device": {"$ref": "#/components/schemas/XmppDeviceId"},
+          "identity_key": {"type": "string", "pattern": "^[A-Za-z0-9+/]{44}$"}
+        }
+      },
+      "XmppCredentialProposal": {
+        "type": "object",
+        "required": ["installation"],
+        "additionalProperties": false,
+        "properties": {
+          "installation": {
+            "type": "object",
+            "required": ["device"],
+            "additionalProperties": false,
+            "properties": {
+              "device": {"$ref": "#/components/schemas/XmppInstallationIdentity"},
+              "previous": {"$ref": "#/components/schemas/XmppInstallationIdentity"}
+            }
+          }
+        }
+      },
       "XmppCredentials": {
         "type": "object",
         "required": ["items"],
@@ -19173,7 +19287,10 @@
           "type": "object",
           "required": ["id"],
           "additionalProperties": false,
-          "properties": {"id": {"$ref": "#/components/schemas/XmppCredentialId"}}
+          "properties": {
+            "id": {"$ref": "#/components/schemas/XmppCredentialId"},
+            "active_installation": {"$ref": "#/components/schemas/XmppInstallationIdentity"}
+          }
         }}}
       },
       "XmppRecipient": {
@@ -19196,6 +19313,7 @@
           "archive_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "origin_id": {"$ref": "#/components/schemas/XmppOriginId"},
           "to": {"$ref": "#/components/schemas/XmppBareJid"},
+          "recorded_at_ms": {"$ref": "#/components/schemas/XmppRecoveryCoordinate", "description": "UTC milliseconds of the authenticated stored archive row."},
           "content": {
             "type": "object",
             "required": ["sender_device", "initialization_vector", "keys", "ciphertext"],
@@ -19221,6 +19339,82 @@
                 "description": "Null for a legacy OMEMO key transport message without a payload."}
             }
           }
+        }
+      },
+      "XmppRecoveryCoordinate": {"type": "string", "maxLength": 20, "pattern": "^(0|[1-9][0-9]{0,19})$", "description": "A canonical decimal string in UInt64 range."},
+      "XmppRecoveryId": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+      "XmppRecoveryCursor": {"type": "string", "minLength": 166, "maxLength": 204, "pattern": "^[0-9a-f.]+$"},
+      "XmppRecoverySealed": {
+        "type": "string", "contentEncoding": "base64", "minLength": 40, "maxLength": 90112,
+        "description": "Canonical padded standard Base64 of at most 67,584 decoded bytes. The first 12 bytes are the nonce and the last 16 the AES-GCM tag. The encrypted payload contains previously authenticated text only. The bound accommodates the full 65,536-byte UTF-8 text limit plus its original attribution and encoding. Every older committed segment remains accessible by continuation."
+      },
+      "XmppRecoverySelection": {
+        "type": "object", "required": ["revision"], "additionalProperties": false,
+        "properties": {
+          "revision": {"$ref": "#/components/schemas/XmppRecoveryCoordinate"},
+          "epoch": {"$ref": "#/components/schemas/XmppRecoveryId"},
+          "key_id": {"$ref": "#/components/schemas/XmppRecoveryId"},
+          "head": {"$ref": "#/components/schemas/XmppCredentialId"},
+          "ordinal": {"$ref": "#/components/schemas/XmppRecoveryCoordinate"},
+          "cursor": {"$ref": "#/components/schemas/XmppRecoveryCursor"},
+          "pending_request_id": {"$ref": "#/components/schemas/XmppRecoveryId"},
+          "retirement_pending": {"type": "boolean"}
+        },
+        "dependentRequired": {
+          "head": ["epoch", "key_id", "ordinal", "cursor"],
+          "epoch": ["head"], "key_id": ["head"], "ordinal": ["head"], "cursor": ["head"]
+        }
+      },
+      "XmppRecoveryPage": {
+        "type": "object", "additionalProperties": false,
+        "required": ["epoch", "key_id", "id", "ordinal", "request_id", "ciphertext_sha256", "sealed"],
+        "properties": {
+          "epoch": {"$ref": "#/components/schemas/XmppRecoveryId"},
+          "key_id": {"$ref": "#/components/schemas/XmppRecoveryId"},
+          "id": {"$ref": "#/components/schemas/XmppCredentialId"},
+          "ordinal": {"$ref": "#/components/schemas/XmppRecoveryCoordinate"},
+          "previous": {"$ref": "#/components/schemas/XmppCredentialId"},
+          "request_id": {"$ref": "#/components/schemas/XmppRecoveryId"},
+          "ciphertext_sha256": {"$ref": "#/components/schemas/XmppCredentialId", "description": "SHA-256 of the exact decoded sealed bytes."},
+          "sealed": {"$ref": "#/components/schemas/XmppRecoverySealed"},
+          "next_cursor": {"$ref": "#/components/schemas/XmppRecoveryCursor"}
+        },
+        "dependentRequired": {"previous": ["next_cursor"], "next_cursor": ["previous"]}
+      },
+      "XmppRecoveryAppend": {
+        "type": "object", "additionalProperties": false,
+        "required": ["revision", "epoch", "key_id", "request_id", "sealed", "installation"],
+        "properties": {
+          "revision": {"$ref": "#/components/schemas/XmppRecoveryCoordinate"},
+          "epoch": {"$ref": "#/components/schemas/XmppRecoveryId"},
+          "key_id": {"$ref": "#/components/schemas/XmppRecoveryId"},
+          "request_id": {"$ref": "#/components/schemas/XmppRecoveryId"},
+          "previous": {"$ref": "#/components/schemas/XmppCredentialId"},
+          "sealed": {"$ref": "#/components/schemas/XmppRecoverySealed"},
+          "installation": {"$ref": "#/components/schemas/XmppIssuedCredential"}
+        }
+      },
+      "XmppRecoveryExactLifecycle": {
+        "type": "object", "additionalProperties": false, "required": ["revision", "request_id", "installation"],
+        "properties": {
+          "revision": {"$ref": "#/components/schemas/XmppRecoveryCoordinate"},
+          "request_id": {"$ref": "#/components/schemas/XmppRecoveryId"},
+          "installation": {"$ref": "#/components/schemas/XmppIssuedCredential"}
+        }
+      },
+      "XmppRecoveryRetire": {
+        "type": "object", "additionalProperties": false, "required": ["revision", "installation"],
+        "properties": {
+          "revision": {"$ref": "#/components/schemas/XmppRecoveryCoordinate"},
+          "installation": {"$ref": "#/components/schemas/XmppIssuedCredential"}
+        }
+      },
+      "XmppRecoveryLifecycle": {
+        "type": "object", "additionalProperties": false, "required": ["selection", "retirement_pending"],
+        "properties": {
+          "selection": {"$ref": "#/components/schemas/XmppRecoverySelection"},
+          "retirement_pending": {"type": "boolean"},
+          "pending_request_id": {"$ref": "#/components/schemas/XmppRecoveryId"}
         }
       },
       "DirectChatInput": {
@@ -22221,9 +22415,14 @@
               }
             },
             "additionalProperties": false
+          },
+          "encrypted_history": {
+            "type": "string",
+            "enum": ["migration_required", "migrating"],
+            "description": "Present only for an earlier customer-owned enrollment awaiting or undergoing verified archive receipt migration. Resume with the authorized empty-body storage maintenance request."
           }
         },
-        "description": "Target is present for transferring and customer_owned custody. Transfer counters are present only while transferring and report copied data, not a completion percentage. Credentials are never returned.",
+        "description": "Target is present for transferring and customer_owned custody. Transfer counters are present only while transferring and report copied data. Credential fields are never returned.",
         "additionalProperties": false
       },
       "CustomerStorageTarget": {

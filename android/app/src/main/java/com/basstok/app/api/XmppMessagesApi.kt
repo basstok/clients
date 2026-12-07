@@ -9,6 +9,7 @@ import com.basstok.app.model.strictString
 import com.basstok.app.secure.XmppEncrypted
 import com.basstok.app.secure.XmppKey
 import com.basstok.app.secure.XmppMaximumDevices
+import com.basstok.app.secure.historyUnsigned
 import com.basstok.app.secure.isXmppArchiveId
 import org.json.JSONObject
 
@@ -56,8 +57,10 @@ internal suspend fun BasstokApi.xmppRecipient(input: DirectRecipientInput): Xmpp
         data.strictString("display_name")).also { require(validHostedXmppJid(it.jid)) }
 }
 
+internal data class XmppAccepted(val id: String, val recordedAtMillis: Long?)
+
 /** Resolve an exact sender-owned archive coordinate, with a typed ciphertext comparison. */
-internal suspend fun BasstokApi.xmppAccepted(to: String, origin: String, expected: XmppEncrypted): String? {
+internal suspend fun BasstokApi.xmppAccepted(to: String, origin: String, expected: XmppEncrypted): XmppAccepted? {
     require(validHostedXmppJid(to) && origin.length in 1..128)
     val receipt = try {
         request("$XmppAccountPath/sent", auth = true, query = mapOf("to" to to, "origin_id" to origin),
@@ -69,7 +72,7 @@ internal suspend fun BasstokApi.xmppAccepted(to: String, origin: String, expecte
     return verifiedXmppAcceptance(receipt, to, origin, expected)
 }
 
-internal fun verifiedXmppAcceptance(receipt: JSONObject, to: String, origin: String, expected: XmppEncrypted): String {
+internal fun verifiedXmppAcceptance(receipt: JSONObject, to: String, origin: String, expected: XmppEncrypted): XmppAccepted {
     require(receipt.strictString("origin_id") == origin && receipt.strictString("to") == to)
     val content = receipt.getJSONObject("content")
     val keyList = content.getJSONArray("keys")
@@ -80,7 +83,10 @@ internal fun verifiedXmppAcceptance(receipt: JSONObject, to: String, origin: Str
             XmppKey(key.xmppDevice("device"), key.get("prekey") as Boolean, key.strictString("ciphertext"))
         }, if (content.get("ciphertext") == JSONObject.NULL) null else content.strictString("ciphertext"))
     require(received == expected)
-    return receipt.strictString("archive_id").also { require(isXmppArchiveId(it)) }
+    val id = receipt.strictString("archive_id").also { require(isXmppArchiveId(it)) }
+    val recordedAt = if (receipt.has("recorded_at_ms")) historyUnsigned(receipt.strictString("recorded_at_ms"))
+        .also { require(it <= Long.MAX_VALUE.toULong()) }.toLong() else null
+    return XmppAccepted(id, recordedAt)
 }
 
 private fun JSONObject.xmppDevice(field: String): UInt =

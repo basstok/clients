@@ -362,10 +362,7 @@ internal fun PhoneJourney(
 private fun PhoneComposeMenu(choose: (PrivatePhoneHistory) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        FilledIconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes(),
-            modifier = Modifier.testTag("phone-compose")) {
-            Icon(painterResource(R.drawable.ms_edit), localized("New message"))
-        }
+        CommunicationComposeButton(localized("New message"), { open = true }, Modifier.testTag("phone-compose"))
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.comm_new_text)) },
                 leadingIcon = { Icon(painterResource(R.drawable.ms_sms), null) },
