@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en" tools:ignore="MissingTranslation">
+    <string name="chat_app_connect">Connect a chat app</string>
+    <string name="chat_app_description">Use these settings and a separate app password in an XMPP chat app that supports OMEMO.</string>
+    <string name="chat_app_address">XMPP address</string>
+    <string name="chat_app_server">Server %1$s, port %2$d</string>
+    <string name="chat_app_transport">Connection security: direct TLS</string>
+    <string name="chat_app_create">Create app password</string>
+    <string name="chat_app_passwords">App passwords</string>
+    <string name="chat_app_none">No app passwords</string>
+    <string name="chat_app_password">App password</string>
+    <string name="chat_app_password_reference">App password %1$s</string>
+    <string name="chat_app_once">This password is shown once. Paste it into the chat app you chose.</string>
+    <string name="chat_app_once_legacy">This password is shown once. Enter it in the chat app you chose.</string>
+    <string name="chat_app_copy">Copy password</string>
+    <string name="chat_app_copied">Password copied.</string>
+    <string name="chat_app_revoke">Revoke</string>
+    <string name="chat_app_revoke_description">Apps using this password will lose access to Basstok chat.</string>
+    <string name="chat_app_limit">Revoke an app password before creating another.</string>
+    <string name="chat_app_load_error">Couldn’t load chat app settings.</string>
+    <string name="chat_app_create_error">Couldn’t confirm the new password. Check the list before creating another.</string>
+    <string name="chat_app_revoke_error">Couldn’t confirm revocation. Check the list and try again if needed.</string>
+</resources>

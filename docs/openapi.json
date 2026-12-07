@@ -219,6 +219,237 @@
         }
       }
     },
+    "/api/v1/authored-contributions": {
+      "get": {
+        "operationId": "listAuthoredContributionArchives",
+        "description": "Lists immutable personal copies owned by the authenticated Account founder. Continue with next_after even when a page contains no archive identities.",
+        "security": [{"memberBearer": []}],
+        "parameters": [{
+          "name": "after", "in": "query", "required": false, "schema": {"type": "string"}
+        }],
+        "responses": {
+          "200": {
+            "description": "Current founder's archive identifiers",
+            "content": {"application/json": {"schema": {
+              "type": "object", "required": ["items"],
+              "properties": {
+                "items": {"type": "array", "maxItems": 64, "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+                "next_after": {"type": "string"}
+              },
+              "additionalProperties": false
+            }}}
+          },
+          "403": {"description": "Current personal founder session required"}
+        }
+      }
+    },
+    "/api/v1/authored-contributions/{archiveId}": {
+      "parameters": [{
+        "name": "archiveId", "in": "path", "required": true,
+        "schema": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }],
+      "get": {
+        "operationId": "readAuthoredContributionArchive",
+        "security": [{"memberBearer": []}],
+        "responses": {
+          "200": {
+            "description": "Selected immutable authored text and its verified attachment references",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AuthoredContributionArchive"}}}
+          },
+          "403": {"description": "Current personal founder session required"},
+          "404": {"description": "No selected archive for this owner"}
+        }
+      }
+    },
+    "/api/v1/authored-contributions/{archiveId}/attachments/{attachmentId}": {
+      "parameters": [
+        {"name": "archiveId", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+        {"name": "attachmentId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+      ],
+      "get": {
+        "operationId": "readAuthoredContributionAttachment",
+        "description": "Stream the current owner's immutable attachment with independently verified chunks. Supports the standard single byte range and entity-tag conditions.",
+        "security": [{"memberBearer": []}],
+        "parameters": [{"name": "Range", "in": "header", "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "Verified private attachment bytes",
+            "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "206": {"description": "Verified requested byte range",
+            "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}},
+          "403": {"description": "Current personal founder session required"},
+          "404": {"description": "No selected attachment for this archive"},
+          "416": {"description": "The requested byte range is outside the attachment"}
+        }
+      }
+    },
+    "/api/v1/private-chat-histories/authorize-authored-copy": {
+      "post": {
+        "operationId": "authorizeAuthoredContributionCopy",
+        "description": "Issue a one-use five-minute code for an exact Story or Reply and destination personal Account under the current outlet member's own session.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object", "required": ["personal_account_id", "source"],
+            "properties": {
+              "personal_account_id": {"type": "string", "maxLength": 128},
+              "source": {"$ref": "#/components/schemas/AuthoredContributionSelection"}
+            },
+            "additionalProperties": false
+          }}}
+        },
+        "responses": {
+          "200": {
+            "description": "Destination-bound one-use code",
+            "content": {"application/json": {"schema": {
+              "type": "object", "required": ["code"],
+              "properties": {"code": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+              "additionalProperties": false
+            }}}
+          },
+          "403": {"description": "Current admitted human session required"}
+        }
+      }
+    },
+    "/api/v1/private-chat-histories/copy-authored": {
+      "post": {
+        "operationId": "copyAuthoredContribution",
+        "description": "Redeem an outlet-issued code as the current personal Account founder. The server copies the exact source Member's provably authored revision and exclusively referenced attachments with verified upload provenance for that Member. Attachments with missing or different upload provenance remain with the outlet.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object", "required": ["code"],
+            "properties": {"code": {"type": "string", "pattern": "^[0-9a-f]{64}$", "writeOnly": true}},
+            "additionalProperties": false
+          }}}
+        },
+        "responses": {
+          "200": {
+            "description": "Immutable personal revision",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AuthoredContributionArchive"}}}
+          },
+          "403": {"description": "Current authenticated source author and personal founder required"},
+          "404": {"description": "Source revision is unavailable"},
+          "409": {"description": "The current source revision lacks exact original-author proof"}
+        }
+      }
+    },
+    "/api/v1/private-chat-histories/available": {
+      "get": {
+        "operationId": "discoverImportedPrivateConversations",
+        "description": "Read up to 32 original conversations eligible for the exact authenticated outlet Member. Continue with next_after.",
+        "security": [{"memberBearer": []}],
+        "parameters": [{
+          "name": "after", "in": "query", "required": false,
+          "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"}
+        }],
+        "responses": {
+          "200": {
+            "description": "Current outlet Member's eligible source conversations",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ImportedPrivateConversationDiscovery"}}}
+          },
+          "401": {"description": "Current human session required"},
+          "403": {"description": "Current source Member required"},
+          "404": {"description": "Source import unavailable"}
+        }
+      }
+    },
+    "/api/v1/private-chat-histories/authorize-claim": {
+      "post": {
+        "operationId": "authorizeImportedPrivateConversationClaim",
+        "description": "Issue a five-minute one-use claim code under the outlet's current human session for the named destination Account and exact source conversation. Send the code only to the destination Account's Basstok claim endpoint.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["personal_account_id", "source"],
+            "properties": {
+              "personal_account_id": {"type": "string", "maxLength": 128},
+              "source": {
+                "type": "object",
+                "required": ["import_id", "source_sha256", "conversation_id"],
+                "properties": {
+                  "import_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+                  "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                  "conversation_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"}
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }}}
+        },
+        "responses": {
+          "200": {
+            "description": "One-use claim code",
+            "content": {"application/json": {"schema": {
+              "type": "object", "required": ["code"],
+              "properties": {"code": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+              "additionalProperties": false
+            }}}
+          },
+          "403": {"description": "Current source human admission required"},
+          "409": {"description": "Claim code issuance is in progress"}
+        }
+      }
+    },
+    "/api/v1/private-chat-histories/claim": {
+      "post": {
+        "operationId": "claimImportedPrivateConversation",
+        "description": "Redeem one outlet-issued destination-bound code into the authenticated personal Account founder's private read-only history. Both sessions and exact source eligibility are rechecked. Use a fresh code to retry a lost response. The server-readable historical archive is distinct from live end-to-end encrypted transport.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object", "required": ["code"],
+            "properties": {"code": {"type": "string", "pattern": "^[0-9a-f]{64}$", "writeOnly": true}},
+            "additionalProperties": false
+          }}}
+        },
+        "responses": {
+          "200": {
+            "description": "Selected personal read-only Chat",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PrivateChatHistoryPreparation"}}}
+          },
+          "400": {"description": "Invalid source selection"},
+          "401": {"description": "Current human session required"},
+          "403": {"description": "Current source and personal owner sessions required"},
+          "404": {"description": "Source conversation unavailable"},
+          "409": {"description": "Historical evidence changed or another operation is in progress"}
+        }
+      }
+    },
+    "/api/v1/private-chat-histories/disable-outlet-claims": {
+      "post": {
+        "operationId": "disableImportedPrivateConversationClaims",
+        "description": "The outlet's current human Manager withdraws the exact completed import's claim proofs and permanently purges its selected staged Messages, attachments and prior Object Storage versions. Repetition completes interrupted cleanup. Completed owner-private copies and the separately retained original import backup remain accessible to their owners.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["import_id", "source_sha256"],
+            "properties": {
+              "import_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+              "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            },
+            "additionalProperties": false
+          }}}
+        },
+        "responses": {
+          "204": {"description": "Claim access withdrawn and the selected staged generation permanently purged"},
+          "400": {"description": "Invalid source selection"},
+          "401": {"description": "Current human session required"},
+          "403": {"description": "Current outlet Manager authority required"},
+          "404": {"description": "Source import unavailable"},
+          "409": {"description": "Another operation is in progress"}
+        }
+      }
+    },
     "/api/v1/private-chat-histories/prepare": {
       "post": {
         "operationId": "preparePrivateChatHistory",
@@ -1100,6 +1331,130 @@
           },
           "409": {
             "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/mailbox/emails/{email_id}/original": {
+      "parameters": [
+        {
+          "name": "email_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MailboxResourceId"
+          }
+        },
+        {
+          "name": "sequence",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MailboxEmailSequence"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readOwnMailboxEmailOriginal",
+        "summary": "Read the exact received or imported Email original",
+        "description": "The current admitted human Mailbox owner selects this Email by both identity and sequence. Responses use verified payload bytes, private no-store, and standard Range/conditional headers. Nothing is marked read. No other selectors.",
+        "security": [
+          {
+            "memberBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exact verified payload.",
+            "content": {
+              "message/rfc822": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Exact verified byte range.",
+            "content": {
+              "message/rfc822": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/mailbox/emails/{email_id}/attachment": {
+      "parameters": [
+        {
+          "name": "email_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MailboxResourceId"
+          }
+        },
+        {
+          "name": "sequence",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/MailboxEmailSequence"
+          }
+        },
+        {
+          "name": "part",
+          "in": "query",
+          "required": true,
+          "description": "One-based ordinal in this exact Email’s typed attachments.",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "readOwnMailboxEmailAttachment",
+        "summary": "Read one exact Email attachment",
+        "description": "The current admitted human Mailbox owner selects this Email by both identity and sequence. Responses use verified payload bytes, private no-store, and standard Range/conditional headers. Nothing is marked read. No other selectors.",
+        "security": [
+          {
+            "memberBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exact verified payload.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Exact verified byte range.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -2361,6 +2716,72 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
+        }
+      }
+    },
+    "/api/v1/xmpp": {
+      "get": {
+        "operationId": "readXmppProfile",
+        "summary": "Read your private messaging login profile",
+        "description": "Available on the admitted personal founder's canonical HTTPS origin while its private direct TLS XMPP listener is active. Requires the owner's current human session. New chat app passwords support channel-bound SCRAM-SHA-256 over direct TLS. The assigned opaque bare JID remains stable when that Account moves storage. Responses are no-store.",
+        "security": [{"memberBearer": []}],
+        "responses": {
+          "200": {"description": "Current messaging profile.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppProfile"}}}},
+          "404": {"description": "Private messaging login is unavailable."},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/credentials": {
+      "get": {
+        "operationId": "listXmppCredentials",
+        "summary": "List your current chat app logins",
+        "description": "Requires the owner and private listener conditions of the XMPP profile. Returns only identifiers of the owner's current credentials. Responses are no-store.",
+        "security": [{"memberBearer": []}],
+        "responses": {
+          "200": {"description": "Current chat app credential identifiers.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppCredentials"}}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "issueXmppCredential",
+        "summary": "Issue one scoped chat app login",
+        "description": "Requires the owner and private listener conditions of the XMPP profile. Submit an empty request body. Explicitly issues one independently revocable credential for XMPP. The password appears only in this response. The owner can keep up to eight current logins. Browser presence protection applies. Responses are no-store.",
+        "security": [{"memberBearer": []}],
+        "responses": {
+          "201": {"description": "New chat app password, shown once.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppIssuedCredential"}}}},
+          "409": {"description": "The scoped credential limit has been reached, or a current write must settle."},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/credentials/{credentialId}": {
+      "parameters": [{"name": "credentialId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/XmppCredentialId"}}],
+      "delete": {
+        "operationId": "revokeXmppCredential",
+        "summary": "Revoke one chat app login",
+        "description": "Requires the owner and private listener conditions of the XMPP profile. Submit an empty request body. Removes the exact scoped credential from the owner's current set and invalidates its XMPP sessions. An already missing credential succeeds. Browser presence protection applies. Responses are no-store.",
+        "security": [{"memberBearer": []}],
+        "responses": {
+          "204": {"description": "The scoped credential is absent."},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/recipient": {
+      "get": {
+        "operationId": "readXmppRecipient",
+        "summary": "Select the XMPP address of an exact authorized recipient",
+        "description": "Requires the owner and private listener conditions of the XMPP profile. Supply exactly one assigned Basstok email address or full E.164 number. The same authorization and blocking as direct Chat discovery apply. The response contains the current opaque JID and qualified Member identity. Responses are no-store.",
+        "security": [{"memberBearer": []}],
+        "parameters": [
+          {"name": "address", "in": "query", "schema": {"type": "string", "pattern": "^[a-z]{3,12}@basstok\\.com$"}},
+          {"name": "phone_number", "in": "query", "schema": {"type": "string", "pattern": "^\\+[1-9][0-9]{6,14}$"}}
+        ],
+        "responses": {
+          "200": {"description": "Exact authorized messaging recipient.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRecipient"}}}},
+          "404": {"description": "The recipient or private messaging profile is unavailable."},
+          "default": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -4598,7 +5019,10 @@
               "publish-content-v2",
               "publish-chats-v2",
               "asset-attachments-v2",
-              "route-targets-v1"
+              "route-targets-v1",
+              "private-conversation-v1",
+              "private-conversation-messages-v1",
+              "private-conversation-asset-v1"
             ]
           }
         }
@@ -4650,6 +5074,15 @@
                   },
                   {
                     "$ref": "#/components/schemas/HistoricalChatBatch"
+                  },
+                  {
+                    "$ref": "#/components/schemas/HistoricalPrivateConversation"
+                  },
+                  {
+                    "$ref": "#/components/schemas/HistoricalPrivateConversationPage"
+                  },
+                  {
+                    "$ref": "#/components/schemas/HistoricalPrivateConversationAsset"
                   },
                   {
                     "$ref": "#/components/schemas/HistoricalAssetBatch"
@@ -18685,6 +19118,50 @@
           }
         }
       },
+      "XmppBareJid": {"type": "string", "minLength": 66, "maxLength": 318, "pattern": "^[a-f0-9]{64}@[a-z0-9.-]+$"},
+      "XmppProfile": {
+        "type": "object",
+        "required": ["jid", "host", "port", "tls", "omemo"],
+        "additionalProperties": false,
+        "properties": {
+          "jid": {"$ref": "#/components/schemas/XmppBareJid"},
+          "host": {"type": "string", "format": "hostname"},
+          "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+          "tls": {"type": "string", "enum": ["direct"]},
+          "omemo": {"type": "string", "enum": ["eu.siacs.conversations.axolotl"]}
+        }
+      },
+      "XmppCredentialId": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+      "XmppIssuedCredential": {
+        "type": "object",
+        "required": ["id", "password"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"$ref": "#/components/schemas/XmppCredentialId"},
+          "password": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        }
+      },
+      "XmppCredentials": {
+        "type": "object",
+        "required": ["items"],
+        "additionalProperties": false,
+        "properties": {"items": {"type": "array", "maxItems": 8, "items": {
+          "type": "object",
+          "required": ["id"],
+          "additionalProperties": false,
+          "properties": {"id": {"$ref": "#/components/schemas/XmppCredentialId"}}
+        }}}
+      },
+      "XmppRecipient": {
+        "type": "object",
+        "required": ["jid", "identity", "display_name"],
+        "additionalProperties": false,
+        "properties": {
+          "jid": {"$ref": "#/components/schemas/XmppBareJid"},
+          "identity": {"$ref": "#/components/schemas/MemberIdentity"},
+          "display_name": {"type": "string"}
+        }
+      },
       "DirectChatInput": {
         "oneOf": [
           {
@@ -19331,6 +19808,16 @@
           },
           "completed": {
             "type": "boolean"
+          },
+          "private_conversation_generation": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Opaque selection of the source conversation proofs admitted by this import attempt. Proofs require a completed import."
+          },
+          "retired_private_conversation_generation": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Disabled source proof generation with cleanup still pending."
           }
         },
         "additionalProperties": false,
@@ -19630,6 +20117,143 @@
           "additionalProperties": false
         },
         "maxItems": 1024
+      },
+      "AuthoredContributionSelection": {
+        "type": "object",
+        "required": ["story_id"],
+        "properties": {
+          "story_id": {"type": "string", "maxLength": 256},
+          "reply_id": {"type": "string", "maxLength": 256}
+        },
+        "additionalProperties": false
+      },
+      "AuthoredContributionArchive": {
+        "type": "object",
+        "required": ["id", "authority", "owner", "source", "body", "attachments"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "authority": {"$ref": "#/components/schemas/MemberIdentity"},
+          "owner": {"$ref": "#/components/schemas/MemberIdentity"},
+          "source": {"$ref": "#/components/schemas/AuthoredContributionSelection"},
+          "title": {"type": "string"},
+          "cover_line": {"type": "string"},
+          "body": {"type": "string"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"},
+          "attachments": {"type": "array", "items": {
+            "type": "object", "required": ["id", "name", "media_type", "size", "sha256"],
+            "properties": {
+              "id": {"type": "string", "format": "uuid"},
+              "name": {"type": "string"},
+              "media_type": {"type": "string"},
+              "size": {"type": "integer", "minimum": 0, "maximum": 68719476736},
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "integrity_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            },
+            "additionalProperties": false
+          }}
+        },
+        "additionalProperties": false
+      },
+      "ImportedPrivateConversationDiscovery": {
+        "type": "object",
+        "required": ["import_id", "source_sha256", "items"],
+        "properties": {
+          "import_id": {"type": "string"},
+          "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "items": {"type": "array", "maxItems": 32, "items": {
+            "type": "object", "required": ["conversation_id", "message_count"],
+            "properties": {
+              "conversation_id": {"type": "string"},
+              "title": {"type": "string"},
+              "message_count": {"type": "integer", "minimum": 1}
+            },
+            "additionalProperties": false
+          }},
+          "next_after": {"type": "string"}
+        },
+        "additionalProperties": false
+      },
+      "HistoricalPrivateConversationAsset": {
+        "type": "object",
+        "required": ["attachment", "payload_base64"],
+        "properties": {
+          "attachment": {
+            "type": "object",
+            "required": ["id", "name", "media_type", "size", "sha256", "conversation_id", "message_id"],
+            "properties": {
+              "id": {"type": "string", "format": "uuid"},
+              "name": {"type": "string", "minLength": 1, "maxLength": 1024},
+              "media_type": {"type": "string", "maxLength": 256},
+              "size": {"type": "integer", "minimum": 0, "maximum": 8388608},
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "conversation_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+              "message_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"}
+            },
+            "additionalProperties": false
+          },
+          "payload_base64": {"type": "string", "contentEncoding": "base64"}
+        },
+        "additionalProperties": false
+      },
+      "HistoricalPrivateConversationPage": {
+        "type": "object",
+        "required": ["source_id", "first", "messages"],
+        "properties": {
+          "source_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+          "first": {"type": "integer", "minimum": 0, "multipleOf": 16},
+          "messages": {"type": "array", "minItems": 1, "maxItems": 16, "items": {
+            "type": "object", "required": ["id", "body", "assets"],
+            "not": {"required": ["member_id", "observed_source_name"]},
+            "properties": {
+              "id": {"type": "string", "maxLength": 256},
+              "member_id": {"type": "string", "maxLength": 256},
+              "observed_source_name": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Immutable attribution observed on the source Message. This conveys no Member rights."},
+              "body": {"type": "string", "maxLength": 65536},
+              "created_at": {"type": "string", "format": "date-time"},
+              "assets": {"type": "array", "maxItems": 32, "items": {"$ref": "#/components/schemas/CanonicalReference"}}
+            },
+            "additionalProperties": false
+          }}
+        },
+        "additionalProperties": false
+      },
+      "HistoricalPrivateConversation": {
+        "type": "object",
+        "required": ["source_id", "member_ids", "member_labels", "message_ids"],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "member_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {"type": "string", "maxLength": 256}
+          },
+          "member_labels": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {"type": "string", "maxLength": 256},
+            "description": "Source display labels in the same order as member_ids. An empty label preserves unknown attribution."
+          },
+          "message_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32768,
+            "uniqueItems": true,
+            "items": {"type": "string", "maxLength": 256}
+          }
+        },
+        "additionalProperties": false,
+        "description": "An immutable private source unit of at most 1 MiB, sent after Stories and attachments and before routing. Stage private assets first, then one source unit followed by its exact ordered Message pages. Keep sorted Member IDs derived from source visibility and each original conversation's Message IDs in source order. The units do not publish an outlet Chat."
       },
       "HistoricalChatBatch": {
         "type": "array",

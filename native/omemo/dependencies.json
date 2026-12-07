@@ -1,0 +1,10 @@
+{
+  "picomemo": {
+    "version": "1.3.1",
+    "commit": "835d8277108b96c691fb6a992512f37315cb52d7",
+    "url": "https://codeload.github.com/mierenhoop/picomemo/tar.gz/835d8277108b96c691fb6a992512f37315cb52d7",
+    "sha256": "7b1519bb1edfd6a86d6595f6357270b6999a0393cafdb63d76257beb95647301",
+    "patch": "patches/platform-and-failure-handling.patch",
+    "patch_sha256": "9fc71dbcf2ae7571bc0912990f74a51dc8b5f175682d7fafd851c9a0cd12c803"
+  }
+}

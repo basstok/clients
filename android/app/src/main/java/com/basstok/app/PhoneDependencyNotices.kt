@@ -19,8 +19,10 @@ internal fun PhoneDependencyNotices(close: () -> Unit) {
     val context = LocalContext.current
     val text by produceState("") {
         value = withContext(Dispatchers.IO) {
-            listOf("NOTICE", "baresip-LICENSE", "re-LICENSE", "openssl-LICENSE", "material-symbols-LICENSE").joinToString("\n\n") { name ->
-                context.assets.open("phone-notices/$name.txt").bufferedReader().use { it.readText() }
+            listOf("phone-notices/NOTICE", "phone-notices/baresip-LICENSE", "phone-notices/re-LICENSE",
+                "phone-notices/openssl-LICENSE", "phone-notices/material-symbols-LICENSE",
+                "omemo-notices/Picomemo-LICENSE", "omemo-notices/HACL-LICENSE").joinToString("\n\n") { name ->
+                context.assets.open("$name.txt").bufferedReader().use { it.readText() }
             }
         }
     }

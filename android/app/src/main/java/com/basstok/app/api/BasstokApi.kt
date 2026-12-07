@@ -1395,7 +1395,7 @@ class BasstokApi(
     ): OpenedConnection {
         val connection = URI(BasstokEndpoint.url(baseUrl, path, query)).toURL().openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = false
-        if (path == "/api/v1/account/statistics") {
+        if (path == "/api/v1/account/statistics" || path == XmppAccountPath || path.startsWith("$XmppAccountPath/")) {
             connection.useCaches = false
             connection.setRequestProperty("Cache-Control", "no-store")
         }

@@ -1,0 +1,165 @@
+--- a/gen/omemo0.c
++++ b/gen/omemo0.c
+@@ -16,8 +16,10 @@
+  * PERFORMANCE OF THIS SOFTWARE.
+  */
+ 
+-#if defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__) || \
+-    defined(__OpenBSD__) || defined(__NetBSD__) || defined(__EMSCRIPTEN__)
++#if !defined(OMEMO_EXTERNAL_RANDOM) && ( \
++    (defined(__linux__) && (!defined(__ANDROID__) || __ANDROID_API__ >= 28)) || \
++    defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || \
++    defined(__NetBSD__) || defined(__EMSCRIPTEN__))
+ #define HAVE_GETENTROPY
+ #include <unistd.h>
+ #if defined(__APPLE__)
+@@ -216,6 +218,8 @@
+       return true;
+     fields[id].v = v;
+     if (type == PB_LEN) {
++      if ((size_t)(e - s) < v)
++        return true;
+       fields[id].p = s;
+       s += fields[id].v;
+     }
+@@ -246,6 +250,8 @@
+     if (id == fieldid)
+       field->v = v;
+     if (type == PB_LEN) {
++      if ((size_t)(e - s) < v)
++        return true;
+       if (id == fieldid)
+         field->p = s;
+       s += v;
+@@ -549,8 +555,10 @@
+   msg->n += FormatMessageHeader(
+       msg->p + msg->n, session->state.ns, session->state.pn,
+       session->state.dhs.pub, keyn + GetPad(keyn));
+-  msg->n +=
+-      Encrypt(msg->p + msg->n, key, keyn, kdfout->cipher, kdfout->iv);
++  const int encrypted = Encrypt(msg->p + msg->n, key, keyn, kdfout->cipher, kdfout->iv);
++  if (encrypted < 0)
++    return encrypted;
++  msg->n += (size_t)encrypted;
+ 
+   TRY(GetMac(msg->p + msg->n, session->identity,
+              session->remoteidentity, kdfout->mac, msg->p, msg->n));
+@@ -793,7 +801,7 @@
+       return OMEMO0_EKEYGONE;
+     uint64_t nskips =
+         shouldstep
+-            ? GetAmountSkipped(session->state.nr, headerpn) + headern
++            ? (uint64_t)GetAmountSkipped(session->state.nr, headerpn) + headern
+             : GetAmountSkipped(session->state.nr, headern);
+     if (shouldstep) {
+       TRY(SkipMessageKeys(session, headerpn, nskips));
+--- a/gen/omemo2.c
++++ b/gen/omemo2.c
+@@ -16,8 +16,10 @@
+  * PERFORMANCE OF THIS SOFTWARE.
+  */
+ 
+-#if defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__) || \
+-    defined(__OpenBSD__) || defined(__NetBSD__) || defined(__EMSCRIPTEN__)
++#if !defined(OMEMO_EXTERNAL_RANDOM) && ( \
++    (defined(__linux__) && (!defined(__ANDROID__) || __ANDROID_API__ >= 28)) || \
++    defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || \
++    defined(__NetBSD__) || defined(__EMSCRIPTEN__))
+ #define HAVE_GETENTROPY
+ #include <unistd.h>
+ #if defined(__APPLE__)
+@@ -213,6 +215,8 @@
+       return true;
+     fields[id].v = v;
+     if (type == PB_LEN) {
++      if ((size_t)(e - s) < v)
++        return true;
+       fields[id].p = s;
+       s += fields[id].v;
+     }
+@@ -243,6 +247,8 @@
+     if (id == fieldid)
+       field->v = v;
+     if (type == PB_LEN) {
++      if ((size_t)(e - s) < v)
++        return true;
+       if (id == fieldid)
+         field->p = s;
+       s += v;
+@@ -531,8 +537,10 @@
+   msg->n += FormatMessageHeader(
+       msg->p + msg->n, session->state.ns, session->state.pn,
+       session->state.dhs.pub, keyn + GetPad(keyn));
+-  msg->n +=
+-      Encrypt(msg->p + msg->n, key, keyn, kdfout->cipher, kdfout->iv);
++  const int encrypted = Encrypt(msg->p + msg->n, key, keyn, kdfout->cipher, kdfout->iv);
++  if (encrypted < 0)
++    return encrypted;
++  msg->n += (size_t)encrypted;
+   msg->p[19] = msg->n - 20;
+   TRY(GetMac(msg->p + 2, session->identity, session->remoteidentity,
+              kdfout->mac, msg->p + 20, msg->n - 20));
+@@ -781,7 +789,7 @@
+       return OMEMO2_EKEYGONE;
+     uint64_t nskips =
+         shouldstep
+-            ? GetAmountSkipped(session->state.nr, headerpn) + headern
++            ? (uint64_t)GetAmountSkipped(session->state.nr, headerpn) + headern
+             : GetAmountSkipped(session->state.nr, headern);
+     if (shouldstep) {
+       TRY(SkipMessageKeys(session, headerpn, nskips));
+--- a/omemo.c
++++ b/omemo.c
+@@ -16,8 +16,10 @@
+  * PERFORMANCE OF THIS SOFTWARE.
+  */
+ 
+-#if defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__) || \
+-    defined(__OpenBSD__) || defined(__NetBSD__) || defined(__EMSCRIPTEN__)
++#if !defined(OMEMO_EXTERNAL_RANDOM) && ( \
++    (defined(__linux__) && (!defined(__ANDROID__) || __ANDROID_API__ >= 28)) || \
++    defined(__APPLE__) || defined(__FreeBSD__) || defined(__OpenBSD__) || \
++    defined(__NetBSD__) || defined(__EMSCRIPTEN__))
+ #define HAVE_GETENTROPY
+ #include <unistd.h>
+ #if defined(__APPLE__)
+@@ -241,6 +243,8 @@
+       return true;
+     fields[id].v = v;
+     if (type == PB_LEN) {
++      if ((size_t)(e - s) < v)
++        return true;
+       fields[id].p = s;
+       s += fields[id].v;
+     }
+@@ -271,6 +275,8 @@
+     if (id == fieldid)
+       field->v = v;
+     if (type == PB_LEN) {
++      if ((size_t)(e - s) < v)
++        return true;
+       if (id == fieldid)
+         field->p = s;
+       s += v;
+@@ -618,8 +624,10 @@
+   msg->n += FormatMessageHeader(
+       msg->p + msg->n, session->state.ns, session->state.pn,
+       session->state.dhs.pub, keyn + GetPad(keyn));
+-  msg->n +=
+-      Encrypt(msg->p + msg->n, key, keyn, kdfout->cipher, kdfout->iv);
++  const int encrypted = Encrypt(msg->p + msg->n, key, keyn, kdfout->cipher, kdfout->iv);
++  if (encrypted < 0)
++    return encrypted;
++  msg->n += (size_t)encrypted;
+ #ifdef OMEMO2
+   msg->p[19] = msg->n - 20;
+   TRY(GetMac(msg->p + 2, session->identity, session->remoteidentity,
+@@ -893,7 +901,7 @@
+       return OMEMO_EKEYGONE;
+     uint64_t nskips =
+         shouldstep
+-            ? GetAmountSkipped(session->state.nr, headerpn) + headern
++            ? (uint64_t)GetAmountSkipped(session->state.nr, headerpn) + headern
+             : GetAmountSkipped(session->state.nr, headern);
+     if (shouldstep) {
+       TRY(SkipMessageKeys(session, headerpn, nskips));

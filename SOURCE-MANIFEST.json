@@ -21,14 +21,24 @@
       "sha256": "c353760e9e7c73c05dcb54b851b0e5ccbe5d5e8d930de0e74a91a87fc0ab3695"
     },
     "android/app/proguard-rules.pro": {
-      "bytes": 142,
+      "bytes": 196,
       "executable": false,
-      "sha256": "0b680662c62290bd34a7e2d5f772680be5e9d1119b38a59a5218fece2687d5ff"
+      "sha256": "9441e87412bcffe75762f599230b06e010bdaa0cf03fffcbb5fd77d94abbd3ae"
     },
     "android/app/src/main/AndroidManifest.xml": {
       "bytes": 5273,
       "executable": false,
       "sha256": "acfe859332cf1b1d3e8036c96146affe59ca0da24cedb808c0b3deb75ae95df6"
+    },
+    "android/app/src/main/assets/omemo-notices/HACL-LICENSE.txt": {
+      "bytes": 1210,
+      "executable": false,
+      "sha256": "ea9159eb3c89fa6f61896988398abb88f0f6c9b4440fe7f09929126164c4b74f"
+    },
+    "android/app/src/main/assets/omemo-notices/Picomemo-LICENSE.txt": {
+      "bytes": 737,
+      "executable": false,
+      "sha256": "6927842639b360071cc6d24fb4b72351dc05e396ac8c549268a22337afd6acdc"
     },
     "android/app/src/main/assets/phone-notices/NOTICE.txt": {
       "bytes": 933,
@@ -56,14 +66,24 @@
       "sha256": "76b5c9a0aa85ac72a6d5d2e2998f5ea4462ff633e585e59a749c7f9d506c0b76"
     },
     "android/app/src/main/cpp/CMakeLists.txt": {
-      "bytes": 1424,
+      "bytes": 1898,
       "executable": false,
-      "sha256": "1ac2924abfcaf9a01f32f8a037552350c23798b72ce29661780ffb86965dcdb4"
+      "sha256": "9faf5004adb99da75bf1e85721027bb854d8c8832ecd7b61e29bb0e00dc7095c"
+    },
+    "android/app/src/main/cpp/omemo_jni.c": {
+      "bytes": 8169,
+      "executable": false,
+      "sha256": "89d37793295c80951532bec9aaf1cfa8c5807863382b3bede7a95cc3d950902c"
     },
     "android/app/src/main/cpp/phone_jni.c": {
       "bytes": 4609,
       "executable": false,
       "sha256": "0016d651db483a2f18d1399211a57f87b8ab89517b407189ed8e878525e77187"
+    },
+    "android/app/src/main/java/com/basstok/app/AccountChatApp.kt": {
+      "bytes": 14333,
+      "executable": false,
+      "sha256": "4380929446f7f7103ce5e1ad7e99677d18f76a649cbc74e8c40e65bf647648ff"
     },
     "android/app/src/main/java/com/basstok/app/AccountMailOAuth.kt": {
       "bytes": 4349,
@@ -266,9 +286,9 @@
       "sha256": "edbd49a02cbfe169d5e968849f420fbbbca405fa2bec7c98ac80a4deaed72d01"
     },
     "android/app/src/main/java/com/basstok/app/NativeAccountPage.kt": {
-      "bytes": 22382,
+      "bytes": 23096,
       "executable": false,
-      "sha256": "48da04e369e1178a0dede08be17131d0e2a504ca67995ee83fe0f7b52055377e"
+      "sha256": "ee89a20e93230f6d44b7fad046919b3fec5a4b689fce4bf64ca03cbf0f93b8f5"
     },
     "android/app/src/main/java/com/basstok/app/NativeAdaptive.kt": {
       "bytes": 3100,
@@ -371,9 +391,9 @@
       "sha256": "8d654952485a27db9ee1cd4b45b23dc84943d8e40dddb77674b43ad7f2f57795"
     },
     "android/app/src/main/java/com/basstok/app/PhoneDependencyNotices.kt": {
-      "bytes": 1340,
+      "bytes": 1492,
       "executable": false,
-      "sha256": "79c6985d507b19a97a03e78f75d0648dfb56f14182685c82a65dc3294e5e839e"
+      "sha256": "6ef6360345982d3798e668d0b7bbb8cc94bc35f434ad0b89f6d55a1e2ef77131"
     },
     "android/app/src/main/java/com/basstok/app/PhoneEndpoint.kt": {
       "bytes": 3112,
@@ -446,9 +466,9 @@
       "sha256": "2b0249b47740f82faa856fa495ce0b9a7801ba0178dcbd7764206f4d3d215a01"
     },
     "android/app/src/main/java/com/basstok/app/api/BasstokApi.kt": {
-      "bytes": 89256,
+      "bytes": 89323,
       "executable": false,
-      "sha256": "8c83b284f075f2373ced118b6594d5f187963f2d57d2c369a566cd51f1898495"
+      "sha256": "fd0e81bf2fac49f07920256ea93cc77c09c88fb7f00441fee82c89415b065804"
     },
     "android/app/src/main/java/com/basstok/app/api/BasstokEndpoint.kt": {
       "bytes": 3399,
@@ -474,6 +494,11 @@
       "bytes": 4673,
       "executable": false,
       "sha256": "ad51d4595fc8ba9325928aa8b058bff718da3ca871a501b2113970ccd46fba23"
+    },
+    "android/app/src/main/java/com/basstok/app/api/XmppAccountApi.kt": {
+      "bytes": 3021,
+      "executable": false,
+      "sha256": "c693b9545af9061c87c5f1c1cb90209f2488dc39e2c1be7897eb8025e279984a"
     },
     "android/app/src/main/java/com/basstok/app/model/AccountPhone.kt": {
       "bytes": 2016,
@@ -569,6 +594,21 @@
       "bytes": 1741,
       "executable": false,
       "sha256": "b7382b8519720fd91525451a0c4d4c5dfd24f00ef5e538f4267ab813fb3551c1"
+    },
+    "android/app/src/main/java/com/basstok/app/secure/OmemoDeviceStore.kt": {
+      "bytes": 11264,
+      "executable": false,
+      "sha256": "84116ac73d80a09b9d57c859c00bacb627fc85461c535838635bfe7d78dc17ed"
+    },
+    "android/app/src/main/java/com/basstok/app/secure/OmemoNative.kt": {
+      "bytes": 4064,
+      "executable": false,
+      "sha256": "c747943400e512254a499461a4b2370e821ec4d9363cf8ecbf749d51151124cc"
+    },
+    "android/app/src/main/java/com/basstok/app/secure/OmemoStorage.kt": {
+      "bytes": 5526,
+      "executable": false,
+      "sha256": "cbe06d17ac26ac2db96f4df4834909751c1d1f64ecdb399c577c883cd91a5613"
     },
     "android/app/src/main/java/com/basstok/app/session/ClientSettings.kt": {
       "bytes": 17509,
@@ -985,6 +1025,11 @@
       "executable": false,
       "sha256": "b4dbec56453718388e93a5c916eba5121031bd7a3666b6635d0a273a79a87dc5"
     },
+    "android/app/src/main/res/values-de/chat_app_strings.xml": {
+      "bytes": 1897,
+      "executable": false,
+      "sha256": "b4028c2210a0c9774ac92721b3c6e0c910771c22b0883f5facde8c33fa9df7c7"
+    },
     "android/app/src/main/res/values-de/communication_strings.xml": {
       "bytes": 5513,
       "executable": false,
@@ -1009,6 +1054,11 @@
       "bytes": 2865,
       "executable": false,
       "sha256": "2c5166f7d2f44d4f7e762042d100df43447f0be8b7d6b7fee215c8c52923f594"
+    },
+    "android/app/src/main/res/values-es/chat_app_strings.xml": {
+      "bytes": 1937,
+      "executable": false,
+      "sha256": "924a2ad54245aa6762efb7739d55b64c551677981d228a70611c3af29c5b4e7f"
     },
     "android/app/src/main/res/values-es/communication_strings.xml": {
       "bytes": 5424,
@@ -1079,6 +1129,11 @@
       "bytes": 2829,
       "executable": false,
       "sha256": "30728a900006dc49baa0b7d7d6f417663f1d64ccb517ec55a14a0377484319f0"
+    },
+    "android/app/src/main/res/values/chat_app_strings.xml": {
+      "bytes": 1813,
+      "executable": false,
+      "sha256": "26d4b76b57ab00f685477ba663c94fbe8e6acca7692f34056c994ebbffa2ec8b"
     },
     "android/app/src/main/res/values/communication_strings.xml": {
       "bytes": 5124,
@@ -2446,9 +2501,9 @@
       "sha256": "3e5cf8e22b38cf23ebabfe3bf6879cc6f9f1858e4d412d04fd79c5e56af90ca2"
     },
     "docs/openapi.json": {
-      "bytes": 1418444,
+      "bytes": 1447567,
       "executable": false,
-      "sha256": "0783f02cb27912e0d226be9a0fc9edcd1a90a97ca165224c5fd92c75db3e2315"
+      "sha256": "44288b8794ec003579a171500dcd1e9043515407f8a1228e0ca7a3417b8f696e"
     },
     "native/numbering/CMakeLists.txt": {
       "bytes": 9566,
@@ -2489,6 +2544,31 @@
       "bytes": 2110,
       "executable": false,
       "sha256": "470fd6bf8d544d541df3776c7f1001aa3d6bc2d3eeaa3dfd49530db26bc2ccc9"
+    },
+    "native/omemo/CMakeLists.txt": {
+      "bytes": 1672,
+      "executable": false,
+      "sha256": "8cc366e6000a1e254017233f0096aea3923f5687512bd6ee1f01c8df3130a129"
+    },
+    "native/omemo/dependencies.json": {
+      "bytes": 445,
+      "executable": false,
+      "sha256": "3caac4caee4c1679b146ffa2ea31718a32f83e1b726da25f7aa1b7d211f4eaba"
+    },
+    "native/omemo/legacy.c": {
+      "bytes": 10824,
+      "executable": false,
+      "sha256": "86025b6b7c290fd462e29090fc10c96db2afce688791ced7ce32d09f9c9dc1ac"
+    },
+    "native/omemo/legacy.h": {
+      "bytes": 2480,
+      "executable": false,
+      "sha256": "1162b5c32176c9b9bdcde85b2e935bc9f5cff6094adf588918b0f4deda469f0a"
+    },
+    "native/omemo/patches/platform-and-failure-handling.patch": {
+      "bytes": 5767,
+      "executable": false,
+      "sha256": "9fc71dbcf2ae7571bc0912990f74a51dc8b5f175682d7fafd851c9a0cd12c803"
     },
     "native/phone/CMakeLists.txt": {
       "bytes": 3317,
@@ -2532,6 +2612,6 @@
     }
   },
   "schema": 1,
-  "source_sha256": "c2de645bc6364d6816db52958a5afa684e33e111501d99bb9e2631b0d2d8f56b",
+  "source_sha256": "336d1c93ae165d54184e68c122d0093927818a9cd1619a11464075e2ebbab3b0",
   "status": "licensed"
 }

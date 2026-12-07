@@ -21,8 +21,17 @@ phone_import(baresip build/baresip/libbaresip.a)
 phone_import(re build/re/libre.a)
 phone_import(ssl openssl/lib/libssl.a)
 phone_import(crypto openssl/lib/libcrypto.a)
+set_target_properties(crypto PROPERTIES
+  INTERFACE_INCLUDE_DIRECTORIES "${phone_root}/openssl/include")
 add_library(basstok_phone SHARED phone_jni.c)
 target_include_directories(basstok_phone PRIVATE "${BASSTOK_ROOT}/native/phone")
 target_compile_options(basstok_phone PRIVATE -Wall -Wextra -Werror)
 target_link_options(basstok_phone PRIVATE -Wl,--no-undefined -Wl,-z,max-page-size=16384)
 target_link_libraries(basstok_phone PRIVATE phone_endpoint baresip re ssl crypto OpenSLES android log z m dl)
+
+add_subdirectory("${BASSTOK_ROOT}/native/omemo" omemo)
+add_library(basstok_omemo_jni SHARED omemo_jni.c)
+target_compile_options(basstok_omemo_jni PRIVATE -Wall -Wextra -Werror)
+target_link_options(basstok_omemo_jni PRIVATE -Wl,--no-undefined -Wl,-z,max-page-size=16384
+  -Wl,--exclude-libs,ALL)
+target_link_libraries(basstok_omemo_jni PRIVATE basstok_omemo crypto dl)

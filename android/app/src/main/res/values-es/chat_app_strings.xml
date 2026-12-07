@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_app_connect">Conectar una app de chat</string>
+    <string name="chat_app_description">Usa estos ajustes y una contraseña de aplicación separada en una app de chat XMPP compatible con OMEMO.</string>
+    <string name="chat_app_address">Dirección XMPP</string>
+    <string name="chat_app_server">Servidor %1$s, puerto %2$d</string>
+    <string name="chat_app_transport">Seguridad de la conexión: TLS directo</string>
+    <string name="chat_app_create">Crear contraseña de aplicación</string>
+    <string name="chat_app_passwords">Contraseñas de aplicación</string>
+    <string name="chat_app_none">Sin contraseñas de aplicación</string>
+    <string name="chat_app_password">Contraseña de aplicación</string>
+    <string name="chat_app_password_reference">Contraseña de aplicación %1$s</string>
+    <string name="chat_app_once">Esta contraseña se muestra una sola vez. Pégala en la app de chat que elegiste.</string>
+    <string name="chat_app_once_legacy">Esta contraseña se muestra una sola vez. Escríbela en la app de chat que elegiste.</string>
+    <string name="chat_app_copy">Copiar contraseña</string>
+    <string name="chat_app_copied">Contraseña copiada.</string>
+    <string name="chat_app_revoke">Revocar</string>
+    <string name="chat_app_revoke_description">Las apps que usen esta contraseña perderán acceso a los chats de Basstok.</string>
+    <string name="chat_app_limit">Revoca una contraseña de aplicación antes de crear otra.</string>
+    <string name="chat_app_load_error">No se pudieron cargar los ajustes de la app de chat.</string>
+    <string name="chat_app_create_error">No se pudo confirmar la nueva contraseña. Revisa la lista antes de crear otra.</string>
+    <string name="chat_app_revoke_error">No se pudo confirmar la revocación. Revisa la lista y vuelve a intentarlo si es necesario.</string>
+</resources>

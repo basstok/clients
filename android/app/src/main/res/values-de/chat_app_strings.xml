@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_app_connect">Chat-App verbinden</string>
+    <string name="chat_app_description">Verwende diese Einstellungen und ein separates App-Passwort in einer XMPP-Chat-App mit OMEMO-Unterstützung.</string>
+    <string name="chat_app_address">XMPP-Adresse</string>
+    <string name="chat_app_server">Server %1$s, Port %2$d</string>
+    <string name="chat_app_transport">Verbindungssicherheit: direktes TLS</string>
+    <string name="chat_app_create">App-Passwort erstellen</string>
+    <string name="chat_app_passwords">App-Passwörter</string>
+    <string name="chat_app_none">Keine App-Passwörter</string>
+    <string name="chat_app_password">App-Passwort</string>
+    <string name="chat_app_password_reference">App-Passwort %1$s</string>
+    <string name="chat_app_once">Dieses Passwort wird einmal angezeigt. Füge es in die ausgewählte Chat-App ein.</string>
+    <string name="chat_app_once_legacy">Dieses Passwort wird einmal angezeigt. Gib es in der ausgewählten Chat-App ein.</string>
+    <string name="chat_app_copy">Passwort kopieren</string>
+    <string name="chat_app_copied">Passwort kopiert.</string>
+    <string name="chat_app_revoke">Widerrufen</string>
+    <string name="chat_app_revoke_description">Apps, die dieses Passwort verwenden, verlieren den Zugriff auf Basstok-Chats.</string>
+    <string name="chat_app_limit">Widerrufe ein App-Passwort, bevor du ein weiteres erstellst.</string>
+    <string name="chat_app_load_error">Die Einstellungen der Chat-App konnten nicht geladen werden.</string>
+    <string name="chat_app_create_error">Das neue Passwort konnte nicht bestätigt werden. Prüfe die Liste, bevor du ein weiteres erstellst.</string>
+    <string name="chat_app_revoke_error">Der Widerruf konnte nicht bestätigt werden. Prüfe die Liste und versuche es bei Bedarf erneut.</string>
+</resources>

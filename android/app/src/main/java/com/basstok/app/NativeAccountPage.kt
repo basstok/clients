@@ -33,7 +33,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 internal enum class AccountAddition { Gmail, Outlook, OtherMail, Basstok, XenForo }
-private enum class AccountPage { Home, Profile, Phone, Privacy, About, Subscription }
+private enum class AccountPage { Home, Profile, Phone, ChatApp, Privacy, About, Subscription }
 private enum class AccessAction { RemoveDevice, DeleteAccount, DeleteMembership }
 
 private val AccountAddition.title: String
@@ -142,6 +142,9 @@ private fun AccountSettings(
     val failed = stringResource(R.string.android_account_continue_error)
     val isManager = member?.systemLabels?.contains(SystemLabel.Manager) == true
     val personal = isCommunity == false
+    // Calling can still be loading or unavailable. Messaging has its own Account capability.
+    val chatAppOwner = owner.takeUnless { isCommunity == true }
+    val chatAppFence = model.presentationAuthorityFence()
     val account = state.account?.takeIf { it.id == state.resolvedAccountId }
     LaunchedEffect(reload, personal) {
         profileError = null
@@ -165,7 +168,7 @@ private fun AccountSettings(
     fun back() {
         when (page) {
             AccountPage.Home -> close?.invoke()
-            AccountPage.Phone -> page = AccountPage.Profile
+            AccountPage.Phone, AccountPage.ChatApp -> page = AccountPage.Profile
             else -> page = AccountPage.Home
         }
     }
@@ -200,6 +203,7 @@ private fun AccountSettings(
         AccountPage.Home -> localized("Account")
         AccountPage.Profile -> stringResource(R.string.android_account_profile)
         AccountPage.Phone -> stringResource(R.string.android_account_change_phone)
+        AccountPage.ChatApp -> stringResource(R.string.chat_app_connect)
         AccountPage.Privacy -> localized("Privacy")
         AccountPage.About -> localized("About")
         AccountPage.Subscription -> stringResource(R.string.android_account_subscription)
@@ -293,6 +297,9 @@ private fun AccountSettings(
                     if (personal) AccountRow(stringResource(R.string.android_account_change_phone)) {
                         page = AccountPage.Phone
                     }
+                    if (chatAppOwner != null) key(chatAppOwner, chatAppFence) {
+                        AccountChatAppEntry(model, chatAppOwner) { page = AccountPage.ChatApp }
+                    }
                     AccountRow(localized("Accounts"), tag = "switch-basstok") { showAccounts = true }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     if (member != null && (!isManager || personal && account != null)) {
@@ -324,6 +331,9 @@ private fun AccountSettings(
                             model.accountPhone(action).also { phone = it.verifiedPhone?.phoneNumber }
                         }, replacing = true)
                     }
+                }
+                AccountPage.ChatApp -> if (chatAppOwner != null) key(chatAppOwner, chatAppFence) {
+                    AccountChatAppSettings(model, chatAppOwner, close = ::back)
                 }
                 AccountPage.Privacy -> {
                     AccountRow(localized("Privacy policy")) { uri.openUri(BuildConfig.PRIVACY_URL) }
