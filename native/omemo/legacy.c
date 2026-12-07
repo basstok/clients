@@ -199,7 +199,7 @@ int basstok_omemo_decrypt(struct basstok_omemo *state, const uint8_t identity[Ba
                          const uint8_t *payload, size_t payload_size, const uint8_t *iv, size_t iv_size,
                          const struct basstok_omemo_key *key, uint8_t *body,
                          struct basstok_omemo_key *heartbeat) {
-    if (receiving || !key->size || key->size > BasstokOmemoMaxKey || !payload_size ||
+    if (receiving || !key->size || key->size > BasstokOmemoMaxKey ||
         payload_size > BasstokOmemoMaxBody || (iv_size != BasstokOmemoIv && iv_size != BasstokOmemoLegacyIv))
         return OMEMO0_EPARAM;
     if (state->peer.session.init && !matches_identity(&state->peer.session, identity)) return OMEMO0_EUSER;
@@ -212,11 +212,12 @@ int basstok_omemo_decrypt(struct basstok_omemo *state, const uint8_t identity[Ba
                                  key->prekey, key->bytes, key->size);
     receiving = NULL;
     if (!status && !matches_identity(&candidate.session, identity)) status = OMEMO0_EUSER;
-    if (!status && iv_size == BasstokOmemoIv)
+    if (!status && !payload_size && key_size != 16 && key_size != 32) status = OMEMO0_EPARAM;
+    if (!status && payload_size && iv_size == BasstokOmemoIv)
         status = omemo0DecryptMessage(body, payload_key, key_size, iv, payload, payload_size);
-    if (!status && iv_size == BasstokOmemoLegacyIv)
+    if (!status && payload_size && iv_size == BasstokOmemoLegacyIv)
         status = omemo0DecryptMessage16(body, payload_key, key_size, iv, payload, payload_size);
-    if (!status) status = omemo0Heartbeat(&candidate.session, &state->store, &response);
+    if (!status && payload_size) status = omemo0Heartbeat(&candidate.session, &state->store, &response);
     if (!status && !state->peer.session.init && key->prekey) {
         struct omemo0Store device = state->store;
         status = consume_prekey(&device, candidate.session.usedpk_id);

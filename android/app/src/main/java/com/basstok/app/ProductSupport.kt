@@ -67,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -787,11 +788,13 @@ internal fun ParticipantSearchDialog(
                     val problem = search.directProblem
                     if (problem == DirectRecipientProblem.Retry)
                         ParticipantSearchError(localized("Couldn’t look up this recipient. Try again."), onRetry)
-                    else Text(localized(when (problem) {
-                        DirectRecipientProblem.Unknown -> "No Basstok account found for this recipient."
-                        DirectRecipientProblem.Ambiguous -> "This recipient matches more than one Basstok account."
-                        else -> "This recipient is unavailable."
-                    }), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    else Text(when (problem) {
+                        DirectRecipientProblem.Unknown -> localized("No Basstok account found for this recipient.")
+                        DirectRecipientProblem.Ambiguous -> localized("This recipient matches more than one Basstok account.")
+                        DirectRecipientProblem.EncryptedUnavailable -> stringResource(R.string.secure_chat_access_unavailable)
+                        DirectRecipientProblem.EncryptedRequiresAndroid12 -> stringResource(R.string.secure_chat_unsupported_android)
+                        else -> localized("This recipient is unavailable.")
+                    }, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp).testTag("direct-recipient-unavailable"))
                 }
                 selected.isNotEmpty() && exactInput != null -> Unit

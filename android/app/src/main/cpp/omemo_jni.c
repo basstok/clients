@@ -176,7 +176,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_basstok_app_secure_OmemoNative_decrypt(
         !read_bytes(env, identity_bytes, BasstokOmemoPublicKey, BasstokOmemoPublicKey, &identity) ||
         !read_bytes(env, key_bytes, 1, BasstokOmemoMaxKey, &key_input) ||
         !read_bytes(env, iv_bytes, BasstokOmemoIv, BasstokOmemoLegacyIv, &iv) ||
-        !read_bytes(env, payload_bytes, 1, BasstokOmemoMaxBody, &payload)) goto done;
+        !read_bytes(env, payload_bytes, 0, BasstokOmemoMaxBody, &payload)) goto done;
     key.prekey = prekey;
     key.size = key_input.size;
     memcpy(key.bytes, key_input.data, key.size);

@@ -34,6 +34,15 @@ struct MessagesListReadIdentity: Equatable {
     }
 }
 
+private struct PrivateMessagesInboxRead: Equatable {
+    let scope: PersonalPresentation.Scope
+    let active: Bool
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.active == rhs.active && lhs.scope.matchesAccountRead(rhs.scope)
+    }
+}
+
 
 
 struct MessagesRootList: View {
@@ -42,6 +51,8 @@ struct MessagesRootList: View {
     let originatingTab: AppTab
     let newMessage: () -> Void
     let open: (ChatDestination) -> Void
+    var openPrivate: ((PrivateMessagingInboxRow) -> Void)? = nil
+    var selectedPrivate: String? = nil
     var selectedChat: ChatLocator?
     var inboxDefaultChanged: ((ChatLocator?) -> Void)? = nil
     var openFolder: ((MessagesFolder) -> Void)?
@@ -83,6 +94,26 @@ struct MessagesRootList: View {
     @State private var readTask: Task<Void, Never>?
     @State private var readFailed = false
     @State private var folderMenu = MessagesFolderMenuState()
+    @State private var replacement: PrivateMessagingWire.OwnDevice?
+    private var privateInbox: PrivateMessagingInbox { state.personalPresentation.privateMessageInbox }
+    private var showsPrivateInbox: Bool {
+        openPrivate != nil && isPersonalMessages && folder == .inbox && privateInbox.isCurrent(in: state)
+    }
+    private var privateRows: [PrivateMessagingInboxRow] {
+        if search.isEmpty { return privateInbox.rows }
+        return privateInbox.rows.filter { $0.peer.displayName?.localizedCaseInsensitiveContains(search) == true }
+    }
+    private var privateInboxActive: Bool {
+        openPrivate != nil && usesPersonalInbox && readIdentity.active && scenePhase == .active
+    }
+    private var hasPrivateInboxContent: Bool {
+        guard showsPrivateInbox else { return false }
+        if !privateRows.isEmpty || privateInbox.next != nil || privateInbox.listFailed { return true }
+        switch privateInbox.setup {
+        case .existing, .failed, .credentialUnconfirmed: return true
+        default: return false
+        }
+    }
     private struct FolderReadIdentity: Equatable {
         let scope: PersonalPresentation.Scope
         let active: Bool
@@ -287,6 +318,7 @@ struct MessagesRootList: View {
 
     private var messageList: some View {
         List(selection: $selection) {
+            if showsPrivateInbox && !editMode.isEditing { encryptedInboxRows }
             if isCommunities, folder == .inbox, search.isEmpty {
                 Section {
                     collectionRow(.all) {
@@ -398,9 +430,9 @@ struct MessagesRootList: View {
         .toolbar(editMode.isEditing ? .hidden : .automatic, for: .tabBar)
         // Browse selects a site; Search belongs to that site's content list.
         .modifier(MessagesSearch(text: $search, isPresented: $searchPresented,
-            enabled: !isCommunities && (!listRows.isEmpty || model.hasMore || !search.isEmpty || searchPresented)))
+            enabled: !isCommunities && (!listRows.isEmpty || !privateRows.isEmpty || model.hasMore || !search.isEmpty || searchPresented)))
         .overlay {
-            if listRows.isEmpty && search.isEmpty && (!isCommunities || folder != .inbox) {
+            if listRows.isEmpty && !hasPrivateInboxContent && search.isEmpty && (!isCommunities || folder != .inbox) {
                 if !MessagesFilingPresentation.canRetain(state) {
                     ContentUnavailableView(isCommunities ? "Posts unavailable" : "Messages unavailable", systemImage: "exclamationmark.bubble")
                 } else if !readIdentity.active { Color.clear }
@@ -515,6 +547,10 @@ struct MessagesRootList: View {
             if usesFoldersParent { model.suspendReads() }
             await refresh(explicitlyRequested: false)
         }
+        .task(id: PrivateMessagesInboxRead(scope: state.personalPresentationScope, active: privateInboxActive)) {
+            if privateInboxActive { await privateInbox.load(state) }
+            else if usesPersonalInbox, openPrivate != nil { privateInbox.suspend() }
+        }
         .task(id: MessageSearchTaskIdentityForRoot(scope: .init(state: state), query: search, active: isCurrentList && !isCommunities)) {
             if isCurrentList && !isCommunities { await history.load(state: state, query: search) }
             else { history.cancel() }
@@ -522,6 +558,20 @@ struct MessagesRootList: View {
         .refreshable {
             for reader in websiteReaders.values { reader.refreshIdentity() }
             await refresh()
+            if privateInboxActive { await privateInbox.load(state) }
+        }
+        .confirmationDialog(localized("Replace your Messages device?"), isPresented: Binding(
+            get: { replacement != nil }, set: { if !$0 { replacement = nil } }
+        ), titleVisibility: .visible, presenting: replacement) { device in
+            Button(localized("Replace device"), role: .destructive) {
+                replacement = nil
+                guard showsPrivateInbox else { return }
+                Task { await privateInbox.load(state, replacing: device) }
+            }
+            Button(localized("Cancel"), role: .cancel) { replacement = nil }
+        } message: { device in
+            Text(verbatim: localized("New messages will arrive here. Older messages stay on the previous device.\n{0}",
+                PrivateMessagingBundle.fingerprint(device.key)))
         }
         .onChange(of: websiteEntryScope) { previous, current in
             guard current == nil, let previous else { return }
@@ -560,6 +610,59 @@ struct MessagesRootList: View {
                 else { suspendReads() }
             }
             else { reset() }
+        }
+    }
+
+    @ViewBuilder private var encryptedInboxRows: some View {
+        if search.isEmpty && privateInbox.discardedNewer {
+            Button(localized("Back to start")) { Task { await privateInbox.load(state) } }
+                .disabled(privateInbox.busy)
+        }
+        ForEach(privateRows) { row in
+            let name = row.peer.displayName ?? localized("Private message")
+            Button {
+                guard showsPrivateInbox, privateInbox.rows.contains(row) else { return }
+                openPrivate?(row)
+            } label: {
+                ConversationRowLayout(title: name, date: nil, showsDisclosure: selectedPrivate == nil,
+                    selected: selectedPrivate == row.id, attribution: nil) {
+                    MemberAvatar(name: name, size: AvatarLayout.listSize)
+                } preview: {
+                    Text(localized("End-to-end encrypted"))
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("private-messages-inbox-" + row.id)
+        }
+        if search.isEmpty && privateInbox.next != nil {
+            Button(localized("Load more conversations")) { Task { await privateInbox.load(state, more: true) } }
+                .disabled(privateInbox.busy)
+        }
+        if search.isEmpty { encryptedInboxStatus }
+    }
+
+    @ViewBuilder private var encryptedInboxStatus: some View {
+        switch privateInbox.setup {
+        case let .existing(device, available):
+            Text(localized("Messages is active on another device.")).foregroundStyle(.secondary)
+                .accessibilityIdentifier("private-messages-previous-device")
+            if available {
+                Button(localized("Use this device")) { replacement = device }
+                    .disabled(privateInbox.busy)
+            }
+        case let .credentialUnconfirmed(ids):
+            PrivateMessagesCredentialRecovery(ids: ids, busy: privateInbox.busy) { id in
+                guard showsPrivateInbox else { return }
+                Task { await privateInbox.load(state, retryCredentialSetup: true, revoking: id) }
+            }
+        case .failed:
+            Button(localized("Try Messages setup again")) { Task { await privateInbox.load(state) } }
+                .disabled(privateInbox.busy)
+        default: EmptyView()
+        }
+        if privateInbox.listFailed {
+            Button(localized("Refresh encrypted conversations")) { Task { await privateInbox.load(state) } }
+                .disabled(privateInbox.busy)
         }
     }
     @ViewBuilder private var savedEntryRows: some View {

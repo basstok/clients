@@ -80,7 +80,7 @@ internal class OmemoMessage(val envelope: OmemoEnvelope, iv: ByteArray, payload:
     private val ciphertext = payload.copyOf()
     init {
         require(nonce.size == 12 || nonce.size == 16)
-        require(ciphertext.size in 1..OmemoMaxBody)
+        require(ciphertext.size <= OmemoMaxBody)
     }
 
     fun iv() = nonce.copyOf()

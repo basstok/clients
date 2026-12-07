@@ -1116,6 +1116,7 @@ final class AppState {
         BasstokDistribution.includesPaidOffer && requestedPlanContextID == sessionAuthorizationContextID
     }
     var requestedChatDestination: ChatDestination?
+    var requestedMessageContact: BasstokContactAddress?
     var presentedPrivateChatImport: PrivateChatImportRequest?
     var requestedEmailDestination: EmailLocator?
     var requestedPhoneDestination: PhoneNotificationTarget?
@@ -2121,6 +2122,11 @@ final class AppState {
     }
 
     func isLiveChat(_ chatID: ChatLocator) -> Bool { chats.contains { $0.id == chatID && $0.form.isLive } }
+
+    func canComposeOrdinaryMessage(in chatID: ChatLocator) -> Bool {
+        guard let chat = chats.first(where: { $0.id == chatID }), chat.form.isLive else { return false }
+        return !chat.isHistoricalPersonalDirectChat(for: currentMemberIdentity)
+    }
 
     func markChatRead(chatID: ChatLocator, messageID: String) async throws {
         guard isLiveChat(chatID) else { throw CancellationError() }
@@ -6531,26 +6537,111 @@ final class AppState {
         }
     }
 
-    func createDirectChat(_ address: PersonalContactTarget, expectedPeer: MemberIdentity? = nil) async throws -> Chat {
-        guard requireAuthentication(), !phoneVerificationRequired, !accountPresentationUnavailable,
-              let source = currentMemberIdentity else { throw CancellationError() }
-        let fence = presentationPublicationFence(), scope = personalPresentationScope
-        if let expectedPeer, expectedPeer.accountID == source.accountID || scope.read.blockedMembers.contains(expectedPeer) {
-            throw BasstokTransportError.invalidResponse
-        }
-        do {
-            let captured = try await withAPIAuthorization(admittedUnder: fence) { try await api.capturedSession() }
-            let chat = try await withAPIAuthorization(admittedUnder: fence) {
-                try await captured.directChat(contact: address, expectedPeer: expectedPeer)
+
+    // The transport's authorization ends with the exact Messages owner.
+    func preparePrivateMessaging(_ contact: PersonalContactTarget, expected: MemberIdentity?) async throws -> PrivateMessagingSession? {
+        try await withPrivateMessagingInstallation(peer: expected) { installation, support, scope in
+            let exact = try await self.api.privateMessagingRecipient(contact)
+            guard expected == nil || exact.identity == expected else { throw PrivateMessagingSession.Failure.differentDevice }
+            let admission: @MainActor @Sendable () async throws -> Void = { [weak self] in
+                try await installation.authorize()
+                guard let self, exact.identity.accountID != installation.owner.member.accountID,
+                      !self.personalPresentationScope.read.blockedMembers.contains(exact.identity)
+                else { throw CancellationError() }
             }
-            guard canPublishPresentation(fence), scope == personalPresentationScope,
-                  source == currentMemberIdentity, !phoneVerificationRequired, !accountPresentationUnavailable,
-                  !Task.isCancelled else { throw CancellationError() }
-            guard let peer = chat.directOtherMember(currentMember: source), expectedPeer == nil || peer == expectedPeer,
-                  !scope.read.blockedMembers.contains(peer), DirectChatDiscovery.matches(chat, source: source, peer: peer)
-            else { throw BasstokTransportError.invalidResponse }
-            replaceChat(chat)
-            return chat
+            try await admission()
+            let state = try PrivateMessagingState(owner: installation.owner, recipient: exact, scope: scope, support: support)
+            return try PrivateMessagingSession(installation: installation, recipient: exact,
+                contact: contact, state: state, authorize: admission)
+        }
+    }
+
+    func privateMessagesInbox(cursor: String? = nil) async throws -> PrivateMessagingInboxPage? {
+        try await withPrivateMessagingInstallation { installation, _, _ -> PrivateMessagingInboxPage? in
+            guard installation.profile.archiveInbox == true else { return nil }
+            let page = try await installation.api.privateMessagingInbox(owner: installation.owner.member,
+                profile: installation.profile, cursor: cursor)
+            let attribution = (try? await installation.state.historicalAttribution(for: page.encryptedDirect)) ?? [:]
+            let rows = page.encryptedDirect.map { row in
+                guard let name = attribution[row.id], row.peer.displayName == nil else { return row }
+                return PrivateMessagingInboxRow(conversationID: row.id, peer: .init(jid: row.peer.jid,
+                    identity: row.peer.identity, displayName: name), visibleThrough: row.visibleThrough)
+            }
+            return .init(owner: page.owner, items: page.items, encryptedDirect: rows, nextCursor: page.nextCursor)
+        } ?? nil
+    }
+
+    func preparePrivateMessaging(_ row: PrivateMessagingInboxRow) async throws -> PrivateMessagingSession? {
+        try await withPrivateMessagingInstallation { installation, support, scope in
+            guard installation.profile.archiveInbox == true,
+                  row.isValid(owner: installation.owner.member, profile: installation.profile)
+            else { throw PrivateMessagingSession.Failure.unavailable }
+            let recipient = PrivateMessagingRecipient(jid: row.peer.jid, identity: row.peer.identity,
+                displayName: row.peer.displayName ?? "")
+            let state = try PrivateMessagingState(owner: installation.owner, recipient: recipient, scope: scope, support: support)
+            return try PrivateMessagingSession(installation: installation, recipient: recipient,
+                contact: nil, state: state, authorize: installation.authorize)
+        }
+    }
+
+    func enrollPrivateMessaging(retryCredentialSetup: Bool = false, replacing: PrivateMessagingWire.OwnDevice? = nil,
+                                revoking id: String? = nil) async throws
+        -> PrivateMessagingInstallation.Enrollment? {
+        try await withPrivateMessagingInstallation { installation, _, _ in
+            try await installation.enroll(retryCredentialSetup: retryCredentialSetup, replacing: replacing, revoking: id)
+        }
+    }
+
+    private func withPrivateMessagingInstallation<Result: Sendable>(
+        peer: MemberIdentity? = nil,
+        operation: @MainActor @Sendable (PrivateMessagingInstallation, URL, AppPrivateKeychainScope) async throws -> Result
+    ) async throws -> Result? {
+        guard isAuthenticated, !isCommunityContext, !phoneVerificationRequired, !accountPresentationUnavailable,
+              let source = currentMemberIdentity, let origin = connection?.baseURL else { throw CancellationError() }
+        let fence = presentationPublicationFence(), scope = personalPresentationScope
+        let authorize: @MainActor @Sendable () throws -> Void = { [weak self] in
+            guard let self, self.isAuthenticated, !self.isCommunityContext, self.canPublishPresentation(fence),
+                  scope.matchesAccountRead(self.personalPresentationScope),
+                  source == self.currentMemberIdentity, origin == self.connection?.baseURL, !self.phoneVerificationRequired,
+                  !self.accountPresentationUnavailable else { throw CancellationError() }
+            if let peer, peer.accountID == source.accountID || self.personalPresentationScope.read.blockedMembers.contains(peer) {
+                throw CancellationError()
+            }
+        }
+        return try await withPrivateMessagingAuthorization(admittedUnder: fence, authorize: authorize) {
+            guard let profile = try await self.api.privateMessagingProfile(), profile.supportsFirstParty else { return nil }
+            let owner = PrivateMessagingOwner(origin: origin, member: source, jid: profile.jid)
+            let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            let keychain = try AppPrivateKeychainScope.current
+            let state = try PrivateMessagingState(owner: owner, scope: keychain, support: support)
+            let installation = PrivateMessagingInstallation(api: self.api, owner: owner, profile: profile, state: state,
+                                                             authorize: authorize)
+            return try await operation(installation, support, keychain)
+        }
+    }
+
+    func usePrivateMessaging<Result: Sendable>(
+        _ session: PrivateMessagingSession, operation: @escaping @Sendable (PrivateMessagingSession) async throws -> Result
+    ) async throws -> Result {
+        let fence = presentationPublicationFence()
+        return try await withPrivateMessagingAuthorization(admittedUnder: fence, authorize: { [weak self] in
+            guard let self, self.isAuthenticated, self.canPublishPresentation(fence) else { throw CancellationError() }
+        }) {
+            try await operation(session)
+        }
+    }
+
+    private func withPrivateMessagingAuthorization<Result: Sendable>(
+        admittedUnder fence: PresentationPublicationFence, authorize: @MainActor @Sendable () throws -> Void,
+        _ operation: @MainActor @Sendable () async throws -> Result
+    ) async throws -> Result {
+        do {
+            try Task.checkCancellation()
+            try authorize()
+            let result = try await withAPIAuthorization(admittedUnder: fence, operation: operation)
+            try Task.checkCancellation()
+            try authorize()
+            return result
         } catch {
             if await handleSessionExpirationIfNeeded(error, admittedUnder: fence) { throw CancellationError() }
             throw error
@@ -6741,7 +6832,7 @@ final class AppState {
         var admission = MessageSendAdmission.notAdmitted
         let attachmentScope = stagingScope ?? .chat(chatID)
         guard attachmentScope == .chat(chatID) || attachmentScope == .messageCreation else { return admission }
-        guard isLiveChat(chatID) else { return admission }
+        guard canComposeOrdinaryMessage(in: chatID) else { return admission }
         let fence = presentationPublicationFence()
         guard !Task.isCancelled, canPublishPresentation(fence) else { return admission }
         guard requireAuthentication(), let author = currentMemberIdentity else { return admission }
@@ -7667,18 +7758,6 @@ final class AppState {
     }
 
     func handleIncomingURL(_ url: URL) async -> AppDeepLink? {
-        if let address = BasstokContactAddress(url) {
-            let fence = presentationPublicationFence()
-            do {
-                let chat = try await createDirectChat(.address(address))
-                selectedTab = isCommunityContext ? .communityMessages : .messages
-                return .chat(ChatDestination(chatID: chat.id, messageID: nil))
-            } catch is CancellationError { return nil }
-            catch {
-                await handle(error, title: localized("Couldn’t open this contact"), admittedUnder: fence)
-                return nil
-            }
-        }
         guard let route = AppURLRoute.parse(url) else { return nil }
         cancelActivityPushNavigation()
         switch route {
@@ -8052,6 +8131,16 @@ final class AppState {
                     let committed = try await submitReply(id: mutation.id, payload: comment, admittedUnder: fence)
                     committedComment = (committed, comment.destination)
                 case let .message(message):
+                    let target = try await withAPIAuthorization(admittedUnder: fence) { try await api.chat(id: message.chatID) }
+                    guard target.id == message.chatID, let current = currentMemberIdentity,
+                          target.form.isLive, target.participants.contains(where: { $0.member == current })
+                    else { throw BasstokTransportError.invalidResponse }
+                    if target.isHistoricalPersonalDirectChat(for: current) {
+                        // Retain the captured draft in its existing outbox.
+                        // A legacy pending write cannot be replayed as plaintext.
+                        pendingMutationIDs.remove(mutation.id)
+                        continue
+                    }
                     pendingMessageMedia[mutation.id] = (fence, message.chatID, message.attachments.map { attachment in
                         PendingMessageMedia(attachment: attachment, waveform: pendingMessageMedia[mutation.id]?.media
                             .first { $0.attachment.id == attachment.id }?.waveform)
@@ -9684,6 +9773,7 @@ final class AppState {
         messageSendTarget = nil
         failedMutationIDs = []
         requestedChatDestination = nil
+        requestedMessageContact = nil
     }
 
     private func clearAssetPresentation() {
@@ -10174,7 +10264,8 @@ extension AppState {
 
 
     func scheduleChatMessage(chatID: ChatLocator, id: String, body: String, sendAt: Date) async throws -> ScheduledBatch {
-        guard isAuthenticated, !isChatUnavailable(chatID), !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard isAuthenticated, canComposeOrdinaryMessage(in: chatID), !isChatUnavailable(chatID),
+              !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw CancellationError()
         }
         let fence = presentationPublicationFence()

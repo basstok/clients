@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en" tools:ignore="MissingTranslation">
+    <string name="secure_chat_verify">Verify device</string>
+    <string name="secure_chat_own_fingerprint">Your device fingerprint</string>
+    <string name="secure_chat_compare">Ask this person for their device fingerprint in person or through a channel you already trust. Enter that fingerprint below.</string>
+    <string name="secure_chat_checked_fingerprint">Their device fingerprint</string>
+    <string name="secure_chat_wrong_fingerprint">The fingerprint does not match. Check it with this person.</string>
+    <string name="secure_chat_waiting">Wait for this person to set up encrypted messaging, then refresh.</string>
+    <string name="secure_chat_first_use">Send or read an encrypted message to remember this person’s device.</string>
+    <string name="secure_chat_inbox_row">Encrypted conversation</string>
+    <string name="secure_chat_inbox_more">More encrypted conversations</string>
+    <string name="secure_chat_inbox_retry">Refresh encrypted conversations</string>
+    <string name="secure_chat_read_only">Encrypted history · Sending unavailable</string>
+    <string name="secure_chat_newer">Newer encrypted messages</string>
+    <string name="secure_chat_remembered">End-to-end encrypted · Device remembered</string>
+    <string name="secure_chat_verified">End-to-end encrypted · Device verified</string>
+    <string name="secure_chat_compare_action">Compare device fingerprints</string>
+    <string name="secure_chat_changed_title">Review this person’s device change</string>
+    <string name="secure_chat_previous_fingerprint">Previously remembered fingerprint</string>
+    <string name="secure_chat_reported_fingerprint">Fingerprint presented by their device</string>
+    <string name="secure_chat_previous_device_pending">An earlier send to the previous device is still unconfirmed. Refresh to check it again before verifying this device.</string>
+    <string name="secure_chat_refresh">Refresh encrypted messages</string>
+    <string name="secure_chat_earlier">Earlier messages</string>
+    <string name="secure_chat_pending">Send unconfirmed</string>
+    <string name="secure_chat_retry">Retry encrypted send</string>
+    <string name="secure_chat_unavailable">Couldn’t load encrypted messages. Try again.</string>
+    <string name="secure_chat_device_unavailable">Encrypted messaging needs one active device per person.</string>
+    <string name="secure_chat_device_changed">This person’s device changed. Refresh the conversation to review it.</string>
+    <string name="secure_chat_cannot_read">This device can’t decrypt this message.</string>
+    <string name="secure_chat_unsupported_android">Encrypted messaging needs Android 12 or later.</string>
+    <string name="secure_chat_access_unavailable">Encrypted messaging is unavailable.</string>
+    <string name="secure_chat_former_history">To send an encrypted message, start from New message.</string>
+    <string name="secure_chat_review_login">Setup was interrupted. Review any new app passwords under Account, Profile, then Connect a chat app. Revoke the interrupted setup password before returning here.</string>
+    <string name="secure_chat_retry_setup_description">Setup was interrupted. There are no new app passwords to review.</string>
+    <string name="secure_chat_retry_setup">Retry setup</string>
+</resources>

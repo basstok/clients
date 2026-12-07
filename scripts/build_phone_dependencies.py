@@ -39,8 +39,11 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def input_hashes():
-    return {str(path): digest(path) for path in [Path(__file__), *sorted(INPUTS.rglob("*"))] if path.is_file()}
+def input_hashes(target=None):
+    sources = sorted(INPUTS.rglob("*"))
+    if target and target.startswith("ios-"):
+        sources.extend(sorted((ROOT / "native/omemo").rglob("*")))
+    return {str(path): digest(path) for path in [Path(__file__), *sources] if path.is_file()}
 
 
 def source_root(cache):
@@ -249,6 +252,9 @@ def main():
 def build(args, environment, openssl_target, openssl_flags, cmake_flags, cache):
     selected_checks = HOST_CHECKS if args.target == "host" and not args.protocol_checks_only else CHECKS
     build_targets = ("basstok_phone_endpoint",) if args.client_only else selected_checks
+    apple_secure_messaging = args.target.startswith("ios-")
+    if apple_secure_messaging:
+        build_targets = (*build_targets, "basstok_omemo")
     output = cache / (args.target + ("-sanitize" if args.sanitize else ""))
     output.mkdir(exist_ok=True)
     receipt = output / "receipt.json"
@@ -259,7 +265,7 @@ def build(args, environment, openssl_target, openssl_flags, cmake_flags, cache):
     for tool in ("perl", "make", "cmake", "ninja", "patch"):
         if not shutil.which(tool, path=environment.get("PATH")):
             raise RuntimeError(f"Missing required build tool: {tool}")
-    inputs = input_hashes()
+    inputs = input_hashes(args.target)
     manifest = json.loads((INPUTS / "dependencies.json").read_text())
     sources = source_root(cache)
     archives = cache / "archives"
@@ -319,7 +325,7 @@ def build(args, environment, openssl_target, openssl_flags, cmake_flags, cache):
                 for check in selected_checks:
                     run([str(build / check)], output, environment, log,
                         timeout=90 if check == "phone_endpoint_test" else 60)
-        if input_hashes() != inputs:
+        if input_hashes(args.target) != inputs:
             raise RuntimeError("Phone build inputs changed during execution")
     except Exception:
         print(f"Build failed; bounded command output in {log_path}")
@@ -329,6 +335,8 @@ def build(args, environment, openssl_target, openssl_flags, cmake_flags, cache):
         raise
     artifacts = [prefix / "lib/libssl.a", prefix / "lib/libcrypto.a",
                  build / "re/libre.a", build / "baresip/libbaresip.a", build / "libbasstok_phone_endpoint.a"]
+    if apple_secure_messaging:
+        artifacts.append(build / "omemo/libbasstok_omemo.a")
     if not args.client_only:
         artifacts.extend(build / check for check in selected_checks)
         artifacts.extend([build / "libbasstok_sip_bridge.a", build / "libbasstok_sip_registration.a"])

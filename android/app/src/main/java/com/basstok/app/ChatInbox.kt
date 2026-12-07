@@ -36,13 +36,17 @@ private val ChatFolder.label: Int get() = when (this) {
 
 internal class ChatInboxController {
     var inbox by mutableStateOf<FiledChats?>(null)
+    var encrypted by mutableStateOf<XmppInboxPage?>(null)
+    var encryptedEndpoint by mutableStateOf<XmppAccountEndpoint?>(null)
+    var publishedInboxDevice = false
 }
 
 @Composable
 internal fun ChatInbox(
     model: BasstokViewModel, owner: MemberIdentity, controller: ChatInboxController,
     openChat: (FiledChat) -> Unit, compose: () -> Unit,
-    selectedChat: ChatLocator?, onActivity: () -> Unit,
+    selectedChat: ChatLocator?, detailSelected: Boolean, onActivity: () -> Unit,
+    selectedEncrypted: String?,
     folderState: MutableState<ChatFolder?>, searchField: TextFieldState,
     search: SearchBarState, searchScope: CoroutineScope,
     pageSelection: Pair<ChatFolder?, String>,
@@ -56,6 +60,10 @@ internal fun ChatInbox(
     var menu by remember(controller) { mutableStateOf<String?>(null) }
     var mutating by remember(controller) { mutableStateOf(false) }
     var refresh by remember(controller) { mutableIntStateOf(0) }
+    var encryptedError by remember(controller) { mutableStateOf(false) }
+    var encryptedLoading by remember(controller) { mutableStateOf(false) }
+    var checkedEncryptedInbox by remember(controller) { mutableStateOf(controller.encrypted != null) }
+    var restartEncryptedPaging by remember(controller) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val listState = key(controller) { rememberLazyListState() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -110,6 +118,56 @@ internal fun ChatInbox(
         }
         failure = true
     }
+    suspend fun loadEncrypted(cursor: String? = null) {
+        encryptedLoading = true
+        encryptedError = false
+        try {
+            val endpoint = if (cursor == null) model.prepareEncryptedInbox(owner) else controller.encryptedEndpoint
+            if (endpoint == null) {
+                encryptedError = controller.encryptedEndpoint != null
+                controller.encryptedEndpoint = null
+                controller.encrypted = null
+                controller.publishedInboxDevice = false
+                return
+            }
+            val previous = controller.encrypted?.takeIf { controller.encryptedEndpoint == endpoint }
+            val replacePrevious = cursor != null && (previous?.items?.size ?: 0) >= 128
+            if (controller.encryptedEndpoint != endpoint) {
+                controller.publishedInboxDevice = false
+                controller.encrypted = null
+            }
+            val selectedCursor = cursor.takeIf { previous != null }
+            if (!controller.publishedInboxDevice) {
+                try {
+                    model.publishEncryptedInboxDevice(owner, endpoint)
+                    controller.publishedInboxDevice = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    if (error is ApiFailure && error.isDefinitivePresentationClosure) throw error
+                    // History can still open when this installation cannot publish.
+                    encryptedError = true
+                }
+            }
+            val fresh = model.communication(owner) { xmppInbox(owner, endpoint, selectedCursor) }
+            controller.encryptedEndpoint = endpoint
+            val prior = if (selectedCursor == null || replacePrevious) emptyList() else previous?.items.orEmpty()
+            controller.encrypted = fresh.copy(items = (prior + fresh.items).distinctBy(XmppInboxEntry::conversationId))
+            if (replacePrevious) restartEncryptedPaging = true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (error is ApiFailure && error.isDefinitivePresentationClosure) {
+                controller.encryptedEndpoint = null
+                controller.encrypted = null
+                controller.publishedInboxDevice = false
+            }
+            encryptedError = true
+        } finally {
+            checkedEncryptedInbox = true
+            encryptedLoading = false
+        }
+    }
     LaunchedEffect(controller, folder, query, pageState, refresh) {
         if (folder == null || pageSelection != (folder to query)) return@LaunchedEffect
         if (query.isNotBlank()) delay(300)
@@ -119,7 +177,10 @@ internal fun ChatInbox(
             if (page == null || error !is java.io.IOException) fail(error)
         } finally { loading = false }
     }
-    BackHandler(enabled = folder != null && selectedChat == null) { select(null) }
+    LaunchedEffect(controller, folder, query, foreground, refresh) {
+        if (foreground && folder == ChatFolder.Inbox && query.isBlank()) loadEncrypted()
+    }
+    BackHandler(enabled = folder != null && !detailSelected) { select(null) }
 
     val scroll = key(folder) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
     Column(Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
@@ -150,10 +211,22 @@ internal fun ChatInbox(
         }
         key(folder) {
             NativeSearch(searchField, "communication-search", search = search, scope = searchScope) { dismissSearch ->
+                val showEncrypted = folder == ChatFolder.Inbox && query.isBlank()
+                val securePage = controller.encrypted.takeIf { showEncrypted }
+                LaunchedEffect(restartEncryptedPaging, securePage?.items?.size) {
+                    if (restartEncryptedPaging && !securePage?.items.isNullOrEmpty()) {
+                        listState.scrollToItem(0)
+                        restartEncryptedPaging = false
+                    }
+                }
                 if (failure) CommunicationRetry { failure = false; refresh++ }
-                if (loading && shownPage == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if ((loading && shownPage == null) ||
+                    (showEncrypted && (!checkedEncryptedInbox || encryptedLoading) && securePage == null && rows.isEmpty()))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(state = listState) {
-                    if (shownPage?.items?.isEmpty() == true && shownPage?.cursor == null) item {
+                    if (shownPage?.items?.isEmpty() == true && shownPage?.cursor == null &&
+                        securePage?.items.isNullOrEmpty() && securePage?.cursor == null &&
+                        (!showEncrypted || checkedEncryptedInbox && !encryptedLoading && !encryptedError)) item {
                         Column(Modifier.padding(16.dp)) {
                             Text(stringResource(R.string.comm_no_messages))
                             Button(onClick = compose, modifier = Modifier.testTag("empty-new-message")) {
@@ -214,6 +287,36 @@ internal fun ChatInbox(
                                 finally { loading = false }
                             }
                         }) { Text(stringResource(R.string.comm_more)) }
+                    }
+                    if (showEncrypted) {
+                        itemsIndexed(securePage?.items.orEmpty(), key = { _, row -> "encrypted/${row.conversationId}" }) { _, row ->
+                            val endpoint = controller.encryptedEndpoint
+                            ListItem(
+                                selected = selectedEncrypted == row.conversationId,
+                                onClick = {
+                                    if (endpoint != null) {
+                                        dismissSearch()
+                                        model.openEncryptedInbox(owner, endpoint, row)
+                                    }
+                                },
+                                leadingContent = { Icon(painterResource(R.drawable.ms_lock), null) },
+                                supportingContent = if (row.displayName != null) {
+                                    { Text(stringResource(R.string.secure_chat_inbox_row)) }
+                                } else null,
+                                modifier = Modifier.fillMaxWidth().testTag("encrypted-chat-${row.conversationId}"),
+                            ) { Text(row.displayName ?: stringResource(R.string.secure_chat_inbox_row)) }
+                        }
+                        val encryptedCursor = securePage?.cursor
+                        if (encryptedCursor != null) item {
+                            TextButton(enabled = !encryptedLoading, onClick = {
+                                scope.launch { loadEncrypted(encryptedCursor) }
+                            }) { Text(stringResource(R.string.secure_chat_inbox_more)) }
+                        }
+                        if (encryptedError) item {
+                            TextButton(enabled = !encryptedLoading, onClick = {
+                                scope.launch { loadEncrypted() }
+                            }) { Text(stringResource(R.string.secure_chat_inbox_retry)) }
+                        }
                     }
                 }
             }

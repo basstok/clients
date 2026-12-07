@@ -18,10 +18,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-internal enum class DirectRecipientProblem { Unknown, Unavailable, Ambiguous, Retry }
+internal enum class DirectRecipientProblem { Unknown, Unavailable, Ambiguous, Retry, EncryptedUnavailable, EncryptedRequiresAndroid12 }
 
 private fun directRecipientProblem(failure: Exception): DirectRecipientProblem {
     val rejection = failure as? ApiFailure
+    if (rejection?.code == "secure_chat_unavailable") return DirectRecipientProblem.EncryptedUnavailable
+    if (rejection?.code == "secure_chat_requires_android_12") return DirectRecipientProblem.EncryptedRequiresAndroid12
     return when (rejection?.status) {
         404 -> DirectRecipientProblem.Unknown
         403 -> DirectRecipientProblem.Unavailable

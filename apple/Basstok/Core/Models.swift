@@ -3838,6 +3838,12 @@ extension Chat {
     }
 
 
+    func isHistoricalPersonalDirectChat(for source: MemberIdentity?) -> Bool {
+        guard let source, let peer = directOtherMember(currentMember: source) else { return false }
+        return DirectChatDiscovery.matches(self, source: source, peer: peer)
+    }
+
+
     func profileMember(currentMember: MemberIdentity?) -> MemberIdentity? {
         guard form.isLive, let currentMember, participants.contains(where: { $0.member == currentMember }) else { return nil }
         if participants.count == 1 { return currentMember }

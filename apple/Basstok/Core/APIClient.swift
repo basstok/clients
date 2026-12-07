@@ -392,7 +392,8 @@ actor BasstokAPI {
     private var publicReadOnly = false
     // Sensitive signed-out operations use neither ambient credentials nor redirects.
     private static let credentialFreeSession: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
+        let configuration: URLSessionConfiguration
+        configuration = .ephemeral
         configuration.httpShouldSetCookies = false
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
@@ -2157,6 +2158,107 @@ actor BasstokAPI {
             query = .init(name: "phone_number", value: value)
         }
         return try await get("api/v1/direct-chats", query: [query])
+    }
+
+
+    func privateMessagingProfile() async throws -> PrivateMessagingProfile? {
+        do {
+            let profile: PrivateMessagingProfile = try await privateMessagingRequest("api/v1/xmpp")
+            guard profile.valid else { throw BasstokTransportError.invalidResponse }
+            return profile
+        } catch let error as BasstokAPIError where error.status == 404 {
+            return nil
+        }
+    }
+
+    func privateMessagingRecipient(_ contact: PersonalContactTarget) async throws -> PrivateMessagingRecipient {
+        let query: URLQueryItem
+        switch contact {
+        case let .address(value): query = .init(name: "address", value: value.address)
+        case let .phone(value):
+            guard MemberPhone.validNumber(value) else { throw BasstokTransportError.invalidResponse }
+            query = .init(name: "phone_number", value: value)
+        }
+        let recipient: PrivateMessagingRecipient = try await privateMessagingRequest("api/v1/xmpp/recipient", query: [query])
+        guard recipient.valid else { throw BasstokTransportError.invalidResponse }
+        return recipient
+    }
+
+    func privateMessagingInbox(owner: MemberIdentity, profile: PrivateMessagingProfile,
+                               cursor: String?, limit: Int = 8) async throws -> PrivateMessagingInboxPage {
+        guard owner.accountID == accountID, ActivityPush.validReference(owner.memberID), profile.valid,
+              profile.archiveInbox == true, MessagesEntryPage.validCursor(cursor), (1...16).contains(limit)
+        else { throw BasstokTransportError.invalidResponse }
+        var query: [URLQueryItem] = [.init(name: "section", value: "encrypted_direct"),
+                                     .init(name: "limit", value: String(limit))]
+        if let cursor { query.append(.init(name: "cursor", value: cursor)) }
+        let page: PrivateMessagingInboxPage = try await privateMessagingRequest("api/v1/member-access/messages",
+            query: query, limit: 128 * 1024)
+        let rows = page.encryptedDirect
+        guard page.owner == owner, page.items.isEmpty, rows.count <= limit, MessagesEntryPage.validCursor(page.nextCursor),
+              page.nextCursor == nil || page.nextCursor != cursor, Set(rows.map(\.id)).count == rows.count,
+              Set(rows.map(\.peer.jid)).count == rows.count, Set(rows.map(\.peer.identity)).count == rows.count,
+              rows.allSatisfy({ $0.isValid(owner: owner, profile: profile) })
+        else { throw BasstokTransportError.invalidResponse }
+        return page
+    }
+
+    func privateMessagingCredentialIDs() async throws -> Set<String> {
+        let list: PrivateMessagingCredentials = try await privateMessagingRequest("api/v1/xmpp/credentials")
+        let ids = Set(list.items.map(\.id))
+        guard list.items.count <= PrivateMessagingCredential.maximumActive, ids.count == list.items.count,
+              ids.allSatisfy(PrivateMessagingCredential.validHex) else { throw BasstokTransportError.invalidResponse }
+        return ids
+    }
+
+    func issuePrivateMessagingCredential() async throws -> PrivateMessagingCredential {
+        let credential: PrivateMessagingCredential = try await privateMessagingRequest("api/v1/xmpp/credentials",
+            method: "POST", status: 201)
+        guard PrivateMessagingCredential.validHex(credential.id), PrivateMessagingCredential.validHex(credential.password)
+        else { throw BasstokTransportError.invalidResponse }
+        return credential
+    }
+
+    func revokePrivateMessagingCredential(_ id: String) async throws {
+        guard PrivateMessagingCredential.validHex(id) else { throw BasstokTransportError.invalidResponse }
+        let _: PrivateMessagingNoContent = try await privateMessagingRequest("api/v1/xmpp/credentials/\(id)",
+            method: "DELETE", status: 204)
+    }
+
+    func privateMessagingStored(destination: String, origin: String,
+                                content: PrivateMessagingEnvelope) async throws -> PrivateMessagingSentReceipt? {
+        guard PrivateMessagingProfile.validJID(destination), PrivateMessagingEnvelope.validClientOrigin(origin), content.valid
+        else { throw BasstokTransportError.invalidResponse }
+        do {
+            let receipt: PrivateMessagingSentReceipt = try await privateMessagingRequest("api/v1/xmpp/sent",
+                query: [.init(name: "to", value: destination), .init(name: "origin_id", value: origin)],
+                limit: 128 * 1024)
+            guard receipt.to == destination, receipt.originID == origin, receipt.content == content,
+                  PrivateMessagingCredential.validHex(receipt.archiveID)
+            else { throw BasstokTransportError.invalidResponse }
+            return receipt
+        } catch let error as BasstokAPIError where error.status == 404 {
+            return nil
+        }
+    }
+
+    private func privateMessagingRequest<Response: Decodable>(
+        _ path: String, method: String = "GET", status: Int = 200, query: [URLQueryItem] = [], limit: Int = 4096
+    ) async throws -> Response {
+        try requireCurrentAuthorizationContext()
+        guard let context = authorizationContext, let origin = baseURL, origin.scheme == "https",
+              let bearerToken, !bearerToken.isEmpty
+        else { throw APIAuthorizationContextError.staleOrMissingContext }
+        let url = try Self.endpointURL(baseURL: origin, path: path, query: query)
+        let (data, response) = try await dataRequest(path, method: method, query: query, timeout: 10,
+                                                     maximumResponseBytes: limit, delegate: NoHTTPRedirects())
+        try Task.checkCancellation()
+        guard authorizationContext == context, baseURL == origin,
+              let response = response as? HTTPURLResponse, response.statusCode == status, response.url == url
+        else { throw BasstokTransportError.invalidResponse }
+        if status == 204, data.isEmpty, let empty = PrivateMessagingNoContent() as? Response { return empty }
+        do { return try decoder.decode(Response.self, from: data) }
+        catch { throw BasstokTransportError.invalidResponse }
     }
 
     func messagesEntries(owner: MemberIdentity, folder: MessagesFolder, query: String = "", cursor: String? = nil,

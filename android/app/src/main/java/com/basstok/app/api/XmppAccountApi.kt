@@ -11,13 +11,23 @@ private const val XmppResponseBytes = 4096
 private val hexCredential = Regex("[0-9a-f]{64}")
 private val dnsLabel = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
-internal data class XmppAccountEndpoint(val jid: String, val host: String, val port: Int)
+internal data class XmppAccountEndpoint(
+    val jid: String,
+    val host: String,
+    val port: Int,
+    val sentArchive: Boolean = false,
+    val archiveInbox: Boolean = false,
+    val guardedDeviceEnrollment: Boolean = false,
+)
 
 // Preserve the one-time value in the caller's current presentation only.
 internal class XmppAppPassword(val id: String, val password: String)
 
-private fun xmppDnsName(value: String): Boolean =
+internal fun xmppDnsName(value: String): Boolean =
     value.length in 1..253 && value.split('.').all(dnsLabel::matches)
+
+internal fun validHostedXmppJid(jid: String): Boolean =
+    hexCredential.matches(jid.substringBefore('@')) && xmppDnsName(jid.substringAfter('@', ""))
 
 internal suspend fun BasstokApi.xmppAccountEndpoint(): XmppAccountEndpoint? {
     if (httpsAuthenticationOrigin(baseUrl) == null) return null
@@ -32,9 +42,15 @@ internal suspend fun BasstokApi.xmppAccountEndpoint(): XmppAccountEndpoint? {
     val jid = profile.strictString("jid")
     val host = profile.strictString("host")
     val port = profile.requiredInt("port", minimum = 1, maximum = 65535)
-    require(hexCredential.matches(jid.substringBefore('@')) && xmppDnsName(jid.substringAfter('@', "")) &&
-        xmppDnsName(host))
-    return XmppAccountEndpoint(jid, host, port)
+    require(validHostedXmppJid(jid) && xmppDnsName(host))
+    require(!profile.has("sent_archive") || profile.get("sent_archive") is Boolean)
+    require(!profile.has("archive_inbox") || profile.get("archive_inbox") is Boolean)
+    require(!profile.has("guarded_device_enrollment") || profile.get("guarded_device_enrollment") is Boolean)
+    val sent = profile.optBoolean("sent_archive", false)
+    val inbox = profile.optBoolean("archive_inbox", false)
+    val guarded = profile.optBoolean("guarded_device_enrollment", false)
+    require(!(sent || inbox || guarded) || jid.substringAfter('@') == host)
+    return XmppAccountEndpoint(jid, host, port, sent, inbox, guarded)
 }
 
 internal suspend fun BasstokApi.xmppAppPasswords(): List<String> {

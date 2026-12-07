@@ -25,6 +25,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.basstok.app.api.*
 import com.basstok.app.model.*
+import com.basstok.app.secure.XmppChatSelection
+import com.basstok.app.secure.XmppEncrypted
+import com.basstok.app.secure.XmppInstallation
+import com.basstok.app.secure.XmppPrivateChat
+import com.basstok.app.secure.XmppRemoteBundle
+import com.basstok.app.secure.XmppStream
+import com.basstok.app.secure.XmppWire
 import com.basstok.app.session.ClientSettings
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
@@ -593,6 +600,8 @@ internal data class PendingWrite(
     val chatTarget: ChatLocator? get() =
         if (isChatWrite) ChatLocator(chatOwnerAccountId ?: accountId, ownerId) else null
     val allowsAutomaticDelivery: Boolean get() = kind != PendingWriteKind.SipMessage
+    val isRetiredPrivateText: Boolean get() = kind == PendingWriteKind.Message &&
+        chatOwnerAccountId != null && chatOwnerAccountId != accountId
     val isChatWrite: Boolean get() = kind != PendingWriteKind.Comment
     fun matchesMessage(id: String): Boolean = id == this.id || id == sipMessageId
     fun retainsSipRetry(message: Message): Boolean = sipRecipient != null && message.sip?.status == "unconfirmed"
@@ -726,6 +735,17 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     private lateinit var snapshot: android.content.SharedPreferences
     private val _state = MutableStateFlow(AppState(busy = true))
     val state: StateFlow<AppState> = _state.asStateFlow()
+    private val _secureChat = MutableStateFlow<XmppChatSelection?>(null)
+    internal val secureChat = _secureChat.asStateFlow()
+    internal var secureChatConnect: (XmppAccountEndpoint, CharArray) -> XmppStream = XmppStream::connectDefault
+    internal var secureChatAcceptance: suspend BasstokApi.(String, String, XmppEncrypted) -> String? =
+        BasstokApi::xmppAccepted
+    internal var secureChatPeerBundle: (XmppWire, String, UInt) -> XmppRemoteBundle? = XmppWire::bundle
+
+    private fun closeSecureChat() {
+        _secureChat.value?.chat?.close()
+        _secureChat.value = null
+    }
     private val _initialAccess = MutableStateFlow(InitialAccessState.Restoring)
     internal val initialAccess = _initialAccess.asStateFlow()
     private val _recentBasstoks = MutableStateFlow<List<String>>(emptyList())
@@ -1274,6 +1294,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
 
     fun navigate(destination: Destination) {
         advancePushNavigation()
+        if (destination != Destination.Messages) closeSecureChat()
         val retainsCurrentDetail =
             (destination == Destination.Home && _state.value.selectedContent != null) ||
                 (destination == Destination.Messages && _state.value.selectedChat != null)
@@ -1313,8 +1334,9 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
                 )
                 restartEventObservation(); true
             }
-            value.selectedChat != null ||
+            _secureChat.value != null || value.selectedChat != null ||
                 detailLoadTarget == Destination.Messages -> {
+                closeSecureChat()
                 invalidateDetailLoad()
                 _state.value = value.copy(selectedChat = null, messages = emptyList(), highlightedMessageId = null)
                 restartEventObservation(); true
@@ -1374,6 +1396,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
 
     fun openContent(id: String, commentId: String? = null) {
         advancePushNavigation()
+        closeSecureChat()
         val detailGeneration = beginDetailLoad(Destination.Home)
         val retainedCapabilities = _state.value.contentCapabilities.takeIf {
             _state.value.selectedContent?.id == id
@@ -1708,13 +1731,13 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     }
 
     fun openChat(id: String, messageId: String? = null, ownerAccountId: String? = null,
-        expectedDirectPeer: MemberIdentity? = null, done: ((Chat) -> Unit)? = null) {
+        done: ((Chat) -> Unit)? = null) {
         val owner = communicationOwner() ?: return
+        closeSecureChat()
         val account = ownerAccountId ?: owner.accountId
         advancePushNavigation()
         val detailGeneration = beginDetailLoad(Destination.Messages)
-        val residentChat = _state.value.chats.find { it.id == id && it.ownerAccountId == account &&
-            (expectedDirectPeer == null || exactPersonalDirectChat(it, owner, expectedDirectPeer)) }
+        val residentChat = _state.value.chats.find { it.id == id && it.ownerAccountId == account }
         _state.value = _state.value.enterChatDetail(residentChat, messageId)
         restartEventObservation()
         detailLoad = launchDetail(
@@ -1722,14 +1745,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
             onPresentationClosed = { revokeChatPresentation(id, account) },
         ) {
             val client = requireApi()
-            val chat = try { client.chat(id, account) } catch (failure: Exception) {
-                if (expectedDirectPeer != null && (failure is IllegalArgumentException || failure is IllegalStateException ||
-                        failure is org.json.JSONException) && failure !is CancellationException)
-                    throw ApiFailure(403, "direct_recipient_changed", false, localized("This recipient is unavailable."))
-                throw failure
-            }
-            if (expectedDirectPeer != null && !exactPersonalDirectChat(chat, owner, expectedDirectPeer))
-                throw ApiFailure(403, "direct_recipient_changed", false, localized("This recipient is unavailable."))
+            val chat = client.chat(id, account)
             require(owner in chat.participantIdentities)
             val localWrite = account == owner.accountId && !chat.hasForeignMembers() && !chat.importedHistory
             var page = client.messages(id, ownerAccountId = account)
@@ -1803,7 +1819,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         val state = _state.value
         val chat = state.selectedChat ?: return false
         if (communicationOwner() != author || !isSelectedChat(target) ||
-            !chat.canSendTextAs(author) || body.isBlank()) return false
+            !chat.canComposeRestTextAs(author) || body.isBlank()) return false
         val fence = presentationAuthorityFence()
         val supportsStaging = target.ownerAccountId == author.accountId && !chat.hasForeignMembers()
         val scopedAttachments = if (supportsStaging) attachmentScope else null
@@ -1836,7 +1852,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     internal fun chatComposerChanged(target: ChatLocator, author: MemberIdentity, text: String) {
         val chat = _state.value.selectedChat ?: return
         if (!foreground || api == null || communicationOwner() != author ||
-            !isSelectedChat(target) || !chat.canSendTextAs(author)) return
+            !isSelectedChat(target) || !chat.canComposeRestTextAs(author)) return
         val shouldPulse = typingPulseThrottle.onTextChanged(target.chatId, text)
         if (!shouldPulse || typingPulse?.isActive == true) return
         typingPulse = viewModelScope.launch {
@@ -1854,7 +1870,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
 
     fun retryPendingWrite(id: String) {
         val pending = outbox[id] ?: outbox.values.firstOrNull { it.sipMessageId == id } ?: return
-        if (!pending.belongsTo(
+        if (pending.isRetiredPrivateText || !pending.belongsTo(
                 _state.value.serverUrl,
                 _state.value.resolvedAccountId,
                 _state.value.memberId,
@@ -1906,15 +1922,20 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         viewModelScope.launch {
             try {
                 if (!current()) return@launch
-                // Discovery is read-only. Only the deliberate Start action can
-                // create/reuse a direct Chat, and its actual peer must match.
-                val chat = match.chat ?: communication(owner) { createPersonalDirectChat(owner, match) }
+                val secure = communication(owner) {
+                    val endpoint = xmppAccountEndpoint()?.takeIf { it.sentArchive }
+                        ?: throw ApiFailure(403, "secure_chat_unavailable", false,
+                            localized("Encrypted messaging is unavailable."))
+                    if (!XmppStream.supported()) throw ApiFailure(403, "secure_chat_requires_android_12", false,
+                        localized("Encrypted messaging requires Android 12 or later."))
+                    val recipient = xmppRecipient(match.input)
+                    if (recipient.owner != match.member ||
+                        recipient.jid.substringAfter('@') != endpoint.host || recipient.jid == endpoint.jid)
+                        throw ApiFailure(403, "direct_recipient_changed", false, localized("This recipient is unavailable."))
+                    XmppChatSelection(match.displayName, fence, privateChat(this, owner, endpoint, recipient, match.input))
+                }
                 if (!current()) return@launch
-                require(exactPersonalDirectChat(chat, owner, match.member))
-                _state.value = _state.value.copy(chats = listOf(chat) + _state.value.chats.filterNot {
-                    it.id == chat.id && it.ownerAccountId == chat.ownerAccountId
-                })
-                openChat(chat.id, ownerAccountId = requireNotNull(chat.ownerAccountId), expectedDirectPeer = match.member)
+                showSecureChat(secure)
                 done()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -1924,6 +1945,44 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
                 participantSearchController.finishDirectOpen(ticket, match)
             }
         }
+    }
+
+    private fun privateChat(client: BasstokApi, owner: MemberIdentity, endpoint: XmppAccountEndpoint,
+                            recipient: XmppRecipient, input: DirectRecipientInput? = null) =
+        XmppPrivateChat(XmppInstallation(getApplication<Application>(), client, owner, endpoint, secureChatConnect),
+            client, recipient, input, secureChatAcceptance, secureChatPeerBundle)
+
+    private fun showSecureChat(secure: XmppChatSelection) {
+        closeSecureChat()
+        advancePushNavigation()
+        invalidateDetailLoad()
+        _state.value = _state.value.enterChatDetail(null, null)
+        _secureChat.value = secure
+        restartEventObservation()
+    }
+
+    internal suspend fun prepareEncryptedInbox(owner: MemberIdentity): XmppAccountEndpoint? {
+        if (!XmppStream.supported()) return null
+        return communication(owner) {
+            xmppAccountEndpoint()?.takeIf { it.archiveInbox && it.sentArchive && it.guardedDeviceEnrollment }
+        }
+    }
+
+    internal suspend fun publishEncryptedInboxDevice(owner: MemberIdentity, endpoint: XmppAccountEndpoint) =
+        communication(owner) {
+            val install = XmppInstallation(getApplication<Application>(), this, owner, endpoint, secureChatConnect)
+            try { install.publish() } finally { install.close() }
+        }
+
+    internal fun openEncryptedInbox(owner: MemberIdentity, endpoint: XmppAccountEndpoint, row: XmppInboxEntry) {
+        if (owner != communicationOwner() || _state.value.destination != Destination.Messages ||
+            !endpoint.archiveInbox || !endpoint.sentArchive || !endpoint.guardedDeviceEnrollment || !XmppStream.supported() ||
+            row.peer.accountId == owner.accountId || row.jid == endpoint.jid ||
+            row.jid.substringAfter('@') != endpoint.host) return
+        val title = row.displayName ?: localized("Encrypted conversation")
+        val peer = XmppRecipient(row.jid, row.peer, title)
+        val secure = privateChat(requireApi(), owner, endpoint, peer)
+        showSecureChat(XmppChatSelection(title, presentationAuthorityFence(), secure, row.conversationId))
     }
 
     private fun commitParticipantSearchContext(state: AppState) =
@@ -1952,6 +2011,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     }
 
     private fun commitActiveSession(value: OriginSession?, state: AppState) {
+        closeSecureChat()
         nativeAppAdmission.select(value)
         _cloudflareReturn.value = null
         pendingPasskey = null
@@ -1979,6 +2039,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         accountId: String?,
         memberId: String?,
     ) {
+        closeSecureChat()
         nativeAppAdmission.select(value)
         _cloudflareReturn.value = null
         pendingPasskey = null
@@ -3789,6 +3850,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     }
 
     private suspend fun revokeContentPresentation(contentId: String) {
+        closeSecureChat()
         presentationGeneration += 1
         val revokesCurrentDetail = _state.value.selectedContent?.id == contentId ||
             _state.value.selectedContent == null
@@ -3829,6 +3891,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
             phoneRuntime.revokeChat(activeSession, chatId)
             phoneRuntime.signal()
         }
+        closeSecureChat()
         presentationGeneration += 1
         val closedChat = state.selectedChat?.takeIf { it.locator(state.resolvedAccountId) == target }
             ?: state.chats.firstOrNull { it.locator(state.resolvedAccountId) == target }
@@ -3871,6 +3934,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     }
 
     private suspend fun revokeAccountPresentation() {
+        closeSecureChat()
         phoneRuntime.installSession(null, null, null)
         presentationGeneration += 1
         invalidateDetailLoad()
@@ -4431,6 +4495,12 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
                 delivering -= write.id
                 return
             }
+            if (write.isRetiredPrivateText || priorPrivateDirect(write)) {
+                if (!fence.accepts(presentationGeneration, sessionAuthorizationGeneration)) return
+                delivering -= write.id
+                markPending(write, failed = true)
+                return
+            }
 
             for (index in write.assetIds.size until write.attachmentUris.size) {
                 if (!fence.accepts(presentationGeneration, sessionAuthorizationGeneration) ||
@@ -4559,11 +4629,22 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         }
     }
 
+    private suspend fun priorPrivateDirect(write: PendingWrite): Boolean {
+        if (write.kind != PendingWriteKind.Message) return false
+        val owner = MemberIdentity(write.accountId, write.authorMemberId)
+        val target = checkNotNull(write.chatTarget)
+        val state = _state.value
+        val current = state.selectedChat?.takeIf { it.locator(owner.accountId) == target }
+            ?: state.chats.firstOrNull { it.locator(owner.accountId) == target }
+            ?: requireApi().chat(target.chatId, target.ownerAccountId)
+        return current.isFormerPersonalDirectFor(owner)
+    }
+
     private fun flushOutbox() {
         if (outboxFlush?.isActive == true) return
         outboxFlush = viewModelScope.launch {
             for (write in outbox.values.toList()) {
-                if (!write.allowsAutomaticDelivery || write.id !in outbox ||
+                if (!write.allowsAutomaticDelivery || write.isRetiredPrivateText || write.id !in outbox ||
                     !write.belongsTo(
                         _state.value.serverUrl,
                         _state.value.resolvedAccountId,
@@ -5317,6 +5398,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     }
 
     override fun onCleared() {
+        closeSecureChat()
         phoneRuntime.setForeground(false)
         super.onCleared()
     }

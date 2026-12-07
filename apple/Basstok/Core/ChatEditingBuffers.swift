@@ -12,8 +12,27 @@ final class ChatEditingBuffers {
         fileprivate let generation: UUID
     }
 
+    struct PrivateContext: Equatable {
+        let scope: PersonalPresentation.Scope
+        let member: MemberIdentity
+        let conversationID: String
+        fileprivate let generation: UUID
+    }
+
+    private enum Destination: Equatable {
+        case chat(Context)
+        case encrypted(PrivateContext)
+
+        var generation: UUID {
+            switch self {
+            case let .chat(context): context.generation
+            case let .encrypted(context): context.generation
+            }
+        }
+    }
+
     private struct Entry {
-        let context: Context
+        let destination: Destination
         let text: String
         let reply: MessageReplyTarget?
     }
@@ -30,9 +49,19 @@ final class ChatEditingBuffers {
         Context(scope: scope, member: member, chatID: chatID, generation: generation)
     }
 
+    func privateContext(scope: PersonalPresentation.Scope, member: MemberIdentity, conversationID: String) -> PrivateContext {
+        PrivateContext(scope: scope, member: member, conversationID: conversationID, generation: generation)
+    }
+
     func text(for context: Context) -> String {
-        guard context.generation == generation,
-              let index = entries.firstIndex(where: { $0.context == context }) else { return "" }
+        text(for: .chat(context))
+    }
+
+    func privateText(for context: PrivateContext) -> String { text(for: .encrypted(context)) }
+
+    private func text(for destination: Destination) -> String {
+        guard destination.generation == generation,
+              let index = entries.firstIndex(where: { $0.destination == destination }) else { return "" }
         let entry = entries.remove(at: index)
         entries.append(entry)
         return entry.text
@@ -40,26 +69,30 @@ final class ChatEditingBuffers {
 
     func reply(for context: Context) -> MessageReplyTarget? {
         guard context.generation == generation else { return nil }
-        return entries.first { $0.context == context }?.reply
+        return entries.first { $0.destination == .chat(context) }?.reply
     }
 
     func store(_ text: String, for context: Context) {
         let selected = reply(for: context)
-        store(text.utf8.count > Self.maximumTextBytes && selected != nil ? "" : text, reply: selected, for: context)
+        store(text.utf8.count > Self.maximumTextBytes && selected != nil ? "" : text, reply: selected, for: .chat(context))
+    }
+
+    func storePrivate(_ text: String, for context: PrivateContext) {
+        store(text, reply: nil, for: .encrypted(context))
     }
 
     func selectReply(_ reply: MessageReplyTarget?, for context: Context) {
-        store(text(for: context), reply: reply, for: context)
+        store(text(for: context), reply: reply, for: .chat(context))
     }
 
-    private func store(_ text: String, reply: MessageReplyTarget?, for context: Context) {
-        guard context.generation == generation, reply?.isValid ?? true else { return }
-        entries.removeAll { $0.context == context }
+    private func store(_ text: String, reply: MessageReplyTarget?, for destination: Destination) {
+        guard destination.generation == generation, reply?.isValid ?? true else { return }
+        entries.removeAll { $0.destination == destination }
         guard !text.isEmpty || reply != nil, text.utf8.count <= Self.maximumTextBytes else { return }
         let entryBytes = text.utf8.count + (reply?.messageID.utf8.count ?? 0)
         while !entries.isEmpty && (entries.count >= Self.maximumEntries ||
             bytes + entryBytes > Self.maximumTotalBytes) { entries.removeFirst() }
-        entries.append(Entry(context: context, text: text, reply: reply))
+        entries.append(Entry(destination: destination, text: text, reply: reply))
     }
 
     func clear() {

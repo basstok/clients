@@ -115,12 +115,14 @@ struct MessagesView: View {
     @Environment(AppState.self) private var state
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showsNewMessage = false
+    @State private var expandedPrivateSelection: PrivateMessagingInboxRow?
+    @State private var initialMessageRecipient = ""
     @State private var tabReturnRevision: Int?
 
     var body: some View {
         Group {
             if usesExpandedLayout {
-                ExpandedMessagesView(selection: $expandedSelection, path: Binding(
+                ExpandedMessagesView(selection: $expandedSelection, privateSelection: $expandedPrivateSelection, path: Binding(
                     get: { websiteRouteDepth == nil ? NavigationPath() : path },
                     set: {
                         // Expanded Chat selection uses the detail column. A
@@ -132,8 +134,8 @@ struct MessagesView: View {
                 compactView
             }
         }
-        .sheet(isPresented: $showsNewMessage) {
-            NewMessageView { chat in
+        .sheet(isPresented: $showsNewMessage, onDismiss: { initialMessageRecipient = "" }) {
+            NewMessageView(initialRecipient: initialMessageRecipient) { chat in
                 showsNewMessage = false
                 let destination = ChatDestination(chatID: chat.id, messageID: nil)
                 if usesExpandedLayout { expandedSelection = destination }
@@ -143,7 +145,8 @@ struct MessagesView: View {
         .onChange(of: usesExpandedLayout) { _, isExpanded in
             guard !isExpanded, websiteRouteDepth == nil else { return }
             path = NavigationPath([MessagesFolder.inbox])
-            if let expandedSelection { path.append(expandedSelection) }
+            if let expandedPrivateSelection { path.append(expandedPrivateSelection) }
+            else if let expandedSelection { path.append(expandedSelection) }
         }
         .onChange(of: state.messagesNavigationRevision) {
             // Only deliberate personal-tab activation changes this revision.
@@ -154,11 +157,21 @@ struct MessagesView: View {
             tabReturnRevision = replay ? state.messagesNavigationRevision : nil
             withAnimation { path = replay ? NavigationPath() : NavigationPath([MessagesFolder.inbox]) }
             expandedSelection = nil
+            expandedPrivateSelection = nil
             websiteRouteDepth = nil
         }
         .onChange(of: state.sessionAuthorizationContextID) {
             showsNewMessage = false
+            initialMessageRecipient = ""
+            expandedPrivateSelection = nil
             tabReturnRevision = nil
+        }
+        .onChange(of: state.requestedMessageContact, initial: true) { _, contact in
+            guard let contact, state.selectedTab == .messages, state.isAuthenticated, !state.phoneVerificationRequired else { return }
+            state.requestedMessageContact = nil
+            guard !showsNewMessage else { return }
+            initialMessageRecipient = contact.address
+            beginMessage()
         }
     }
 
@@ -172,6 +185,7 @@ struct MessagesView: View {
                 selection: .constant(nil),
                 newMessage: beginMessage,
                 open: { path.append($0) },
+                openPrivate: { path.append($0) },
                 openFolder: { path = NavigationPath([$0]) },
                 openWebsite: { path.append($0) },
                 websiteEntered: { context in
@@ -194,7 +208,11 @@ struct MessagesView: View {
             })
             .navigationDestination(for: ChatDestination.self) { destination in
                 ChatDetailView(destination: destination)
-                    .onAppear { expandedSelection = destination }
+                    .onAppear { expandedPrivateSelection = nil; expandedSelection = destination }
+            }
+            .navigationDestination(for: PrivateMessagingInboxRow.self) { row in
+                PrivateMessagesDetail(row: row, text: state.personalPresentation.privateDraft(for: row, in: state))
+                    .onAppear { expandedSelection = nil; expandedPrivateSelection = row }
             }
             .navigationDestination(for: WebsiteNotificationRoute.self) { route in
                 WebsiteNotificationDestination(route: route)
@@ -210,6 +228,7 @@ struct MessagesView: View {
         }
         showsNewMessage = true
     }
+
 }
 
 
@@ -217,6 +236,8 @@ struct ChatList: View {
     @Binding var selection: ChatDestination?
     let newMessage: () -> Void
     let open: (ChatDestination) -> Void
+    var openPrivate: ((PrivateMessagingInboxRow) -> Void)? = nil
+    var selectedPrivate: String?
     var inboxDefaultChanged: ((ChatLocator?) -> Void)? = nil
     var openFolder: ((MessagesFolder) -> Void)?
     var openWebsite: (WebsiteReaderEntryRoute) -> Void = { _ in }
@@ -257,7 +278,9 @@ struct ChatList: View {
             } else if let chatID {
                 searchList(chatID)
             } else {
-                MessagesRootList(originatingTab: state.isCommunityContext ? .communityMessages : .messages, newMessage: newMessage, open: open, selectedChat: selection?.chatID, inboxDefaultChanged: inboxDefaultChanged, openFolder: openFolder, openWebsite: openWebsite, websiteEntryScope: websiteEntryScope, connectWebsite: {
+                MessagesRootList(originatingTab: state.isCommunityContext ? .communityMessages : .messages, newMessage: newMessage, open: open,
+                    openPrivate: openPrivate, selectedPrivate: selectedPrivate, selectedChat: selection?.chatID,
+                    inboxDefaultChanged: inboxDefaultChanged, openFolder: openFolder, openWebsite: openWebsite, websiteEntryScope: websiteEntryScope, connectWebsite: {
                     websiteEntryScope = state.personalPresentationScope
                     showsWebsiteEntry = true
                 }, createGroup: beginGroupCreation, compactReadOwner: compactReadOwner)
@@ -742,6 +765,9 @@ struct ChatDetailView: View {
         )
     }
     private var hasLiveComposer: Bool { isAccessible && chat?.form.isLive == true }
+    private var canSendOrdinaryMessage: Bool {
+        hasLiveComposer && state.canComposeOrdinaryMessage(in: destination.chatID)
+    }
     private var canReport: Bool {
         guard hasLiveComposer, let member = state.currentMemberIdentity else { return false }
         return chat?.participants.contains { $0.member == member } == true
@@ -883,7 +909,7 @@ struct ChatDetailView: View {
                     openReport: canReport ? { openReport(messageID: $0) } : nil)
                     .accessibilityIdentifier("chat-detail-" + destination.chatID.chatID)
                     .frame(minHeight: 0, maxHeight: .infinity)
-                if hasLiveComposer {
+                if canSendOrdinaryMessage {
                     MessageComposer(chatID: destination.chatID, audioNamespace: audioNamespace,
                         attachmentEditing: attachmentEditing, photoEditing: photoEditing,
                         openScheduledMessages: openScheduledMessages, locationOpening: locationOpening,
@@ -900,6 +926,10 @@ struct ChatDetailView: View {
                     Text(localized("Imported history · Read-only")).font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity).padding(.vertical, 10)
                         .background(.bar).accessibilityIdentifier("chat-imported-read-only")
+                } else if hasLiveComposer {
+                    Text(localized("Earlier messages · Read-only")).font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                        .background(.bar).accessibilityIdentifier("chat-private-read-only")
                 }
             }
             .animation(reduceMotion || attachmentEditing.sentAudioGeometry == nil ? nil : .smooth(duration: 0.4),
@@ -3064,6 +3094,8 @@ struct NewMessageView: View {
     @State private var showsEmail = false
     @State private var exactRead: (lookup: NewMessageExactLookup, result: NewMessageExactResult)?
     @State private var exactRetry = 0
+    @State private var privateDestination: PrivateMessagesDestination?
+    @State private var privateAttachmentWarning = false
     @State private var creationTask: Task<Void, Never>?
     @State private var manualSearchTask: Task<Void, Never>?
     @State private var contacts: [AccountContact] = []
@@ -3322,10 +3354,9 @@ struct NewMessageView: View {
                     switch exactResult {
                     case let .found(discovery):
                         Button {
-                            guard renderedExactLookup == exactLookup, exactDiscovery == discovery else { return }
-                            if let chat = discovery.chat, hasNoUnsentWork {
-                                openDiscoveredChat(chat)
-                            } else { inputFocused = true }
+                            guard let renderedExactLookup, renderedExactLookup == exactLookup,
+                                  exactDiscovery == discovery else { return }
+                            _ = openPrivateRecipient(renderedExactLookup, discovery: discovery)
                         } label: {
                             HStack(spacing: 10) {
                                 // This is a foreign qualified recipient. Never look up
@@ -3391,6 +3422,9 @@ struct NewMessageView: View {
             }
             .navigationTitle(localized("New Message"))
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(item: $privateDestination) { destination in
+                PrivateMessagesDetail(destination: destination, text: $text)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(localized("Cancel"), systemImage: "xmark") { closeWorkspace() }
@@ -3470,6 +3504,11 @@ struct NewMessageView: View {
             }
             .onChange(of: state.accountPresentationUnavailable) { _, unavailable in
                 if unavailable { closeWorkspace() }
+            }
+            .alert(localized("Only text is available in private messages."), isPresented: $privateAttachmentWarning) {
+                Button(localized("OK"), role: .cancel) {}
+            } message: {
+                Text(localized("Remove the attachment to continue."))
             }
             .onChange(of: selected) {
                 if !selected.isEmpty, !creating { editingRecipient = false; inputFocused = true }
@@ -3645,7 +3684,7 @@ struct NewMessageView: View {
         guard !closed else { return }
         retireWorkspace()
         inputFocused = false
-        attachment = nil; text = ""; submission = nil; resolvedChat = nil; exactRead = nil
+        attachment = nil; text = ""; submission = nil; resolvedChat = nil; exactRead = nil; privateDestination = nil
         if shouldDismiss { dismiss() }
     }
 
@@ -3838,6 +3877,15 @@ struct NewMessageView: View {
         }
     }
 
+    private func openPrivateRecipient(_ lookup: NewMessageExactLookup, discovery: DirectChatDiscovery) -> Bool {
+        guard currentWorkspace, !creating, !preparingAttachment, privateDestination == nil,
+              lookup == exactLookup, discovery == exactDiscovery else { return false }
+        guard attachment == nil else { privateAttachmentWarning = true; return false }
+        focusedField = nil
+        privateDestination = .init(source: .contact(lookup.contact, discovery.recipient.member), title: discovery.recipient.displayName)
+        return true
+    }
+
     private func loadFirstPage() async {
         await search.loadFirstPage { query, offset, limit in
             try await state.searchMembers(query, offset: offset, limit: limit)
@@ -3866,13 +3914,13 @@ struct NewMessageView: View {
               searchInput.text.isEmpty || contactAddress != nil || ownPhoneRecipient != nil else { return false }
         let fence = state.presentationPublicationFence()
         let identity = searchIdentity
-        let directLookup = exactLookup
-        let directPeer = exactDiscovery?.recipient.member
-        let directAddress = directLookup?.contact
-        guard directAddress == nil || directPeer != nil else { return false }
+        if let lookup = exactLookup {
+            guard let discovery = exactDiscovery else { return false }
+            return openPrivateRecipient(lookup, discovery: discovery)
+        }
         let participantIDs = ownPhoneRecipient.map { [$0.id] } ?? selected
         let requestedTitle = selected.count > 1 ? title : nil
-        if creationIdentity.prepare(participantIDs: participantIDs, title: requestedTitle, directAddress: directAddress, directPeer: directPeer) {
+        if creationIdentity.prepare(participantIDs: participantIDs, title: requestedTitle) {
             resolvedChat = nil
             submission = nil
         }
@@ -3883,25 +3931,14 @@ struct NewMessageView: View {
         creating = true
         creationTask = Task {
             defer { if identity == searchIdentity, !closed { creating = false } }
-            guard identity == searchIdentity, currentWorkspace, !Task.isCancelled,
-                  directLookup == nil || directLookup == exactLookup else { return }
+            guard identity == searchIdentity, currentWorkspace, !Task.isCancelled else { return }
             let created: Chat?
-            if let directAddress, let directPeer, let directLookup {
-                do { created = try await state.createDirectChat(directAddress, expectedPeer: directPeer) }
-                catch {
-                    if identity == searchIdentity, currentWorkspace, !Task.isCancelled,
-                       directLookup == exactLookup, !(error is CancellationError) {
-                        exactRead = (directLookup, .init(error: error))
-                    }
-                    return
-                }
-            } else if let resolvedChat { created = resolvedChat }
+            if let resolvedChat { created = resolvedChat }
             else {
                 created = await state.createChat(id: request.value, createdAt: request.createdAt,
                     participantIDs: participantIDs, title: requestedTitle)
             }
-            guard let chat = created, identity == searchIdentity, currentWorkspace, !Task.isCancelled,
-                  directLookup == nil || (directLookup == exactLookup && directPeer == exactDiscovery?.recipient.member) else { return }
+            guard let chat = created, identity == searchIdentity, currentWorkspace, !Task.isCancelled else { return }
             resolvedChat = chat
             let admitted = await state.sendCapturedMessage(message.attachment, body: message.body,
                 id: message.id, createdAt: message.createdAt, chatID: chat.id, admittedUnder: fence,
@@ -4653,12 +4690,14 @@ struct ChatTextInput: UIViewRepresentable {
     var dateInput: ChatSendLaterSelection? = nil
     var dateChanged: (ChatSendLaterSelection, Date) -> Void = { _, _ in }
     var textRequested: (ChatSendLaterSelection) -> Void = { _ in }
+    var fieldIdentifier = "message-field"
     let send: () -> Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> TextView {
         let view = TextView()
+        view.accessibilityIdentifier = fieldIdentifier
         view.delegate = context.coordinator
         view.hardwareSend = { [weak coordinator = context.coordinator] view in coordinator?.submit(view) }
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.requestText(_:)))

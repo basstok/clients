@@ -58,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -72,6 +73,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.basstok.app.model.*
 import com.basstok.app.api.BasstokApi
 import com.basstok.app.api.callingLines
+import com.basstok.app.secure.XmppChatSelection
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -147,6 +149,7 @@ internal fun BasstokApp(
     nearbyLocationReader: suspend (Context) -> NearbyNewsFix? = ::readNearbyNewsFix,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
+    val secureSelection by model.secureChat.collectAsStateWithLifecycle()
     val sessionEpoch by model.sessionEpoch.collectAsStateWithLifecycle()
     val callLaunch by model.callLaunch.collectAsStateWithLifecycle()
     val participantSearch by model.participantSearch.collectAsStateWithLifecycle()
@@ -316,7 +319,7 @@ internal fun BasstokApp(
                 openingStoryId = null
                 newsRefresh++
             }
-            Destination.Messages -> if (state.selectedChat != null) model.back()
+            Destination.Messages -> if (state.selectedChat != null || secureSelection != null) model.back()
             Destination.Calls -> openKeypad = false
             else -> Unit
         }
@@ -349,7 +352,7 @@ internal fun BasstokApp(
             }
         }
     }
-    BackHandler(state.destination != Destination.Messages || state.selectedChat != null) {
+    BackHandler(state.destination != Destination.Messages || state.selectedChat != null || secureSelection != null) {
         when {
             selectedTab == Destination.Communities -> backInNews()
             state.destination == Destination.Contacts -> model.navigate(Destination.You)
@@ -447,7 +450,8 @@ internal fun BasstokApp(
                 // stock app bars. Scaffold supplies the system inset even without one.
                 val ownsBar = state.destination == Destination.Search ||
                     state.destination in setOf(Destination.Email, Destination.Calls, Destination.You) && canParticipate ||
-                    state.destination == Destination.Messages && (communicationOwner != null || state.selectedChat != null)
+                    state.destination == Destination.Messages &&
+                        (communicationOwner != null || state.selectedChat != null || secureSelection != null)
                 if (!ownsBar) {
                     val titleContent: @Composable () -> Unit = {
                         val title = if (selectedTab != Destination.Communities) screenTitle(state)
@@ -554,10 +558,15 @@ internal fun BasstokApp(
                             val page = remember(selection) {
                                 mutableStateOf<FiledChats?>(if (folder.value == ChatFolder.Inbox && query.isEmpty()) chatInbox.inbox else null)
                             }
-                            MessagesSurface(state, model, { accountOpen = true }) {
+                            MessagesSurface(state, secureSelection?.takeIf {
+                                it.fence == model.presentationAuthorityFence() && communicationOwner != null
+                            }, model, { accountOpen = true }) {
                                 if (communicationOwner == null) ChatList(state, model, openChat)
                                 else ChatInbox(model, communicationOwner, chatInbox, model::openChatFromInbox,
-                                    openChat, state.selectedChat?.locator(state.resolvedAccountId), onActivity = { model.navigate(Destination.Activity) },
+                                    openChat, state.selectedChat?.locator(state.resolvedAccountId),
+                                    detailSelected = state.selectedChat != null || secureSelection != null,
+                                    onActivity = { model.navigate(Destination.Activity) },
+                                    selectedEncrypted = secureSelection?.conversationId,
                                     folderState = folder, searchField = field, search = search, searchScope = searchScope,
                                     pageSelection = selection, pageState = page)
                             }
@@ -1090,13 +1099,15 @@ private fun CommentActionsMenu(
 @Composable
 private fun MessagesSurface(
     state: AppState,
+    secureSelection: XmppChatSelection?,
     model: BasstokViewModel,
     onAccount: () -> Unit,
     inbox: @Composable () -> Unit,
 ) {
-    NativeListDetail(state.selectedChat != null, list = inbox) { showBack ->
-        if (state.selectedChat != null) ChatDetail(state, model, onAccount,
-            back = if (showBack) ({ model.back() }) else null)
+    NativeListDetail(secureSelection != null || state.selectedChat != null, list = inbox) { showBack ->
+        val back = if (showBack) ({ model.back(); Unit }) else null
+        if (secureSelection != null) SecureMessageDetail(secureSelection, back)
+        else if (state.selectedChat != null) ChatDetail(state, model, onAccount, back)
         else WelcomePane(localized("Choose a chat"), localized("Messages stay private to their participants."))
     }
 }
@@ -1189,7 +1200,7 @@ internal fun ChatDetail(state: AppState, model: BasstokViewModel, onAccount: () 
     val currentMember = model.communicationOwner()
     val locationFence = model.presentationAuthorityFence()
     val localWrite = chat.ownerAccountId == currentMember?.accountId && !chat.hasForeignMembers() && !chat.importedHistory
-    val canCompose = chat.canSendTextAs(currentMember)
+    val canCompose = chat.canComposeRestTextAs(currentMember)
     val target = chat.locator(currentMember?.accountId)
     var text by remember(target, currentMember) { mutableStateOf("") }
     var files by remember(target, currentMember) { mutableStateOf<List<android.net.Uri>>(emptyList()) }
@@ -1305,7 +1316,7 @@ internal fun ChatDetail(state: AppState, model: BasstokViewModel, onAccount: () 
                         message.attribution?.let { Text(localized("via {0}", it), style = MaterialTheme.typography.labelSmall) }
                         Text(if (message.pending) localized("Sending…") else if (message.failed && message.sip == null) localized("Not sent") else relative(message.createdAt), style = MaterialTheme.typography.labelSmall)
                         if (message.failed) Row {
-                            TextButton(onClick = {
+                            if (canCompose || message.sip != null) TextButton(onClick = {
                                 model.retryPendingWrite(message.id)
                             }) { Text(localized("Retry")) }
                             TextButton(onClick = { model.discardPendingWrite(message.id) }) { Text(localized("Discard")) }
@@ -1326,6 +1337,10 @@ internal fun ChatDetail(state: AppState, model: BasstokViewModel, onAccount: () 
         }
         if (state.someoneTypingInSelectedChat) ChatTypingStatus()
         HorizontalDivider()
+        if (chat.isFormerPersonalDirectFor(currentMember)) Text(
+            stringResource(R.string.secure_chat_former_history), Modifier.padding(12.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (canCompose && target != null && currentMember != null)
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (attachmentScope != null) {

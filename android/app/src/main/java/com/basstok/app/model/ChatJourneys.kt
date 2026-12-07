@@ -52,6 +52,15 @@ internal fun Chat.locator(routedAccountId: String?): ChatLocator? =
 internal fun Chat.canSendTextAs(member: MemberIdentity?): Boolean =
     !importedHistory && ownerAccountId != null && member != null && member in participantIdentities
 
+internal fun Chat.isFormerPersonalDirectFor(member: MemberIdentity?): Boolean {
+    if (member == null) return false
+    val peer = participantIdentities.singleOrNull { it != member } ?: return false
+    return exactPersonalDirectChat(this, member, peer)
+}
+
+internal fun Chat.canComposeRestTextAs(member: MemberIdentity?): Boolean =
+    canSendTextAs(member) && !isFormerPersonalDirectFor(member)
+
 internal enum class ChatFolder(val wire: String) { Inbox("inbox"), Archive("archive"), Trash("trash") }
 
 internal data class FiledChat(val chat: Chat, val accountId: String, val folder: ChatFolder, val revision: ULong) {

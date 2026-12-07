@@ -2723,7 +2723,7 @@
       "get": {
         "operationId": "readXmppProfile",
         "summary": "Read your private messaging login profile",
-        "description": "Available on the admitted personal founder's canonical HTTPS origin while its private direct TLS XMPP listener is active. Requires the owner's current human session. New chat app passwords support channel-bound SCRAM-SHA-256 over direct TLS. The assigned opaque bare JID remains stable when that Account moves storage. Responses are no-store.",
+        "description": "Available on the admitted personal founder's canonical HTTPS origin while its private direct TLS XMPP listener is active. Requires the owner's current human session. New chat app passwords support channel-bound SCRAM-SHA-256 over direct TLS. The assigned opaque bare JID remains stable when that Account moves storage. The sent_archive capability indicates an exact owner-local read of committed outgoing ciphertext. The archive_inbox capability indicates the encrypted_direct Messages section and unfiltered, counterpart-scoped MAM forward paging from an exact archive ID. The encrypted section currently requires managed Account storage. The guarded_device_enrollment capability indicates the owner-only XMPP command to conditionally publish a device and its public key bundle together. Responses are no-store.",
         "security": [{"memberBearer": []}],
         "responses": {
           "200": {"description": "Current messaging profile.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppProfile"}}}},
@@ -2781,6 +2781,23 @@
         "responses": {
           "200": {"description": "Exact authorized messaging recipient.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRecipient"}}}},
           "404": {"description": "The recipient or private messaging profile is unavailable."},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/sent": {
+      "get": {
+        "operationId": "readXmppSent",
+        "summary": "Read one committed outgoing encrypted message",
+        "description": "Requires the owner and private listener conditions of the XMPP profile. Looks up a specific outgoing message by its destination bare JID and client-assigned origin ID. The response is available only once the sender's archive publishes the exact ciphertext. Compare the returned destination, origin and encrypted content against the locally staged message before treating it as stored. An absent response can mean publication is still pending. The destination need not still be hosted. This read uses only the sender's archive and provides no recipient delivery or read status. Responses are no-store.",
+        "security": [{"memberBearer": []}],
+        "parameters": [
+          {"name": "to", "in": "query", "required": true, "schema": {"$ref": "#/components/schemas/XmppBareJid"}},
+          {"name": "origin_id", "in": "query", "required": true, "schema": {"$ref": "#/components/schemas/XmppOriginId"}}
+        ],
+        "responses": {
+          "200": {"description": "The exact encrypted message visible in the sender's archive.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppSent"}}}},
+          "404": {"description": "The sent message is not visible or the private messaging profile is unavailable."},
           "default": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -2854,7 +2871,7 @@
             "schema": {
               "$ref": "#/components/schemas/MessagesSection"
             },
-            "description": "all retains the mixed traversal; messages returns known native and filed entries without source HTTP; communities returns connected-community discovery ordered by recorded personal use; xenforo_conversations returns unfiled private Conversation references from bounded source index reads."
+            "description": "all retains the mixed traversal. messages returns known native and filed entries without source HTTP. communities returns connected-community discovery ordered by recorded personal use. xenforo_conversations returns unfiled private Conversation references from bounded source index reads. encrypted_direct returns a separate typed encrypted_direct array with the required ordinary items array empty. Requires the current admitted personal founder on the canonical HTTPS Account origin and archive_inbox capability. Accepts cursor, optional inbox folder and limit 1–16 with default 8. Other query fields are unsupported for this section. Entries describe the owner's committed encrypted history, including after a peer retires. Advance through next_cursor even when the encrypted_direct array is empty."
           },
           {
             "name": "query",
@@ -2873,7 +2890,7 @@
               "minLength": 1,
               "maxLength": 4096
             },
-            "description": "Exact continuation from the same scope and query."
+            "description": "Exact continuation from the same scope and query. Encrypted conversation continuations also bind the current hosted generation."
           },
           {
             "name": "limit",
@@ -2882,8 +2899,9 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 100,
-              "default": 50
-            }
+            "default": 50
+            },
+            "description": "Encrypted direct conversations have a separate page bound of 1–16 and default to 8."
           },
           {
             "name": "community",
@@ -2914,6 +2932,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "The encrypted direct section is unavailable on this Account or listener."
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -19128,7 +19149,10 @@
           "host": {"type": "string", "format": "hostname"},
           "port": {"type": "integer", "minimum": 1, "maximum": 65535},
           "tls": {"type": "string", "enum": ["direct"]},
-          "omemo": {"type": "string", "enum": ["eu.siacs.conversations.axolotl"]}
+          "omemo": {"type": "string", "enum": ["eu.siacs.conversations.axolotl"]},
+          "sent_archive": {"type": "boolean", "default": false},
+          "archive_inbox": {"type": "boolean", "default": false},
+          "guarded_device_enrollment": {"type": "boolean", "default": false}
         }
       },
       "XmppCredentialId": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
@@ -19160,6 +19184,43 @@
           "jid": {"$ref": "#/components/schemas/XmppBareJid"},
           "identity": {"$ref": "#/components/schemas/MemberIdentity"},
           "display_name": {"type": "string"}
+        }
+      },
+      "XmppOriginId": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[!-~]+$"},
+      "XmppDeviceId": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+      "XmppSent": {
+        "type": "object",
+        "required": ["archive_id", "origin_id", "to", "content"],
+        "additionalProperties": false,
+        "properties": {
+          "archive_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "origin_id": {"$ref": "#/components/schemas/XmppOriginId"},
+          "to": {"$ref": "#/components/schemas/XmppBareJid"},
+          "content": {
+            "type": "object",
+            "required": ["sender_device", "initialization_vector", "keys", "ciphertext"],
+            "additionalProperties": false,
+            "properties": {
+              "sender_device": {"$ref": "#/components/schemas/XmppDeviceId"},
+              "initialization_vector": {"type": "string", "contentEncoding": "base64", "minLength": 16, "maxLength": 24},
+              "keys": {
+                "type": "array", "minItems": 1, "maxItems": 16,
+                "description": "Encrypted keys in their original stanza order.",
+                "items": {
+                  "type": "object",
+                  "required": ["device", "prekey", "ciphertext"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "device": {"$ref": "#/components/schemas/XmppDeviceId"},
+                    "prekey": {"type": "boolean"},
+                    "ciphertext": {"type": "string", "contentEncoding": "base64", "minLength": 4, "maxLength": 2732}
+                  }
+                }
+              },
+              "ciphertext": {"type": ["string", "null"], "contentEncoding": "base64", "minLength": 4, "maxLength": 87384,
+                "description": "Null for a legacy OMEMO key transport message without a payload."}
+            }
+          }
         }
       },
       "DirectChatInput": {
@@ -25831,7 +25892,8 @@
           "all",
           "messages",
           "communities",
-          "xenforo_conversations"
+          "xenforo_conversations",
+          "encrypted_direct"
         ],
         "default": "all"
       },
@@ -26525,8 +26587,34 @@
             "items": {
               "$ref": "#/components/schemas/MessagesConversationIndexFailure"
             }
+          },
+          "encrypted_direct": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {"$ref": "#/components/schemas/XmppInboxEntry"},
+            "description": "Present on every successful encrypted_direct page, including empty pages. Follow next_cursor for additional owner-local archive heads. List order is stable by conversation identifier."
           }
         }
+      },
+      "XmppInboxEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["conversation_id", "peer", "visible_through"],
+        "properties": {
+          "conversation_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "peer": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["jid", "identity"],
+            "properties": {
+              "jid": {"$ref": "#/components/schemas/XmppBareJid"},
+              "identity": {"$ref": "#/components/schemas/MemberIdentity"},
+              "display_name": {"type": "string", "minLength": 1, "maxLength": 256}
+            }
+          },
+          "visible_through": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$", "description": "Canonical positive unsigned 64-bit owner-local archive position. Use the actual archive ID of the last processed stanza to advance that conversation's MAM cursor."}
+        },
+        "description": "An owner-local encrypted archive discovered without decrypting or disclosing its contents. The exact hosted peer and conversation stay stable after retirement. A current authorized contact display name may be supplied. Presence here grants no authority to send, retrieve a new encryption identity or assert trust."
       },
       "ContactTarget": {
         "oneOf": [

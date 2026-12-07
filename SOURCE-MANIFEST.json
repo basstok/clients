@@ -11,14 +11,14 @@
       "sha256": "735a76734fc635f531d3880ee8d183e5fad74b3ea601e6e3162cb7cbb76bbbd2"
     },
     "README.md": {
-      "bytes": 4503,
+      "bytes": 4748,
       "executable": false,
-      "sha256": "331b06a3f8a00f7e532709610d00dc3297c68fe2e62ee812f72818263cc62918"
+      "sha256": "e387817e83a525cf355961d5a7b72cb2f42366264e672a95e8564607ae98174e"
     },
     "android/app/build.gradle.kts": {
-      "bytes": 7230,
+      "bytes": 7339,
       "executable": false,
-      "sha256": "c353760e9e7c73c05dcb54b851b0e5ccbe5d5e8d930de0e74a91a87fc0ab3695"
+      "sha256": "208de1c3aadbb871d51bf088bd36808322f0967d69728bacde3e345a07e59d46"
     },
     "android/app/proguard-rules.pro": {
       "bytes": 196,
@@ -34,6 +34,11 @@
       "bytes": 1210,
       "executable": false,
       "sha256": "ea9159eb3c89fa6f61896988398abb88f0f6c9b4440fe7f09929126164c4b74f"
+    },
+    "android/app/src/main/assets/omemo-notices/OnGres-LICENSE.txt": {
+      "bytes": 2595,
+      "executable": false,
+      "sha256": "a90d61ae42d065164b56f47a3f2feae6a89ebd2d795f903c71efb0c05908d215"
     },
     "android/app/src/main/assets/omemo-notices/Picomemo-LICENSE.txt": {
       "bytes": 737,
@@ -73,7 +78,7 @@
     "android/app/src/main/cpp/omemo_jni.c": {
       "bytes": 8169,
       "executable": false,
-      "sha256": "89d37793295c80951532bec9aaf1cfa8c5807863382b3bede7a95cc3d950902c"
+      "sha256": "1f6e1d71f50ccd2baeffe3949b2e90af5799e228cfe15e6df1b9e0e5117541ac"
     },
     "android/app/src/main/cpp/phone_jni.c": {
       "bytes": 4609,
@@ -156,9 +161,9 @@
       "sha256": "6bbe6383b57b3faac903732f8c0e6e6ff7cc8c86718f0eae766fb11dcc3a3b4c"
     },
     "android/app/src/main/java/com/basstok/app/BasstokViewModel.kt": {
-      "bytes": 246319,
+      "bytes": 250400,
       "executable": false,
-      "sha256": "f793ad15fd387917041734756836f4fd75ba453c5ba627a95e9d0216ff14e53d"
+      "sha256": "63da779c508180922e2c5132665ebfb5d9ff270dd3e0cb2e6494f78273524279"
     },
     "android/app/src/main/java/com/basstok/app/CallAudioOwnership.kt": {
       "bytes": 460,
@@ -191,9 +196,9 @@
       "sha256": "c768ca37e6e8e5468826d54c0da9bc9e4b0c936adf2b5d819f0a41115ca9fae3"
     },
     "android/app/src/main/java/com/basstok/app/ChatInbox.kt": {
-      "bytes": 12506,
+      "bytes": 18576,
       "executable": false,
-      "sha256": "063eee2b9ea6e2d50dc11714dc2aac56134de834ec7a73918085d9c0e74b4983"
+      "sha256": "10a6c751456756dd394cd1b91b30c9b0b33ae363547b32ff82f46dfa87e2018e"
     },
     "android/app/src/main/java/com/basstok/app/ChatPhone.kt": {
       "bytes": 13258,
@@ -271,9 +276,9 @@
       "sha256": "ad0ca5e43d7e406c82613a36237671bd3f5510d254857ae4f625e82fc847bf68"
     },
     "android/app/src/main/java/com/basstok/app/MainActivity.kt": {
-      "bytes": 89054,
+      "bytes": 90165,
       "executable": false,
-      "sha256": "f9b5452a94934315a7fd74e3654e01f9e3392565cdb4adb6419036fc3561bc78"
+      "sha256": "56cab6eb8f79818368d3490c6cc12618afad86ad1e8420ca54b1a8d4e2939005"
     },
     "android/app/src/main/java/com/basstok/app/MemberAvatar.kt": {
       "bytes": 14552,
@@ -341,9 +346,9 @@
       "sha256": "e99f27c3678bde4c26ae98cfa3ed766abd60e0ce17d2114f0b9104c3c76131bf"
     },
     "android/app/src/main/java/com/basstok/app/ParticipantSearch.kt": {
-      "bytes": 10419,
+      "bytes": 10693,
       "executable": false,
-      "sha256": "fbe9b914a7134b8077d5b4ca934119dee127c482c40a6be13c18ccb5065b34b8"
+      "sha256": "35b4310a9c8658187f1d2b19ad651d4c775bc92776552768e2f4cdd8905b75dc"
     },
     "android/app/src/main/java/com/basstok/app/Passkeys.kt": {
       "bytes": 6414,
@@ -391,9 +396,9 @@
       "sha256": "8d654952485a27db9ee1cd4b45b23dc84943d8e40dddb77674b43ad7f2f57795"
     },
     "android/app/src/main/java/com/basstok/app/PhoneDependencyNotices.kt": {
-      "bytes": 1492,
+      "bytes": 1540,
       "executable": false,
-      "sha256": "6ef6360345982d3798e668d0b7bbb8cc94bc35f434ad0b89f6d55a1e2ef77131"
+      "sha256": "893faff4edf6facaaf037bf3ec84e591b0cbb6a6f94f121396546a46173b74f7"
     },
     "android/app/src/main/java/com/basstok/app/PhoneEndpoint.kt": {
       "bytes": 3112,
@@ -446,14 +451,19 @@
       "sha256": "48166f50b6646c7de66c8a98c4a5297fab33fa33ae35d630978e2d42b08fd7ab"
     },
     "android/app/src/main/java/com/basstok/app/ProductSupport.kt": {
-      "bytes": 47990,
+      "bytes": 48319,
       "executable": false,
-      "sha256": "dca5ca8d73e5776605210491bfbb526343a367084e9bdf71cf8566aa7f09be3e"
+      "sha256": "84d237b0fa13f4ba623fa7c8fda0170a562dc888700f68417233cb0e80d25fe4"
     },
     "android/app/src/main/java/com/basstok/app/RetryStatePersistence.kt": {
       "bytes": 2395,
       "executable": false,
       "sha256": "8d652a2b7ac4cc4dd057517caab6023b0f21288cab9895ad16e5307ea6562cae"
+    },
+    "android/app/src/main/java/com/basstok/app/SecureMessageDetail.kt": {
+      "bytes": 16927,
+      "executable": false,
+      "sha256": "94e4a5ef2716814a857f8d68bf3049b73600b1cfb121c36210a603239a97eaea"
     },
     "android/app/src/main/java/com/basstok/app/StagedAttachment.kt": {
       "bytes": 4268,
@@ -476,9 +486,9 @@
       "sha256": "df5ed5e0a27dad3cf4914101bae9f2d1ee398b5fdb2313e32a4b3460b8911979"
     },
     "android/app/src/main/java/com/basstok/app/api/ChatJourneysApi.kt": {
-      "bytes": 6486,
+      "bytes": 5949,
       "executable": false,
-      "sha256": "df723b0338e3963020f5eac8982c43986f1d69a5d62b30690992e94a5c1758e5"
+      "sha256": "fd9a670618c0e7ea0d6c4c28d8640bb16d12507b62027c83b8c081b1d19d98c2"
     },
     "android/app/src/main/java/com/basstok/app/api/NativeCallApi.kt": {
       "bytes": 4020,
@@ -496,9 +506,14 @@
       "sha256": "ad51d4595fc8ba9325928aa8b058bff718da3ca871a501b2113970ccd46fba23"
     },
     "android/app/src/main/java/com/basstok/app/api/XmppAccountApi.kt": {
-      "bytes": 3021,
+      "bytes": 3808,
       "executable": false,
-      "sha256": "c693b9545af9061c87c5f1c1cb90209f2488dc39e2c1be7897eb8025e279984a"
+      "sha256": "958da1e6f397656c684c957c22866e6ae0e2f29d9255ee94b096b6831cd5ad3a"
+    },
+    "android/app/src/main/java/com/basstok/app/api/XmppMessagesApi.kt": {
+      "bytes": 4925,
+      "executable": false,
+      "sha256": "9caa86ff5401bc53cde7f4285a28d8d8b752669fc74e1ed55cab57e529759548"
     },
     "android/app/src/main/java/com/basstok/app/model/AccountPhone.kt": {
       "bytes": 2016,
@@ -526,9 +541,9 @@
       "sha256": "14ad1d9f15486bed6ae4828c5ec587a6ca86d1791c25ddbf9ea3851c2825ecb4"
     },
     "android/app/src/main/java/com/basstok/app/model/ChatJourneys.kt": {
-      "bytes": 6905,
+      "bytes": 7303,
       "executable": false,
-      "sha256": "b5172d20bb6fa04fd707b57b99920c994c3a8cef0c5a87462d8e070cba19c80a"
+      "sha256": "169d3da2fc90994a48c67ec9a793ebfd79f1f4f5707bb954e8c4bfcd3d9be590"
     },
     "android/app/src/main/java/com/basstok/app/model/ChatPhone.kt": {
       "bytes": 2440,
@@ -596,19 +611,34 @@
       "sha256": "b7382b8519720fd91525451a0c4d4c5dfd24f00ef5e538f4267ab813fb3551c1"
     },
     "android/app/src/main/java/com/basstok/app/secure/OmemoDeviceStore.kt": {
-      "bytes": 11264,
+      "bytes": 22652,
       "executable": false,
-      "sha256": "84116ac73d80a09b9d57c859c00bacb627fc85461c535838635bfe7d78dc17ed"
+      "sha256": "15aa6fb236cac8e1dcd8b7515213fd631cbd47c8de374fe074a3de04a56bb546"
     },
     "android/app/src/main/java/com/basstok/app/secure/OmemoNative.kt": {
-      "bytes": 4064,
+      "bytes": 4061,
       "executable": false,
-      "sha256": "c747943400e512254a499461a4b2370e821ec4d9363cf8ecbf749d51151124cc"
+      "sha256": "ca74ed2daf4d4fecb92efeacfeb5d9e4889a2ec488bee6107a3ff76828718cf8"
     },
     "android/app/src/main/java/com/basstok/app/secure/OmemoStorage.kt": {
-      "bytes": 5526,
+      "bytes": 5613,
       "executable": false,
-      "sha256": "cbe06d17ac26ac2db96f4df4834909751c1d1f64ecdb399c577c883cd91a5613"
+      "sha256": "32e5bacfbab09786f933febb7317d589b2929800fae0bb802824e705fb073cf9"
+    },
+    "android/app/src/main/java/com/basstok/app/secure/XmppPrivateChat.kt": {
+      "bytes": 22212,
+      "executable": false,
+      "sha256": "f3ec47dee43da12fc6aff5930a89800279b1820de97612fe2f4680927e42f227"
+    },
+    "android/app/src/main/java/com/basstok/app/secure/XmppStream.kt": {
+      "bytes": 10966,
+      "executable": false,
+      "sha256": "8a5e9c3758a9d8dc679da31643a4b205614ea4c7b42446acd7ad91d20a6e41c4"
+    },
+    "android/app/src/main/java/com/basstok/app/secure/XmppWire.kt": {
+      "bytes": 13564,
+      "executable": false,
+      "sha256": "d9f02fad98369beb02d2ec3c1a1d1fd3d82aad53f6c2cd460612f6ca69e7085b"
     },
     "android/app/src/main/java/com/basstok/app/session/ClientSettings.kt": {
       "bytes": 17509,
@@ -1145,6 +1175,11 @@
       "executable": false,
       "sha256": "0b8000491e501719a89d7137a97c2fb5b8d74041ded0f3b8dfac927b1d73d1ab"
     },
+    "android/app/src/main/res/values/secure_messages.xml": {
+      "bytes": 3468,
+      "executable": false,
+      "sha256": "ab1c3d5a0c593cef54712c316fe82d0d08c7baf78ece333b8fe1ce921b7f77b6"
+    },
     "android/app/src/main/res/values/strings.xml": {
       "bytes": 70,
       "executable": false,
@@ -1211,9 +1246,9 @@
       "sha256": "2ff150d5f95657f655a58ce7167dd6fbda53ef4a8c32095a52d6d79ca708146d"
     },
     "apple/Basstok.xcodeproj/project.pbxproj": {
-      "bytes": 52702,
+      "bytes": 56479,
       "executable": false,
-      "sha256": "24a09e9639d8831e4f0cc2386de416f992afc5c4158b473a1d1b140d9e3de59b"
+      "sha256": "744a58007ac3a90b7e82477b632c4fd10c18e569d0745ee361e9bad22f518182"
     },
     "apple/Basstok.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved": {
       "bytes": 671,
@@ -1226,19 +1261,19 @@
       "sha256": "231b3b003bac899099d95407fffd785349ccb4c920048f04f9eedbdec32d8ed5"
     },
     "apple/Basstok/App/AppState.swift": {
-      "bytes": 519055,
+      "bytes": 525128,
       "executable": false,
-      "sha256": "9eeaea1d25c2a90b5134eb9b131b90a931c8ea632eae91cc4d73fe2a9a8f7873"
+      "sha256": "8252e5b4ce93b6238ca2fa82fcbf54edcc77410cb8a2805cb426b24c857219a3"
     },
     "apple/Basstok/App/BasstokApp.swift": {
-      "bytes": 50404,
+      "bytes": 50349,
       "executable": false,
-      "sha256": "95fb7c72f4a09f81a24ed2deb233de2d5fddd1d6214056f09dcf549c7ef7c0cf"
+      "sha256": "e8918c3f46514e31e0a6fce76d0623313385e97a062cba58efc2b7dce1a23bb6"
     },
     "apple/Basstok/App/PersonalPresentation.swift": {
-      "bytes": 22115,
+      "bytes": 22964,
       "executable": false,
-      "sha256": "8064a69a4b30ae058160cd5ab94628154102a7821d690eaa37e72ab3fb1fc15a"
+      "sha256": "bb8926ab2966968f496df6940ef713c9c3ced25f7dde1aa285cd4829c49d357c"
     },
     "apple/Basstok/App/PrivateContactBook.swift": {
       "bytes": 37939,
@@ -1246,9 +1281,9 @@
       "sha256": "75fdf8276698c3c2dd38d2ed3e0d5557d2d7e04d0485f047663074596846f40a"
     },
     "apple/Basstok/Core/APIClient.swift": {
-      "bytes": 258634,
+      "bytes": 264787,
       "executable": false,
-      "sha256": "7d984ac6d7b7040e29b7fcc0d571286145a7fbebff30ab9263033ecc94341762"
+      "sha256": "93a3b8e2f3171a4521c0687a5a95b7f642c578ead12014d64b39ee957c8fbc0e"
     },
     "apple/Basstok/Core/AccountUsageModel.swift": {
       "bytes": 11972,
@@ -1266,9 +1301,9 @@
       "sha256": "47d9f93934df3c2181ad058950f029ff4d6893d1448ed9c4a5e0f487bd891520"
     },
     "apple/Basstok/Core/ChatEditingBuffers.swift": {
-      "bytes": 2555,
+      "bytes": 3723,
       "executable": false,
-      "sha256": "5e8a79fbc08203b3e9218932c55b5f1c8708aec6cac679d99991d46da04b3b6e"
+      "sha256": "422fdb6bdc66068e081e304e793e83edd8d8209d5afd7323415b823797cc6942"
     },
     "apple/Basstok/Core/ChatNotificationPreference.swift": {
       "bytes": 4552,
@@ -1331,9 +1366,9 @@
       "sha256": "01eeb76d6d96cd94843d93072b078982ac7005be9752229b75212a640ba5ad18"
     },
     "apple/Basstok/Core/Models.swift": {
-      "bytes": 199589,
+      "bytes": 199853,
       "executable": false,
-      "sha256": "cb862044d2bfdc63234a8322f702cdfad641b07e2c528673f0461836f0695a6f"
+      "sha256": "4edf9d525287682fb708dd350d4ba55082b9a82f09ae1c018948b1ba31a8cf83"
     },
     "apple/Basstok/Core/NativeAppVerification.swift": {
       "bytes": 4577,
@@ -1351,9 +1386,9 @@
       "sha256": "c071f3de5731842730623df8c1ccb1527cab1b7d2f3900a412a33ae15161e9a2"
     },
     "apple/Basstok/Core/PhoneBridge.h": {
-      "bytes": 93,
+      "bytes": 197,
       "executable": false,
-      "sha256": "522ecd2dc8a54bec538c9c908c277e9fcfac6f28780a7536baf70cd90fb032cb"
+      "sha256": "8bfb1e5684f92a9ee7430d28e9a8c95791d67204269cdee2f0fb921af5093030"
     },
     "apple/Basstok/Core/PhoneCallFeedback.swift": {
       "bytes": 11520,
@@ -1384,6 +1419,41 @@
       "bytes": 107219,
       "executable": false,
       "sha256": "bdeb19d3772d883431ff80270bf51defa0e9d1eccd0190ae40ef4556d711b52b"
+    },
+    "apple/Basstok/Core/PrivateMessagingCrypto.swift": {
+      "bytes": 8531,
+      "executable": false,
+      "sha256": "26f24e1a44a0fd7b1e9f2af72587b2a1145b561a72f6629b7608479e2839f853"
+    },
+    "apple/Basstok/Core/PrivateMessagingInbox.swift": {
+      "bytes": 4991,
+      "executable": false,
+      "sha256": "d194eb519489badc1632f0feec5a0538ac1885bedc9322f2bc427f979a6af5f2"
+    },
+    "apple/Basstok/Core/PrivateMessagingModels.swift": {
+      "bytes": 6910,
+      "executable": false,
+      "sha256": "ff01b5c715ec085a77aa1a9f90bd418bf5d4280b593890d8ef8f2237b56507c4"
+    },
+    "apple/Basstok/Core/PrivateMessagingSession.swift": {
+      "bytes": 34211,
+      "executable": false,
+      "sha256": "0f8f222e554acd71a8be44849d600d8b8e9e5cadd5b502125fb2ed5c269e65a2"
+    },
+    "apple/Basstok/Core/PrivateMessagingState.swift": {
+      "bytes": 22891,
+      "executable": false,
+      "sha256": "d66e39b6b3da65668e9b0d01491b68a971332d32aa035b41722557f3853c8dba"
+    },
+    "apple/Basstok/Core/PrivateMessagingTransport.swift": {
+      "bytes": 19763,
+      "executable": false,
+      "sha256": "7b9e9a5227cae12b2695035bd6b056264c1e8ee1ae2654e59f49d1506e1928a9"
+    },
+    "apple/Basstok/Core/PrivateMessagingWire.swift": {
+      "bytes": 19451,
+      "executable": false,
+      "sha256": "24e0b07169ed92c0709da425827dabbade44c447af758b1fe3c5c6a6726a557c"
     },
     "apple/Basstok/Core/PrivatePhoneSetup.swift": {
       "bytes": 5991,
@@ -1541,9 +1611,9 @@
       "sha256": "d8a60bc49557d0f37f21bae99e5cad08ad84c23e162e47e449c5ffc3e04beb09"
     },
     "apple/Basstok/Features/ExpandedCommunity.swift": {
-      "bytes": 12292,
+      "bytes": 12921,
       "executable": false,
-      "sha256": "d38f09f1886a5aa85b9a38daa1ee00a83a5e17f894eb483d8f1a26a93ac3401c"
+      "sha256": "f67c63af5b9db2766969e69cda2fec16bc6ee17ccefac0e2dd9ca4e7d80b4146"
     },
     "apple/Basstok/Features/Fax.swift": {
       "bytes": 28324,
@@ -1616,14 +1686,14 @@
       "sha256": "7558d9f7d0c06eebb94b675b5eed7f288d4218e4d1d610b795ec40e9278594a8"
     },
     "apple/Basstok/Features/Messages.swift": {
-      "bytes": 310437,
+      "bytes": 312811,
       "executable": false,
-      "sha256": "d4f92e699f3a53b6d9f7d431d00d7c99fde1b2bb99f848dd094b780dd43bc9ef"
+      "sha256": "bbbb54cdf293a404d3c8be92ceacfe5d8450951a788a0c3bc43de7ada0871c25"
     },
     "apple/Basstok/Features/MessagesRoot.swift": {
-      "bytes": 73706,
+      "bytes": 78926,
       "executable": false,
-      "sha256": "aacc6c6926f25fd77cb922e6d2e14f487542da78099e13295aa77bfbf7adbd3b"
+      "sha256": "7ad28572421fc4f2afb5d192c43b332d8df0eb488eff3ee0dff94eee5ce337bd"
     },
     "apple/Basstok/Features/MyContactCard.swift": {
       "bytes": 16345,
@@ -1649,6 +1719,11 @@
       "bytes": 14483,
       "executable": false,
       "sha256": "35de4fa4db563fe0c03e463e26aec2fe77bcfa67282e6a3f2609bb2540399673"
+    },
+    "apple/Basstok/Features/PrivateMessages.swift": {
+      "bytes": 20540,
+      "executable": false,
+      "sha256": "194a0db9370d3e462772c190480967d797a93f0076b6a1d12275e34c10381828"
     },
     "apple/Basstok/Features/PrivatePhoneFax.swift": {
       "bytes": 41727,
@@ -2276,9 +2351,9 @@
       "sha256": "d6ef39d1c7d0e92ba153785f5502678a420b3714c26d62da74a1a7b7330f81de"
     },
     "apple/Basstok/Resources/Localizable.xcstrings": {
-      "bytes": 3720813,
+      "bytes": 3739881,
       "executable": false,
-      "sha256": "0f5ea1c0c030cd3b37c1a59a5b00faa9d144372522514e3b68786f2722b31bd5"
+      "sha256": "5312d62cf6fd4af5a858dadddf42e3387dfdf75c9415b61339f12b4d351b1a9f"
     },
     "apple/Basstok/Resources/MediaEditor-LICENSE.txt": {
       "bytes": 1160,
@@ -2496,14 +2571,14 @@
       "sha256": "072d08279643ca0365f35dd1888bd5e74bea4f1332cde55ef7c327fe2c92706f"
     },
     "apple/Phone.xcconfig": {
-      "bytes": 976,
+      "bytes": 1031,
       "executable": false,
-      "sha256": "3e5cf8e22b38cf23ebabfe3bf6879cc6f9f1858e4d412d04fd79c5e56af90ca2"
+      "sha256": "be0400167c3705d311eb19aeeaccff824d41fdc97ff4342bd03bcc93caeb8f3c"
     },
     "docs/openapi.json": {
-      "bytes": 1447567,
+      "bytes": 1454228,
       "executable": false,
-      "sha256": "44288b8794ec003579a171500dcd1e9043515407f8a1228e0ca7a3417b8f696e"
+      "sha256": "68b254931d2836a9c2a848f7faee52f130c67cbf9f135da2fc007fc645e655c3"
     },
     "native/numbering/CMakeLists.txt": {
       "bytes": 9566,
@@ -2546,9 +2621,9 @@
       "sha256": "470fd6bf8d544d541df3776c7f1001aa3d6bc2d3eeaa3dfd49530db26bc2ccc9"
     },
     "native/omemo/CMakeLists.txt": {
-      "bytes": 1672,
+      "bytes": 1762,
       "executable": false,
-      "sha256": "8cc366e6000a1e254017233f0096aea3923f5687512bd6ee1f01c8df3130a129"
+      "sha256": "1c084824155cb9061473ffadbfcb6ad41004e3fcdf1b4b9bce3ea44dd7b96b40"
     },
     "native/omemo/dependencies.json": {
       "bytes": 445,
@@ -2556,9 +2631,9 @@
       "sha256": "3caac4caee4c1679b146ffa2ea31718a32f83e1b726da25f7aa1b7d211f4eaba"
     },
     "native/omemo/legacy.c": {
-      "bytes": 10824,
+      "bytes": 10949,
       "executable": false,
-      "sha256": "86025b6b7c290fd462e29090fc10c96db2afce688791ced7ce32d09f9c9dc1ac"
+      "sha256": "e5e693cf39b77b8c060a32a723ef93412d7bf944aa5610bb083997853e4c779c"
     },
     "native/omemo/legacy.h": {
       "bytes": 2480,
@@ -2571,9 +2646,9 @@
       "sha256": "9fc71dbcf2ae7571bc0912990f74a51dc8b5f175682d7fafd851c9a0cd12c803"
     },
     "native/phone/CMakeLists.txt": {
-      "bytes": 3317,
+      "bytes": 3442,
       "executable": false,
-      "sha256": "5ca4629330beabb5b23fac32568c488cbb94ada11705188f31c141f98039bea9"
+      "sha256": "2afec2dc7bf7f56df2c139cd93136927ba15b0421b21edb25ab91418210c1b40"
     },
     "native/phone/dependencies.json": {
       "bytes": 1007,
@@ -2606,12 +2681,12 @@
       "sha256": "c44d556360e89f9c299890b7feabcc51b3890035d7cdbf45ac1a1d66d7ee4309"
     },
     "scripts/build_phone_dependencies.py": {
-      "bytes": 17886,
+      "bytes": 18294,
       "executable": false,
-      "sha256": "0b85aa6161b49d46455ce112207fd6745ac5506ed310b5ae92151b887da31c0a"
+      "sha256": "83f3f114a897cc19af79698ef256268a802834cd8299e3c024f5a54ffdad2f15"
     }
   },
   "schema": 1,
-  "source_sha256": "336d1c93ae165d54184e68c122d0093927818a9cd1619a11464075e2ebbab3b0",
+  "source_sha256": "f25739f3c43efd4cdb7a49353954065ede9281fe6e0c6017b4eba5eca92b60f1",
   "status": "licensed"
 }

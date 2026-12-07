@@ -4,21 +4,13 @@ import com.basstok.app.model.*
 import org.json.JSONObject
 import java.util.UUID
 
-private fun DirectRecipientInput.wire(): Pair<String, String> = when (this) {
+internal fun DirectRecipientInput.wire(): Pair<String, String> = when (this) {
     is DirectRecipientInput.Phone -> "phone_number" to value
     is DirectRecipientInput.Address -> "address" to value
 }
 
 internal suspend fun BasstokApi.findDirectRecipient(owner: MemberIdentity, input: DirectRecipientInput): DirectRecipientMatch =
     directRecipientMatch(request("/api/v1/direct-chats", auth = true, query = mapOf(input.wire())), owner, input)
-
-internal suspend fun BasstokApi.createPersonalDirectChat(owner: MemberIdentity, match: DirectRecipientMatch): Chat =
-    qualifiedChat(request("/api/v1/direct-chats", method = "POST", auth = true,
-        body = JSONObject().put(match.input.wire().first, match.input.value)
-            .put("expected_recipient", match.member.json()), expectedStatus = 200)).also {
-        if (!exactPersonalDirectChat(it, owner, match.member))
-            throw ApiFailure(403, "direct_recipient_changed", false, "This recipient is unavailable.")
-    }
 
 internal suspend fun BasstokApi.filedChats(owner: MemberIdentity, folder: ChatFolder, query: String, cursor: String? = null): FiledChats {
     require(query.toByteArray().size <= 256)

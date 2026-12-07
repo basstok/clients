@@ -115,6 +115,7 @@ struct ExpandedHomeView: View {
 
 struct ExpandedMessagesView: View {
     @Binding var selection: ChatDestination?
+    @Binding var privateSelection: PrivateMessagingInboxRow?
     @Binding var path: NavigationPath
     @Environment(AppState.self) private var state
     let newMessage: () -> Void
@@ -130,10 +131,12 @@ struct ExpandedMessagesView: View {
                 ChatList(
                     selection: $selection,
                     newMessage: newMessage,
-                    open: { selection = $0 },
+                    open: { privateSelection = nil; selection = $0 },
+                    openPrivate: { selection = nil; privateSelection = $0 },
+                    selectedPrivate: privateSelection?.id,
                     inboxDefaultChanged: { first in
                         firstInboxChat = first
-                        if selection == nil || selectionUnavailable { selectFirstChat() }
+                        if privateSelection == nil && (selection == nil || selectionUnavailable) { selectFirstChat() }
                     },
                     openWebsite: { path.append($0) }
                 )
@@ -143,7 +146,11 @@ struct ExpandedMessagesView: View {
                 .navigationDestination(for: WebsiteNotificationRoute.self) { WebsiteNotificationDestination(route: $0) }
             }
         } detail: {
-            if let selection, state.isAuthenticated {
+            if let privateSelection, state.isAuthenticated {
+                PrivateMessagesDetail(row: privateSelection,
+                    text: state.personalPresentation.privateDraft(for: privateSelection, in: state), tabBar: .automatic)
+                    .id(privateSelection.id)
+            } else if let selection, state.isAuthenticated {
                 ChatDetailView(destination: selection, showsNavigationTitle: false, normalTabBarVisibility: .automatic)
                     .id(selection)
             } else {
@@ -160,6 +167,7 @@ struct ExpandedMessagesView: View {
         .onChange(of: selectionUnavailable) {
             if selectionUnavailable { selectFirstChat() }
         }
+        .onChange(of: selection) { if selection != nil { privateSelection = nil } }
     }
 
     private func selectFirstChat() {

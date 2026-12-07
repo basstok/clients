@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Observation
+import SwiftUI
 
 struct MessageReadScope: Equatable, Sendable {
     let publication: AppState.PresentationPublicationFence
@@ -264,6 +265,20 @@ final class StoryMediaPreviews {
 final class PersonalPresentation {
     // The ordinary personal Inbox outlives the native navigation destination.
     let messagesInbox = MessagesFilingPresentation()
+    let privateMessageInbox = PrivateMessagingInbox()
+
+    func privateDraft(for row: PrivateMessagingInboxRow, in state: AppState) -> Binding<String> {
+        let scope = state.personalPresentationScope
+        guard let member = state.currentMemberIdentity else { return .constant("") }
+        let context = chatEditingBuffers.privateContext(scope: scope, member: member, conversationID: row.id)
+        return Binding(get: {
+            guard scope.matchesAccountRead(state.personalPresentationScope) else { return "" }
+            return self.chatEditingBuffers.privateText(for: context)
+        }, set: { text in
+            guard scope.matchesAccountRead(state.personalPresentationScope) else { return }
+            self.chatEditingBuffers.storePrivate(text, for: context)
+        })
+    }
     let callHistory = CallHistoryPresentation()
     let privateContacts: PrivateContactBook
     let memberConnections = MemberConnectionPresentation()
@@ -548,6 +563,7 @@ final class PersonalPresentation {
 
     private func clear(retainingNativeImages: Bool) {
         messagesInbox.clear()
+        privateMessageInbox.reset()
         callHistory.clear()
         storyMediaPreviews.clear()
         incomingShareWillClear?()

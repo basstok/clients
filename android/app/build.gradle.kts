@@ -130,10 +130,12 @@ android {
         compose = true
         resValues = firebaseConfigured
     }
+    packaging.resources.merges += "META-INF/LICENSE"
 
 }
 
 dependencies {
+    implementation("com.ongres.scram:scram-client:3.4")
     implementation("com.android.billingclient:billing-ktx:9.1.0")
     implementation("com.google.android.play:integrity:1.6.0")
     implementation("com.google.firebase:firebase-messaging:25.1.3")

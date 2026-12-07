@@ -281,7 +281,7 @@ private struct RootView: View {
             state.openGroupInvitation(url)
             return
         }
-        guard BasstokContactAddress(url) != nil else {
+        guard let contact = BasstokContactAddress(url) else {
             state.openRecoveryLink(url)
             return
         }
@@ -289,11 +289,11 @@ private struct RootView: View {
         Task {
             await state.startUsingBasstok()
             guard state.initialAccess == .ready, state.isAuthenticated, !state.phoneVerificationRequired,
+                  !state.accountPresentationUnavailable, !state.isCommunityContext,
                   sourceContextID == nil || sourceContextID == state.sessionAuthorizationContextID else { return }
-            let contextID = state.sessionAuthorizationContextID
-            guard case let .chat(destination)? = await state.handleIncomingURL(url),
-                  contextID == state.sessionAuthorizationContextID else { return }
-            state.requestedChatDestination = destination
+            state.cancelActivityPushNavigation()
+            state.selectedTab = .messages
+            state.requestedMessageContact = contact
         }
     }
 

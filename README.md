@@ -24,6 +24,8 @@ xcodebuild -project apple/Basstok.xcodeproj -scheme Basstok -configuration Relea
 
 The Simulator `.app` is in `.build/ios/Build/Products/Release-iphonesimulator`. To compile for an unsigned device build, prepare both dependencies with `--target ios-arm64` and use `generic/platform=iOS`. Installing on a device requires your own signing and provisioning. A different App ID, team or entitlement set can affect the Share extension, app groups, associated domains, push, App Attest and StoreKit. Installed Apple SDK and plugin behavior applies.
 
+The native dependency build also fetches the pinned Picomemo source for the private messaging transport. It verifies the source and patch digests. The application bundles the Picomemo and HACL notices alongside its existing dependency notices.
+
 ## Android
 
 Install JDK 17 or later with support for the pinned Gradle and Android Gradle Plugin. Install Python 3.12 or later, Ninja, make, Perl and patch. In the [Android SDK](https://developer.android.com/studio) install `platforms;android-37.2`, `build-tools;37.0.0` and the NDK and CMake versions in `android/native-toolchain.properties`. The shell must see `cmake` and `ninja`. Point `ANDROID_HOME` to your SDK and run from the archive root:

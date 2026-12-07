@@ -93,6 +93,8 @@ internal class OmemoStorage(private val directory: File, private val owner: Stri
         fun containsState(): Boolean = db.rawQuery("SELECT 1 FROM state LIMIT 1", null)
             .use { it.moveToFirst() }
 
+        fun remove(scope: String) { db.delete("state", "scope = ?", arrayOf(scope)) }
+
         private fun aad(scope: String) = "basstok-omemo-$recordVersion/$owner/$scope".encodeToByteArray()
 
         private fun key(createIfMissing: Boolean): SecretKey {

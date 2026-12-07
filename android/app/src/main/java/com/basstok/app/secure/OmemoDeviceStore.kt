@@ -2,19 +2,24 @@ package com.basstok.app.secure
 
 import android.content.Context
 import com.basstok.app.httpsAuthenticationOrigin
+import com.basstok.app.api.MaximumXmppAppPasswords
 import com.basstok.app.model.MemberIdentity
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.net.URI
 import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Locale
 
 private const val recordVersion = 1
 private val bareJidPattern = Regex("[a-z0-9_.+-]{1,128}@[a-z0-9.-]{1,253}")
-private val storeLock = Any()
+internal val omemoStoreLock = Any()
 private val empty = ByteArray(0)
+private val random = SecureRandom()
+private val credentialReference = Regex("[a-f0-9]{64}")
 
 private fun requireJid(jid: String) {
     require(bareJidPattern.matches(jid))
@@ -24,7 +29,7 @@ private fun validReference(value: String) = value.length in 1..128 && value.all 
 
 private fun digest(value: ByteArray) = MessageDigest.getInstance("SHA-256").digest(value)
 
-private fun scopeKey(vararg parts: String): String = ByteArrayOutputStream().let { bytes ->
+internal fun omemoScopeKey(vararg parts: String): String = ByteArrayOutputStream().let { bytes ->
     DataOutputStream(bytes).use { output -> parts.forEach(output::writeUTF) }
     digest(bytes.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
@@ -42,7 +47,7 @@ internal class OmemoLocalDevice(
     }
 }
 
-/** The caller has checked the contact and verified this exact identity out of band. */
+/** An exact contact device. Callers must establish continuity before protocol use. */
 internal class OmemoVerifiedPeer(val owner: MemberIdentity, val jid: String, val device: Int,
                                  val identity: OmemoPublicKey) {
     init {
@@ -53,13 +58,22 @@ internal class OmemoVerifiedPeer(val owner: MemberIdentity, val jid: String, val
 
 internal class OmemoReceived(val body: ByteArray, val heartbeat: OmemoEnvelope?)
 internal class OmemoPending<T>(val id: String, val value: T)
+internal class XmppLocalLogin(val id: String, val password: CharArray)
+internal data class OmemoPeerTrust(val device: Int, val identity: OmemoPublicKey, val verified: Boolean)
+internal class XmppEarlierDevicePending : Exception("Earlier secure submission pending")
+
+internal fun ByteArray.omemoText(): String? =
+    try { decodeToString(throwOnInvalidSequence = true) }
+    catch (_: CharacterCodingException) { null }
+
+internal fun omemoOwnerScope(origin: String, owner: MemberIdentity, jid: String) = URI(origin).let {
+    arrayOf(it.host.lowercase(Locale.ROOT), (if (it.port == -1) 443 else it.port).toString(),
+        owner.accountId, owner.memberId, jid)
+}
 
 /** An internal single-peer OMEMO core. Calls do disk and keystore work. */
 internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalDevice) {
-    private val origin = URI(local.origin)
-    private val owner = scopeKey(origin.host.lowercase(Locale.ROOT),
-        (if (origin.port == -1) 443 else origin.port).toString(), local.owner.accountId, local.owner.memberId,
-        local.jid, local.device.toString())
+    private val owner = omemoScopeKey(*omemoOwnerScope(local.origin, local.owner, local.jid), local.device.toString())
     private val storage = OmemoStorage(File(context.noBackupFilesDir, "omemo-v1-$owner"), owner)
 
     /** Make identity and prekeys durable before the caller can publish the bundle. */
@@ -80,7 +94,8 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
      * Keep a staged stanza until the caller confirms durable server acceptance.
      */
     fun prepareSend(peer: OmemoVerifiedPeer, originId: String, body: ByteArray,
-                    initial: OmemoInitialKey? = null): OmemoMessage {
+                    initial: OmemoInitialKey? = null, retainHistory: Boolean = false,
+                    rememberOnFirstUse: Boolean = false): OmemoMessage {
         require(validReference(originId) && body.size in 1..OmemoMaxBody)
         val clear = body.copyOf()
         try {
@@ -90,21 +105,30 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
                     check(it.id == originId && it.digest.contentEquals(bodyDigest))
                     return@accessPeer OmemoMessage.read(ByteBuffer.wrap(it.content), stored = true)
                 }
+                if (rememberOnFirstUse) check(readTrust(rows, peer) == null)
                 withNative(deviceState(rows), record.session) { handle ->
                     val wire = checkNotNull(OmemoNative.encrypt(handle, peer.identity.bytes(), initial?.encoded(), clear))
                     val message = OmemoMessage.read(ByteBuffer.wrap(wire), stored = false)
                     val pending = Pending(originId, bodyDigest, message.encoded())
+                    if (retainHistory) rows.write("$scope/draft", clear)
                     commit(rows, scope, record, handle, pending, record.incoming)
+                    if (rememberOnFirstUse) saveTrust(rows, peer, verified = false)
                     message
                 }
             }
         } finally { clear.fill(0) }
     }
 
-    fun confirmSend(peer: OmemoVerifiedPeer, originId: String) =
+    fun confirmSend(peer: OmemoVerifiedPeer, originId: String, archiveId: String? = null) =
         accessPeer(peer) { rows, scope, record ->
             if (record.outgoing != null) {
                 check(record.outgoing.id == originId)
+                if (archiveId != null) {
+                    require(isXmppArchiveId(archiveId))
+                    val draft = checkNotNull(rows.read("$scope/draft"))
+                    try { rows.write("${contactScope(peer)}/history/$archiveId", draft) } finally { draft.fill(0) }
+                }
+                rows.remove("$scope/draft")
                 saveRecord(rows, scope, PeerRecord(record.identity, record.session, null, record.incoming))
             }
         }
@@ -119,41 +143,216 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
      * receiving state. Confirm only after the caller persists the application
      * receipt and takes custody of a generated heartbeat.
      */
-    fun receive(peer: OmemoVerifiedPeer, archiveId: String, message: OmemoMessage): OmemoReceived? {
+    fun receive(peer: OmemoVerifiedPeer, archiveId: String, message: OmemoMessage,
+                rememberOnFirstUse: Boolean = false): OmemoReceived? {
         require(validReference(archiveId))
+        if (rememberOnFirstUse) {
+            require(isXmppArchiveId(archiveId))
+            if (!message.envelope.prekey || message.payload().isEmpty()) return null
+        }
         val wireDigest = digest(message.encoded())
         return accessPeer(peer) { rows, scope, record ->
             record.incoming?.let {
+                check(!rememberOnFirstUse)
                 check(it.id == archiveId && it.digest.contentEquals(wireDigest))
                 return@accessPeer readReceived(it.content)
             }
+            if (rememberOnFirstUse)
+                check(readTrust(rows, peer) == null && record.session.isEmpty() && record.outgoing == null)
             withNative(deviceState(rows), record.session) { handle ->
                 val clear = OmemoNative.decrypt(handle, peer.identity.bytes(), message.envelope.prekey,
                     message.envelope.bytes(), message.iv(), message.payload()) ?: return@withNative null
                 try {
-                    if (record.session.isEmpty() && message.envelope.prekey) {
-                        val updated = checkNotNull(OmemoNative.snapshot(handle, peer = false))
-                        try { rows.write("device", updated) } finally { updated.fill(0) }
+                    val received = readReceived(clear)
+                    try {
+                        if (rememberOnFirstUse) {
+                            // Remember the identity, full message and next keys in one transaction.
+                            if (received.body.isEmpty() || received.body.omemoText() == null) {
+                                received.body.fill(0)
+                                return@withNative null
+                            }
+                            retainReceived(rows, scope, peer, archiveId, received)
+                            saveTrust(rows, peer, verified = false)
+                        }
+                        if (record.session.isEmpty() && message.envelope.prekey) {
+                            val updated = checkNotNull(OmemoNative.snapshot(handle, peer = false))
+                            try { rows.write("device", updated) } finally { updated.fill(0) }
+                        }
+                        val pending = if (rememberOnFirstUse) null else Pending(archiveId, wireDigest, clear)
+                        commit(rows, scope, record, handle, record.outgoing, pending)
+                        received
+                    } catch (failure: Exception) {
+                        received.body.fill(0)
+                        throw failure
                     }
-                    commit(rows, scope, record, handle, record.outgoing, Pending(archiveId, wireDigest, clear))
-                    readReceived(clear)
                 } finally { clear.fill(0) }
             }
         }
     }
 
-    fun confirmReceive(peer: OmemoVerifiedPeer, archiveId: String) =
+    fun confirmReceive(peer: OmemoVerifiedPeer, archiveId: String, retainHistory: Boolean = false) =
         accessPeer(peer) { rows, scope, record ->
             if (record.incoming != null) {
                 check(record.incoming.id == archiveId)
+                if (retainHistory) {
+                    require(isXmppArchiveId(archiveId))
+                    val received = readReceived(record.incoming.content)
+                    try { retainReceived(rows, scope, peer, archiveId, received) }
+                    finally { received.body.fill(0) }
+                }
                 saveRecord(rows, scope, PeerRecord(record.identity, record.session, record.outgoing, null))
             }
         }
+
+    private fun retainReceived(rows: OmemoStorage.Rows, scope: String, peer: OmemoVerifiedPeer, archiveId: String,
+                               received: OmemoReceived) {
+        if (received.body.isEmpty()) rows.write("$scope/control/$archiveId", byteArrayOf(1))
+        else rows.write("${contactScope(peer)}/history/$archiveId", received.body)
+        received.heartbeat?.let { envelope ->
+            check(rows.read("$scope/heartbeat") == null)
+            val iv = ByteArray(12).also(random::nextBytes)
+            val stanza = OmemoMessage(envelope, iv, empty).encoded()
+            rows.write("$scope/heartbeat", archiveId.encodeToByteArray() + stanza)
+        }
+    }
 
     fun stagedReceive(peer: OmemoVerifiedPeer): OmemoPending<OmemoReceived>? =
         accessPeer(peer) { _, _, record ->
             record.incoming?.let { OmemoPending(it.id, readReceived(it.content)) }
         }
+
+    fun archivedBody(peer: OmemoVerifiedPeer, archiveId: String, message: XmppEncrypted, localCopy: Boolean): ByteArray? =
+        archivedBody(peer.owner, peer.jid, archiveId, message, localCopy)
+
+    fun archivedBody(owner: MemberIdentity, jid: String, archiveId: String, message: XmppEncrypted, localCopy: Boolean): ByteArray? {
+        require(isXmppArchiveId(archiveId))
+        if (localCopy && message.senderDevice != local.device.toUInt()) return null
+        val archivedDevice = if (localCopy) message.keys.singleOrNull()?.device else message.senderDevice
+        return transact { rows ->
+            rows.read("${contactScope(owner, jid)}/history/$archiveId") ?:
+                archivedDevice?.let { rows.read("${legacyPeerScope(owner, jid, it.toString())}/history/$archiveId") }
+        }
+    }
+
+    fun sawControl(peer: OmemoVerifiedPeer, archiveId: String): Boolean {
+        require(isXmppArchiveId(archiveId))
+        return accessPeer(peer) { rows, scope, _ -> rows.read("$scope/control/$archiveId") != null }
+    }
+
+    fun stagedHeartbeat(peer: OmemoVerifiedPeer): OmemoPending<OmemoMessage>? = accessPeer(peer) { rows, scope, _ ->
+        val saved = rows.read("$scope/heartbeat") ?: return@accessPeer null
+        val input = ByteBuffer.wrap(saved)
+        val received = input.bytes(64).decodeToString()
+        check(isXmppArchiveId(received))
+        OmemoPending(received, OmemoMessage.read(input, stored = true))
+    }
+
+    fun confirmHeartbeat(peer: OmemoVerifiedPeer, received: String) = accessPeer(peer) { rows, scope, _ ->
+        val saved = checkNotNull(rows.read("$scope/heartbeat"))
+        check(saved.decodeToString(0, 64) == received)
+        rows.remove("$scope/heartbeat")
+    }
+
+    fun peerTrust(peer: OmemoVerifiedPeer): OmemoPeerTrust? = transact { rows ->
+        readTrust(rows, peer)
+    }
+
+    fun verify(peer: OmemoVerifiedPeer, expected: OmemoPeerTrust?) = transact { rows ->
+        check(readTrust(rows, peer) == expected)
+        if (expected != null && (expected.device != peer.device || expected.identity != peer.identity)) {
+            val previous = OmemoVerifiedPeer(peer.owner, peer.jid, expected.device, expected.identity)
+            val oldScope = peerStateScope(previous)
+            val legacy = legacyPeerScope(previous)
+            // Any unsent protocol reply stays with the retired ratchet. It
+            // cannot authorize a send to the replacement key.
+            val data = rows.read(oldScope) ?: rows.read(legacy)
+            if (data != null) {
+                val old = try { PeerRecord.read(data) } finally { data.fill(0) }
+                val pending = old.outgoing != null || old.incoming != null
+                old.session.fill(0)
+                old.incoming?.content?.fill(0)
+                if (pending) throw XmppEarlierDevicePending()
+            }
+        }
+        saveTrust(rows, peer, verified = true)
+    }
+
+    private fun readTrust(rows: OmemoStorage.Rows, peer: OmemoVerifiedPeer): OmemoPeerTrust? {
+        val path = "${contactScope(peer)}/trust"
+        val trust = rows.read(path)
+        if (trust != null) {
+            val encoded = ByteBuffer.wrap(trust)
+            val id = encoded.int
+            val flags = encoded.get().toInt()
+            check(id > 0 && flags in 0..1)
+            val key = OmemoPublicKey(encoded.bytes(OmemoPublicKeySize))
+            check(!encoded.hasRemaining())
+            return OmemoPeerTrust(id, key, flags == 1)
+        }
+        // Promote the prior build's explicit verification, preserving its stored device.
+        val legacy = rows.read("${contactScope(peer)}/manual")
+            ?: return null
+        val encoded = ByteBuffer.wrap(legacy)
+        val previous = OmemoVerifiedPeer(peer.owner, peer.jid, encoded.int,
+            OmemoPublicKey(encoded.bytes(OmemoPublicKeySize)))
+        check(!encoded.hasRemaining())
+        saveTrust(rows, previous, verified = true)
+        return OmemoPeerTrust(previous.device, previous.identity, verified = true)
+    }
+
+    private fun saveTrust(rows: OmemoStorage.Rows, peer: OmemoVerifiedPeer, verified: Boolean) {
+        val encoded = ByteBuffer.allocate(5 + OmemoPublicKeySize).putInt(peer.device)
+            .put(if (verified) 1.toByte() else 0.toByte()).put(peer.identity.bytes()).array()
+        rows.write("${contactScope(peer)}/trust", encoded)
+    }
+
+    private fun contactScope(peer: OmemoVerifiedPeer) =
+        contactScope(peer.owner, peer.jid)
+
+    private fun contactScope(owner: MemberIdentity, jid: String) =
+        "contact/${omemoScopeKey(owner.accountId, owner.memberId, jid)}"
+
+    private fun legacyPeerScope(peer: OmemoVerifiedPeer) = legacyPeerScope(peer.owner, peer.jid, peer.device.toString())
+
+    private fun legacyPeerScope(owner: MemberIdentity, jid: String, device: String) =
+        omemoScopeKey(owner.accountId, owner.memberId, jid, device)
+
+    private fun peerStateScope(peer: OmemoVerifiedPeer) =
+        "${legacyPeerScope(peer)}/${omemoScopeKey(xmppBase64(peer.identity.bytes()))}"
+
+    fun login(): XmppLocalLogin? = transact { rows ->
+        val saved = rows.read("login") ?: return@transact null
+        try {
+            check(saved.size == 128)
+            XmppLocalLogin(saved.decodeToString(0, 64), CharArray(64) { saved[64 + it].toInt().toChar() })
+        } finally { saved.fill(0) }
+    }
+
+    fun saveLogin(login: XmppLocalLogin) = transact { rows ->
+        val existing = rows.read("login")
+        try { check(existing == null) } finally { existing?.fill(0) }
+        val bytes = ByteArray(128)
+        try {
+            require(login.id.matches(credentialReference) && login.password.size == 64 &&
+                login.password.all { it in 'a'..'f' || it in '0'..'9' })
+            login.id.encodeToByteArray().copyInto(bytes)
+            login.password.forEachIndexed { index, digit -> bytes[64 + index] = digit.code.toByte() }
+            rows.write("login", bytes)
+            rows.remove("login-attempt")
+        } finally { bytes.fill(0) }
+    }
+
+    fun loginAttempt(): Set<String>? = transact { rows ->
+        val saved = rows.read("login-attempt") ?: return@transact null
+        check(saved[0] == 1.toByte() && saved.size in 1..1 + 64 * MaximumXmppAppPasswords &&
+            (saved.size - 1) % 64 == 0)
+        saved.decodeToString(1).chunked(64).toSet().also { check(it.all(credentialReference::matches)) }
+    }
+
+    fun recordLoginAttempt(activeIds: List<String>) = transact { rows ->
+        require(activeIds.size <= MaximumXmppAppPasswords && activeIds.all(credentialReference::matches))
+        rows.write("login-attempt", byteArrayOf(1) + activeIds.joinToString("").encodeToByteArray())
+    }
 
     private fun readReceived(clear: ByteArray): OmemoReceived {
         val input = ByteBuffer.wrap(clear)
@@ -171,9 +370,29 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
 
     private fun <T> accessPeer(peer: OmemoVerifiedPeer, action: (OmemoStorage.Rows, String, PeerRecord) -> T): T {
         require(peer.jid != local.jid || peer.device != local.device)
-        val scope = scopeKey(peer.owner.accountId, peer.owner.memberId, peer.jid, peer.device.toString())
         return transact { rows ->
-            val data = rows.read(scope)
+            val scope = peerStateScope(peer)
+            var data = rows.read(scope)
+            if (data == null) {
+                val legacy = legacyPeerScope(peer)
+                val previous = rows.read(legacy)
+                if (previous != null) {
+                    val stored = PeerRecord.read(previous)
+                    val matches = stored.identity == peer.identity
+                    stored.session.fill(0)
+                    stored.incoming?.content?.fill(0)
+                    if (matches) {
+                        rows.write(scope, previous)
+                        for (suffix in listOf("draft", "heartbeat")) rows.read("$legacy/$suffix")?.let { saved ->
+                            try { rows.write("$scope/$suffix", saved) } finally { saved.fill(0) }
+                        }
+                        rows.remove(legacy)
+                        rows.remove("$legacy/draft")
+                        rows.remove("$legacy/heartbeat")
+                        data = previous
+                    } else previous.fill(0)
+                }
+            }
             val record = if (data == null) PeerRecord(peer.identity, empty, null, null) else {
                 try { PeerRecord.read(data) } finally { data.fill(0) }
             }
@@ -188,7 +407,7 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
     }
 
     private fun <T> transact(create: Boolean = false, action: (OmemoStorage.Rows) -> T): T =
-        synchronized(storeLock) { storage.transact(create, action) }
+        synchronized(omemoStoreLock) { storage.transact(create, action) }
 
     private fun commit(rows: OmemoStorage.Rows, scope: String, record: PeerRecord, handle: Long,
                        outgoing: Pending?, incoming: Pending?) {
