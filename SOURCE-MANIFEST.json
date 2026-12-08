@@ -13,7 +13,7 @@
     "README.md": {
       "bytes": 5418,
       "executable": false,
-      "sha256": "8b7ac1683de0d64a75fd90e93bf6dad6d6444493f4c3583682284d9bc6d5e447"
+      "sha256": "a1f60cf57c86bbc6921e5be4b0db219121da82899225c59199a5480435859a06"
     },
     "android/app/build.gradle.kts": {
       "bytes": 8524,
@@ -1426,9 +1426,9 @@
       "sha256": "a214f1b87614d5d7b1d70c330498add8797ffb70dd7ca9c7e2b3bb15b1c00593"
     },
     "apple/Basstok/Core/AccountUsageModel.swift": {
-      "bytes": 11972,
+      "bytes": 12399,
       "executable": false,
-      "sha256": "9ea212df2a4a7fdd9c6768e4764ffa695f36300313499adca59d59e00abb2a7c"
+      "sha256": "25e2d01ee3f6e414c9900f48d723b9123c34bc85b3ede2f1488510b59dd3fe36"
     },
     "apple/Basstok/Core/CallRuntime.swift": {
       "bytes": 91582,
@@ -2847,6 +2847,6 @@
     }
   },
   "schema": 1,
-  "source_sha256": "0f9902c8ca2008d350b40e4436778b58347be1d3b01def351dc57eb07d454a48",
+  "source_sha256": "2fb01ccd5c245263e33dc865db3a686b161b1bbdb97e0f88285436ea2986c1c5",
   "status": "licensed"
 }
