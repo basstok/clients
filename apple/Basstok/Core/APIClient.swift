@@ -4325,6 +4325,28 @@ actor BasstokAPI {
         try await get("api/v1/calls/\(urlPathComponent(id))", query: [URLQueryItem(name: "owner_account_id", value: ownerAccountID)])
     }
 
+    func callIce(_ target: CallLocator, endpointID: String) async throws -> CallIceConfiguration {
+        guard target.isValid, CallParticipant.validEndpointID(endpointID) else { throw BasstokTransportError.invalidResponse }
+        let data = try await request("api/v1/calls/\(urlPathComponent(target.callID))/ice-servers",
+            query: [.init(name: "owner_account_id", value: target.ownerAccountID),
+                    .init(name: "endpoint_id", value: endpointID)],
+            headers: ["Cache-Control": "no-store"], timeout: 5, maximumResponseBytes: 2048)
+        let configuration = try decoder.decode(CallIceConfiguration.self, from: data)
+        guard configuration.isValid else { throw BasstokTransportError.invalidResponse }
+        return configuration
+    }
+
+    func observeCallMedia(_ target: CallLocator, endpointID: String, peerID: String) async throws {
+        guard target.isValid, CallParticipant.validEndpointID(endpointID),
+              CallParticipant.validEndpointID(peerID), endpointID != peerID else {
+            throw BasstokTransportError.invalidResponse
+        }
+        let data = try JSONEncoder().encode(["endpoint_id": endpointID, "peer_endpoint_id": peerID])
+        _ = try await request("api/v1/calls/\(urlPathComponent(target.callID))/media", method: "POST",
+            query: [.init(name: "owner_account_id", value: target.ownerAccountID)], body: data,
+            contentType: "application/json", timeout: 5, maximumResponseBytes: 2048)
+    }
+
     func callRecordings(_ target: CallLocator) async throws -> CallRecordingPage {
         guard target.isValid else { throw BasstokTransportError.invalidResponse }
         let data = try await request("api/v1/calls/\(urlPathComponent(target.callID))/recordings",

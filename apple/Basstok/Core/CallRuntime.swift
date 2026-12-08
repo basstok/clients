@@ -162,6 +162,12 @@ final class CallSession {
         let result = try await perform { try await $0.call(id: target.callID, ownerAccountID: target.ownerAccountID) }
         return try qualified(result, id: target.callID, ownerAccountID: target.ownerAccountID)
     }
+    func callIce(_ target: CallLocator, endpointID: String) async throws -> CallIceConfiguration {
+        try await perform { try await $0.callIce(target, endpointID: endpointID) }
+    }
+    func observeCallMedia(_ target: CallLocator, endpointID: String, peerID: String) async throws {
+        try await perform { try await $0.observeCallMedia(target, endpointID: endpointID, peerID: peerID) }
+    }
     func recordings(for call: BasstokCall) async throws -> [CallRecordingItem] {
         let checked = try qualified(call, id: call.id, ownerAccountID: call.ownerAccountID)
         let page = try await perform { try await $0.callRecordings(checked.locator) }
@@ -385,10 +391,22 @@ final class CallRuntime: NSObject, ObservableObject {
         let connection: RTCPeerConnection
         let delegate: CallPeerDelegate?
         var pendingCandidates: [RTCIceCandidate] = []
+        var pendingLocalCandidates: [RTCIceCandidate] = []
+        var descriptionSent = false
         var sentOffer = false
+        var nextRecovery: ContinuousClock.Instant?
+        var disconnectedAt: ContinuousClock.Instant?
+        var nextMediaReport: ContinuousClock.Instant?
     }
     private var peers: [MemberIdentity: Peer] = [:]
     private var localEndpointID: String?
+    private var iceEndpointID: String?
+    private var relayIceServers: [RTCIceServer] = []
+    private var relayExpiresAt: ContinuousClock.Instant?
+    private var lastIceCheck: ContinuousClock.Instant?
+    private var nextIceCheck: ContinuousClock.Instant?
+    private var iceRefreshTask: Task<Void, Never>?
+    private var mediaObservationTask: Task<Void, Never>?
 
     var ownsJoinedEndpoint: Bool {
         guard mayLeaveEndpoint, let call, call.endpointState == .thisSession,
@@ -942,8 +960,7 @@ final class CallRuntime: NSObject, ObservableObject {
         }
         catch {
             guard (try? requireCaptured()) != nil else { return }
-            if let failure = error as? BasstokAPIError, failure.status == 409,
-               failure.code == "call_update_in_progress", failure.retryable {
+            if isTransientCallRead(error) {
                 status = localized("Reconnecting…")
                 return
             }
@@ -963,6 +980,16 @@ final class CallRuntime: NSObject, ObservableObject {
             mayLeaveEndpoint = false
             await leave(using: state)
         }
+    }
+
+    private func isTransientCallRead(_ error: Error) -> Bool {
+        if let failure = error as? BasstokAPIError {
+            return (failure.status == 409 && failure.code == "call_update_in_progress" && failure.retryable) ||
+                (ownsJoinedEndpoint && [429, 502, 503, 504].contains(failure.status))
+        }
+        guard ownsJoinedEndpoint, let failure = error as? URLError else { return false }
+        return [.timedOut, .cannotFindHost, .cannotConnectToHost, .networkConnectionLost, .notConnectedToInternet]
+            .contains(failure.code)
     }
 
     private func apply(_ next: BasstokCall, using state: CallSession) async throws {
@@ -1014,21 +1041,18 @@ final class CallRuntime: NSObject, ObservableObject {
             remoteVideos.removeValue(forKey: member)
         }
         guard mediaLease != nil else { refreshConnectionPresentation(); return }
-        for participant in joined {
-            let peer = try peer(for: participant)
-            if currentMember < participant.member && peers[participant.member]?.sentOffer == false {
-                peers[participant.member]?.sentOffer = true
-                do { try await sendOffer(to: participant.member, peer: peer, using: state) }
-                catch {
-                    try requireSource(state)
-                    if currentPeer(participant.member, connection: peer) != nil {
-                        peers[participant.member]?.sentOffer = false
-                        throw error
-                    } // A closed predecessor's queued completion cannot fail its successor.
-                }
-            }
+        if let endpoint = localEndpointID {
+            let opening = openingID
+            await refreshIce(using: state, target: next.locator, endpoint: endpoint, opening: opening)
+            guard ownsJoinedEndpoint, localEndpointID == endpoint, openingID == opening, matchesSource(state), !isEnding else { return }
         }
-        for signal in next.signals.sorted(using: KeyPathComparator(\.sequence))
+        guard let latest = call else { return }
+        scheduleMediaObservation(using: state)
+        for participant in latest.participants where participant.joined && participant.member != currentMember {
+            let peer = try peer(for: participant)
+            if currentMember < participant.member { await offerPeer(to: participant.member, peer: peer, using: state) }
+        }
+        for signal in latest.signals.sorted(using: KeyPathComparator(\.sequence))
             where !processedSignals.contains(signal.id) {
             try requireSource(state)
             do { try await apply(signal, using: state) }
@@ -1088,19 +1112,114 @@ final class CallRuntime: NSObject, ObservableObject {
         }
     }
 
+    private func peerConfiguration() -> RTCConfiguration {
+        let configuration = RTCConfiguration()
+        configuration.sdpSemantics = .unifiedPlan
+        configuration.continualGatheringPolicy = .gatherContinually
+        configuration.iceServers = [RTCIceServer(urlStrings: ["stun:stun.cloudflare.com:3478"])]
+        if let expiry = relayExpiresAt, expiry > .now { configuration.iceServers += relayIceServers }
+        return configuration
+    }
+
+    private func refreshIce(
+        using state: CallSession, target: CallLocator, endpoint: String, opening: UUID, recovering: Bool = false
+    ) async {
+        guard ownsIceEndpoint(state, target: target, endpoint: endpoint, opening: opening) else { return }
+        if iceEndpointID != endpoint {
+            iceRefreshTask?.cancel()
+            iceRefreshTask = nil
+            iceEndpointID = endpoint
+            relayIceServers.removeAll()
+            relayExpiresAt = nil
+            lastIceCheck = nil
+            nextIceCheck = nil
+        }
+        let now = ContinuousClock.now
+        if let next = nextIceCheck, next > now {
+            if !recovering { return }
+            if let lastIceCheck, lastIceCheck.advanced(by: .seconds(5)) > now { return }
+            // Here the task is a scheduled future refresh, not an in-flight read.
+            iceRefreshTask?.cancel()
+            iceRefreshTask = nil
+        }
+        if let task = iceRefreshTask { await task.value; return }
+        lastIceCheck = now
+        let task = Task { [weak self] in
+            let result = try? await state.callIce(target, endpointID: endpoint)
+            guard let self, !Task.isCancelled, self.ownsIceEndpoint(state, target: target, endpoint: endpoint, opening: opening) else { return }
+            let lifetime = result?.expiresInSeconds
+            if let result {
+                relayIceServers = result.iceServers.map {
+                    RTCIceServer(urlStrings: $0.urls, username: $0.username, credential: $0.credential)
+                }
+                relayExpiresAt = lifetime.map { now.advanced(by: .seconds($0)) }
+                for peer in peers.values { _ = peer.connection.setConfiguration(peerConfiguration()) }
+            }
+            let interval = result == nil ? 30 : lifetime.map { max(30, $0 - 120) } ?? 300
+            let next = now.advanced(by: .seconds(interval))
+            nextIceCheck = next
+            iceRefreshTask = Task { [weak self] in
+                do { try await Task.sleep(until: next, clock: .continuous) } catch { return }
+                guard let self, self.ownsIceEndpoint(state, target: target, endpoint: endpoint, opening: opening) else { return }
+                self.iceRefreshTask = nil
+                await self.refreshIce(using: state, target: target, endpoint: endpoint, opening: opening)
+            }
+        }
+        iceRefreshTask = task
+        await task.value
+    }
+
+    private func ownsIceEndpoint(_ state: CallSession, target: CallLocator, endpoint: String, opening: UUID) -> Bool {
+        matchesSource(state) && !isEnding && openingID == opening && call?.locator == target &&
+            localEndpointID == endpoint && ownsJoinedEndpoint
+    }
+
+    private func scheduleMediaObservation(using state: CallSession) {
+        guard mediaObservationTask == nil, let target = call?.locator, let endpoint = localEndpointID else { return }
+        let opening = openingID
+        mediaObservationTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.ownsIceEndpoint(state, target: target, endpoint: endpoint, opening: opening) else { return }
+                let current = Array(self.peers)
+                for (member, peer) in current {
+                    guard !Task.isCancelled,
+                          self.ownsIceEndpoint(state, target: target, endpoint: endpoint, opening: opening) else { return }
+                    guard self.currentPeer(member, connection: peer.connection) != nil else { continue }
+                    if self.mediaLease != nil, self.currentMember.map({ $0 < member }) == true {
+                        await self.offerPeer(to: member, peer: peer.connection, using: state)
+                    }
+                    await self.observeConnectedPeer(member, connection: peer.connection, using: state)
+                }
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            }
+        }
+    }
+
+    private func observeConnectedPeer(_ member: MemberIdentity, connection: RTCPeerConnection,
+                                      using state: CallSession) async {
+        guard matchesSource(state), !isEnding, let target = call?.locator,
+              let peer = currentPeer(member, connection: connection), connection.connectionState == .connected else { return }
+        let now = ContinuousClock.now
+        if let next = peer.nextMediaReport, next > now { return }
+        peers[member]?.nextMediaReport = now.advanced(by: .seconds(60))
+        do { try await state.observeCallMedia(target, endpointID: peer.localEndpointID, peerID: peer.remoteEndpointID) }
+        catch {
+            if currentPeer(member, connection: connection) != nil {
+                peers[member]?.nextMediaReport = now.advanced(by: .seconds(15))
+            }
+            if let failure = error as? BasstokAPIError, [401, 403, 404].contains(failure.status) {
+                await refresh(using: state)
+            }
+        }
+    }
+
     private func peer(for participant: CallParticipant) throws -> RTCPeerConnection {
         guard ownsJoinedEndpoint, let localEndpointID, let remoteEndpointID = participant.endpointID else { throw CancellationError() }
         if let existing = peers[participant.member], existing.remoteEndpointID == remoteEndpointID { return existing.connection }
         guard let factory, let state = source, mediaLease != nil, !leaving else { throw CancellationError() }
-        let configuration = RTCConfiguration()
-        configuration.sdpSemantics = .unifiedPlan
-        configuration.continualGatheringPolicy = .gatherContinually
-        configuration.iceServers = [
-            RTCIceServer(urlStrings: ["stun:stun.cloudflare.com:3478"]),
-        ]
         let delegate = CallPeerDelegate(owner: self, member: participant.member, source: state)
         guard let peer = factory.peerConnection(
-            with: configuration, constraints: constraints, delegate: delegate
+            with: peerConfiguration(), constraints: constraints, delegate: delegate
         ) else { throw BasstokTransportError.mediaCaptureFailed }
         if let localAudio { peer.add(localAudio, streamIds: ["basstok"] ) }
         if let localVideo { peer.add(localVideo, streamIds: ["basstok"] ) }
@@ -1145,26 +1264,71 @@ final class CallRuntime: NSObject, ObservableObject {
         }
     }
 
-    private func sendOffer(
+    private func offerPeer(
         to member: MemberIdentity, peer: RTCPeerConnection, using state: CallSession
+    ) async {
+        guard matchesSource(state), mediaLease != nil, !isEnding,
+              let target = call?.locator, let endpoint = currentPeer(member, connection: peer) else { return }
+        let now = ContinuousClock.now
+        if let next = endpoint.nextRecovery, next > now { return }
+        let restarting = endpoint.sentOffer
+        if restarting {
+            guard needsIceRecovery(endpoint, now: now), peer.signalingState == .stable else { return }
+            peers[member]?.nextRecovery = now.advanced(by: .seconds(30))
+            await refreshIce(using: state, target: target, endpoint: endpoint.localEndpointID,
+                             opening: openingID, recovering: true)
+            guard let current = currentPeer(member, connection: peer), needsIceRecovery(current, now: .now) else { return }
+        }
+        peers[member]?.nextRecovery = now.advanced(by: .seconds(30))
+        peers[member]?.sentOffer = true
+        peers[member]?.descriptionSent = false
+        peers[member]?.pendingLocalCandidates.removeAll()
+        do {
+            if restarting { peer.restartIce() }
+            let description = try await offer(peer)
+            try await sendDescription(description, to: member, peer: peer, using: state, kind: .offer)
+        } catch {
+            guard matchesSource(state), !isEnding, currentPeer(member, connection: peer) != nil else { return }
+            if peer.signalingState == .haveLocalOffer {
+                try? await setLocal(RTCSessionDescription(type: .rollback, sdp: ""), on: peer)
+            }
+            guard currentPeer(member, connection: peer) != nil else { return }
+            peers[member]?.sentOffer = false
+            status = localized("Reconnecting…")
+        }
+    }
+
+    private func needsIceRecovery(_ peer: Peer, now: ContinuousClock.Instant) -> Bool {
+        peer.connection.iceConnectionState == .failed ||
+            (peer.connection.iceConnectionState == .disconnected &&
+                peer.disconnectedAt.map { $0.advanced(by: .seconds(8)) <= now } == true)
+    }
+
+    private func sendDescription(
+        _ description: RTCSessionDescription, to member: MemberIdentity, peer: RTCPeerConnection,
+        using state: CallSession, kind: CallSignalKind
     ) async throws {
         try requireSource(state)
-        guard let call, let endpoint = currentPeer(member, connection: peer) else { throw CancellationError() }
-        let description = try await offer(peer)
-        guard currentPeer(member, connection: peer) != nil else { return }
+        guard let call, let endpoint = currentPeer(member, connection: peer) else { return }
         try await setLocal(description, on: peer)
         try requireSource(state)
         guard currentPeer(member, connection: peer) != nil else { return }
         try await sendSignal(
             call.locator, to: member, peer: peer, using: state,
             mutation: CallSignalMutation(
-                id: randomSignalID(), kind: .offer, to: member,
+                id: randomSignalID(), kind: kind, to: member,
                 fromEndpointID: endpoint.localEndpointID, toEndpointID: endpoint.remoteEndpointID,
                 sessionDescription: description.sdp, candidate: nil,
                 sdpMid: nil, sdpMLineIndex: nil
             )
         )
         try requireSource(state)
+        guard let latest = currentPeer(member, connection: peer) else { return }
+        peers[member]?.descriptionSent = true
+        peers[member]?.pendingLocalCandidates.removeAll()
+        for candidate in latest.pendingLocalCandidates {
+            await sendCandidate(candidate, to: member, peer: peer, using: state)
+        }
     }
 
     private func apply(_ signal: CallSignal, using state: CallSession) async throws {
@@ -1181,6 +1345,13 @@ final class CallRuntime: NSObject, ObservableObject {
             guard let sdp = signal.sessionDescription else {
                 throw BasstokTransportError.invalidResponse
             }
+            if endpoint.descriptionSent {
+                await refreshIce(using: state, target: call.locator, endpoint: endpoint.localEndpointID,
+                                 opening: openingID, recovering: true)
+                guard currentPeer(participant.member, connection: peer) != nil else { return }
+            }
+            peers[participant.member]?.descriptionSent = false
+            peers[participant.member]?.pendingLocalCandidates.removeAll()
             try await setRemote(
                 RTCSessionDescription(type: .offer, sdp: sdp), on: peer
             )
@@ -1188,21 +1359,9 @@ final class CallRuntime: NSObject, ObservableObject {
             guard currentPeer(participant.member, connection: peer) != nil else { return }
             try await addPendingCandidates(for: participant.member, to: peer)
             let answer = try await answer(peer)
-            guard currentPeer(participant.member, connection: peer) != nil else { return }
-            try await setLocal(answer, on: peer)
-            try requireSource(state)
-            guard currentPeer(participant.member, connection: peer) != nil else { return }
-            try await sendSignal(
-                call.locator, to: participant.member, peer: peer, using: state,
-                mutation: CallSignalMutation(
-                    id: randomSignalID(), kind: .answer,
-                    to: participant.member,
-                    fromEndpointID: endpoint.localEndpointID, toEndpointID: endpoint.remoteEndpointID,
-                    sessionDescription: answer.sdp, candidate: nil,
-                    sdpMid: nil, sdpMLineIndex: nil
-                )
-            )
+            try await sendDescription(answer, to: participant.member, peer: peer, using: state, kind: .answer)
         case .answer:
+            guard peer.signalingState == .haveLocalOffer else { return }
             guard let sdp = signal.sessionDescription else {
                 throw BasstokTransportError.invalidResponse
             }
@@ -1221,9 +1380,9 @@ final class CallRuntime: NSObject, ObservableObject {
                 sdp: candidate, sdpMLineIndex: Int32(line), sdpMid: signal.sdpMid
             )
             if peer.remoteDescription == nil {
-                peers[participant.member]?.pendingCandidates.append(value)
+                if endpoint.pendingCandidates.count < 128 { peers[participant.member]?.pendingCandidates.append(value) }
             } else {
-                try await add(value, to: peer)
+                try? await add(value, to: peer)
             }
         }
     }
@@ -1233,6 +1392,10 @@ final class CallRuntime: NSObject, ObservableObject {
     ) async {
         guard let call, matchesSource(state), !isEnding, candidate.sdpMLineIndex >= 0,
               let endpoint = currentPeer(member, connection: peer) else { return }
+        if !endpoint.descriptionSent {
+            if endpoint.pendingLocalCandidates.count < 128 { peers[member]?.pendingLocalCandidates.append(candidate) }
+            return
+        }
         do {
             try await sendSignal(
                 call.locator, to: member, peer: peer, using: state,
@@ -1261,11 +1424,20 @@ final class CallRuntime: NSObject, ObservableObject {
         guard matchesSource(state), !isEnding, currentPeer(member, connection: peer) != nil,
               call?.participants.contains(where: { $0.member == member && $0.joined }) == true else { return }
         // Re-read after the MainActor hop: callback payloads may already be old.
-        if peer.connectionState == .failed {
-            peers[member]?.sentOffer = false
-            status = ConnectionPresentation.failed.replacing(status, force: true)
-        } else {
-            refreshConnectionPresentation()
+        let connectionState = peer.connectionState
+        if connectionState == .disconnected, peers[member]?.disconnectedAt == nil {
+            peers[member]?.disconnectedAt = .now
+        } else if connectionState != .disconnected {
+            peers[member]?.disconnectedAt = nil
+        }
+        if connectionState == .failed, mediaLease != nil, currentMember.map({ $0 < member }) == true {
+            Task { await offerPeer(to: member, peer: peer, using: state) }
+        }
+        refreshConnectionPresentation()
+        if connectionState == .connected, mediaLease != nil {
+            peers[member]?.nextRecovery = nil
+            peers[member]?.nextMediaReport = nil
+            Task { await observeConnectedPeer(member, connection: peer, using: state) }
         }
     }
 
@@ -1535,6 +1707,15 @@ final class CallRuntime: NSObject, ObservableObject {
     }
 
     private func closePeers() {
+        iceRefreshTask?.cancel()
+        iceRefreshTask = nil
+        iceEndpointID = nil
+        relayIceServers.removeAll()
+        relayExpiresAt = nil
+        lastIceCheck = nil
+        nextIceCheck = nil
+        mediaObservationTask?.cancel()
+        mediaObservationTask = nil
         for peer in peers.values { peer.connection.close() }
         peers.removeAll()
         remoteVideos.removeAll()
@@ -1553,7 +1734,7 @@ final class CallRuntime: NSObject, ObservableObject {
         peers[member]?.pendingCandidates.removeAll()
         for candidate in endpoint.pendingCandidates {
             guard currentPeer(member, connection: peer) != nil else { return }
-            try await add(candidate, to: peer)
+            try? await add(candidate, to: peer)
         }
     }
 

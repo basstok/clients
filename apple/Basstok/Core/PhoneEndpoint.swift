@@ -864,7 +864,7 @@ private actor PhoneEndpointTransport {
                                 audio: PHONE_ENDPOINT_PLATFORM_AUDIO,
                                 direction: answer.endpointRole.endpointDirection,
                                 setup_timeout_ms: timeout,
-                                live_timeout_ms: 14_400_000, initial_muted: pendingMuted)
+                                live_timeout_ms: 0, initial_muted: pendingMuted)
                             return phone_endpoint_create(&storage.endpoint, &configuration, { event, argument in
                                 guard let event, let argument else { return }
                                 Unmanaged<PhoneEndpointEvents>.fromOpaque(argument).takeUnretainedValue()

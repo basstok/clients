@@ -5,6 +5,10 @@ struct AccountUsage: Decodable, Sendable, Equatable {
     enum Source: String, Decodable, Sendable { case trial, monthly }
 
     struct Allowance: Decodable, Sendable, Equatable {
+        // A sponsored preview adds its covered retail value to the saved allowance.
+        private static let maximumBudgetUSDMicros: UInt64 = 1_000_000_000 +
+            (PhoneCall.maximumDurationSeconds / 60) * 1_000_000_000
+        private static let maximumCallSeconds: UInt64 = 1_000_000_000_000 + PhoneCall.maximumDurationSeconds
         let budgetUSDMicros: UInt64
         let callSeconds: UInt64?
         let messages: UInt64?
@@ -15,7 +19,7 @@ struct AccountUsage: Decodable, Sendable, Equatable {
         }
 
         var valid: Bool {
-            budgetUSDMicros <= 1_000_000_000 && (callSeconds.map { $0 <= 1_000_000 } ?? true) &&
+            budgetUSDMicros <= Self.maximumBudgetUSDMicros && (callSeconds.map { $0 <= Self.maximumCallSeconds } ?? true) &&
                 (messages.map { $0 <= 100_000 } ?? true) && (faxes.map { $0 <= 100_000 } ?? true)
         }
     }
@@ -127,7 +131,7 @@ struct AccountUsage: Decodable, Sendable, Equatable {
                   incoming.valid, outgoing.valid, outgoingLimits.valid, outgoingRemaining.valid,
                   earlierPendingOperations <= 128,
                   [pendingIncomingCallSeconds, pendingOutgoingCallSeconds, earlierPendingCallSeconds]
-                    .allSatisfy({ $0 <= 128 * 14_400 }) else { return false }
+                    .allSatisfy({ $0 <= 128 * PhoneCall.maximumDurationSeconds }) else { return false }
             if let billedCallMinutes {
                 let seconds = incoming.callSeconds + outgoing.callSeconds
                 let calls = incoming.calls + outgoing.calls
@@ -214,9 +218,9 @@ struct AccountUsage: Decodable, Sendable, Equatable {
               !reconciliationRequired || (!callAllowanceAvailable && !faxAllowanceAvailable),
               (callingSecondsAvailable == nil) == (currentSource == nil),
               callingSecondsAvailable.map({ seconds in
-                  seconds <= 14_400 && (seconds == 0 || callAllowanceAvailable) &&
-                      seconds <= (current?.remaining.callSeconds ?? 14_400) &&
-                      seconds <= (month.outgoingRemaining.callSeconds ?? 14_400) &&
+                  seconds <= PhoneCall.maximumDurationSeconds && (seconds == 0 || callAllowanceAvailable) &&
+                      (current?.remaining.callSeconds.map { seconds <= $0 } ?? true) &&
+                      (month.outgoingRemaining.callSeconds.map { seconds <= $0 } ?? true) &&
                       (month.outgoingRemaining.calls != 0 || seconds == 0)
               }) ?? true,
               currentSource != .monthly || (monthly != nil && subscriptionCheckedAtMs != nil),
