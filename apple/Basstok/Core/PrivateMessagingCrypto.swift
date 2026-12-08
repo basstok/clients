@@ -95,12 +95,7 @@ final class PrivateMessagingCrypto {
         else { throw Failure.cannotEncrypt }
         var body = Data(text.utf8)
         defer { body.resetBytes(in: body.indices) }
-        var first = basstok_omemo_bob()
-        first.signed_id = bundle.signed.id
-        first.prekey_id = prekey.id
-        fill(&first.signed_key, with: bundle.signed.bytes)
-        fill(&first.signature, with: bundle.signature)
-        fill(&first.prekey, with: prekey.bytes)
+        var first = initialKey(bundle, prekey: prekey)
         var iv = [UInt8](repeating: 0, count: Int(BasstokOmemoIv))
         var payload = Data(count: body.count)
         var key = basstok_omemo_key()
@@ -117,9 +112,25 @@ final class PrivateMessagingCrypto {
         return try envelope(sender: sender, recipient: peer.device, iv: Data(iv), key: key, payload: payload)
     }
 
+    /// Uses the same per-device session and durable snapshots as a direct send.
+    func wrap(_ payload: PrivateMessagingGroupPayload, peer: PrivateMessagingDeviceIdentity,
+              bundle: PrivateMessagingBundle) throws -> PrivateMessagingEnvelope.Key {
+        guard peer.valid, bundle.valid, bundle.identity == peer.identityKey,
+              let prekey = bundle.prekeys.randomElement()
+        else { throw Failure.cannotEncrypt }
+        var first = initialKey(bundle, prekey: prekey)
+        var key = basstok_omemo_key()
+        let status = peer.identityKey.withUnsafeBytes { identity in
+            basstok_omemo_wrap_payload(handle, identity.bindMemory(to: UInt8.self).baseAddress,
+                &first, payload.handle, &key)
+        }
+        guard status == 0 else { throw Failure.cannotEncrypt }
+        return try wrappedKey(recipient: peer.device, key: key)
+    }
+
     func decrypt(_ message: PrivateMessagingEnvelope, receiver: UInt32,
-                 peer: PrivateMessagingDeviceIdentity) throws -> Incoming {
-        guard peer.valid, message.valid, message.senderDevice == peer.device,
+                 peer: PrivateMessagingDeviceIdentity, room: Bool = false) throws -> Incoming {
+        guard peer.valid, (room ? message.validForRoom : message.valid), message.senderDevice == peer.device,
               let target = message.keys.first(where: { $0.device == receiver }),
               let encoded = PrivateMessagingEnvelope.base64(target.ciphertext, count: 1...Int(BasstokOmemoMaxKey)),
               let iv = PrivateMessagingEnvelope.base64(message.initializationVector, count: 12...16)
@@ -158,12 +169,26 @@ final class PrivateMessagingCrypto {
 
     private func envelope(sender: UInt32, recipient: UInt32, iv: Data, key: basstok_omemo_key,
                           payload: Data?) throws -> PrivateMessagingEnvelope {
-        guard (1...Int(BasstokOmemoMaxKey)).contains(key.size) else { throw Failure.invalidState }
         let result = PrivateMessagingEnvelope(senderDevice: sender, initializationVector: iv.base64EncodedString(),
-            keys: [.init(device: recipient, prekey: key.prekey,
-                         ciphertext: bytes(key.bytes).prefix(key.size).base64EncodedString())],
+            keys: [try wrappedKey(recipient: recipient, key: key)],
             ciphertext: payload?.base64EncodedString())
         guard result.valid else { throw Failure.invalidState }
+        return result
+    }
+
+    private func wrappedKey(recipient: UInt32, key: basstok_omemo_key) throws -> PrivateMessagingEnvelope.Key {
+        guard (1...Int(BasstokOmemoMaxKey)).contains(key.size) else { throw Failure.invalidState }
+        return .init(device: recipient, prekey: key.prekey,
+                     ciphertext: bytes(key.bytes).prefix(key.size).base64EncodedString())
+    }
+
+    private func initialKey(_ bundle: PrivateMessagingBundle, prekey: PrivateMessagingBundle.PreKey) -> basstok_omemo_bob {
+        var result = basstok_omemo_bob()
+        result.signed_id = bundle.signed.id
+        result.prekey_id = prekey.id
+        fill(&result.signed_key, with: bundle.signed.bytes)
+        fill(&result.signature, with: bundle.signature)
+        fill(&result.prekey, with: prekey.bytes)
         return result
     }
 
@@ -174,4 +199,33 @@ final class PrivateMessagingCrypto {
             value.withUnsafeBytes { output.copyMemory(from: $0) }
         }
     }
+}
+
+/// The content key never leaves the existing native OMEMO owner.
+final class PrivateMessagingGroupPayload {
+    fileprivate let handle: OpaquePointer
+    let ciphertext: Data
+    let iv: Data
+
+    init(_ text: String) throws {
+        guard (1...PrivateMessagingEnvelope.maximumBodyBytes).contains(text.utf8.count),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { throw PrivateMessagingCrypto.Failure.cannotEncrypt }
+        var body = Data(text.utf8)
+        defer { body.resetBytes(in: body.indices) }
+        var bytes = Data(count: body.count)
+        var nonce = [UInt8](repeating: 0, count: Int(BasstokOmemoIv))
+        let candidate = body.withUnsafeBytes { clear in
+            bytes.withUnsafeMutableBytes { encrypted in
+                basstok_omemo_create_payload(clear.bindMemory(to: UInt8.self).baseAddress, clear.count,
+                    encrypted.bindMemory(to: UInt8.self).baseAddress, &nonce)
+            }
+        }
+        guard let candidate else { throw PrivateMessagingCrypto.Failure.cannotEncrypt }
+        handle = candidate
+        ciphertext = bytes
+        iv = Data(nonce)
+    }
+
+    deinit { basstok_omemo_close_payload(handle) }
 }

@@ -204,6 +204,55 @@ actor PrivateMessagingState {
         var archive: ArchivedWrite?
     }
 
+
+    struct RoomCreation: Equatable, Sendable {
+        let intent: String
+        let requestID: String
+
+        var valid: Bool {
+            PrivateMessagingCredential.validHex(intent) && PrivateMessagingRoomLocator.validID(requestID)
+        }
+    }
+
+    struct RoomTarget: Sendable {
+        let identity: PrivateMessagingDeviceIdentity
+        let bundle: PrivateMessagingBundle
+    }
+
+    struct RoomReview: Equatable, Sendable {
+        let identity: PrivateMessagingDeviceIdentity
+        let preceding: PrivateMessagingDeviceIdentity
+        var binding: String { identity.binding }
+    }
+
+    struct RoomReviewRequired: Error, Sendable { let devices: [RoomReview] }
+
+    struct RoomSend: Codable, Equatable, Sendable {
+        let origin: UUID
+        let revision: String
+        let devicesSHA256: String
+        let envelope: PrivateMessagingEnvelope
+
+        var originID: String { origin.uuidString.lowercased() }
+        var nick: String { "basstok-" + originID.replacingOccurrences(of: "-", with: "") }
+        var valid: Bool {
+            PrivateMessagingRecovery.decimal(revision).map { $0 > 0 } == true &&
+                PrivateMessagingCredential.validHex(devicesSHA256) && envelope.validForRoom &&
+                envelope.keys.map(\.device) == envelope.keys.map(\.device).sorted()
+        }
+    }
+
+    struct RoomStatus: Sendable {
+        let pending: RoomSend?
+        let draft: String?
+        let after: String?
+    }
+
+    private struct RoomHistory: Codable {
+        let sender: String
+        let text: History
+    }
+
     private struct WrappingKey {
         let value: SymmetricKey
         let initializing: Bool
@@ -228,6 +277,7 @@ actor PrivateMessagingState {
     private static let recoveryRestoreRow = "recovery/restore"
     private static let recoverySequenceRow = "recovery/sequence"
     private static let recoveryPublicationPositionRow = "recovery/publication-position"
+    private static let roomCreationPrefix = "room-creation/"
     private static let persistenceLock = NSLock()
 
     nonisolated var recoveryKeychain: PrivateMessagingRecovery.Keychain { .init(scope: scope, owner: owner) }
@@ -681,6 +731,317 @@ actor PrivateMessagingState {
         return result
     }
 
+    func prepareRoomCreation(intent: String) throws -> RoomCreation {
+        guard PrivateMessagingCredential.validHex(intent) else { throw PrivateMessagingStateError.writeFailed }
+        return try Self.persistenceLock.withLock {
+            guard let pair = try existing() else { throw PrivateMessagingStateError.unavailable }
+            defer { sqlite3_close(pair.db) }
+            return try transaction(pair.db) {
+                if let saved = try roomCreation(intent: intent, db: pair.db, key: pair.key) { return saved }
+                let selected = RoomCreation(intent: intent, requestID: UUID().uuidString.lowercased())
+                try write(selected.requestID, to: Self.roomCreationPrefix + intent, db: pair.db, key: pair.key, maximum: 64)
+                return selected
+            }
+        }
+    }
+
+    func finishRoomCreation(_ selected: RoomCreation) throws {
+        guard selected.valid else { throw PrivateMessagingStateError.writeFailed }
+        try Self.persistenceLock.withLock {
+            guard let pair = try existing() else { throw PrivateMessagingStateError.unavailable }
+            defer { sqlite3_close(pair.db) }
+            try transaction(pair.db) {
+                if try roomCreation(intent: selected.intent, db: pair.db, key: pair.key) == selected {
+                    try erase(Self.roomCreationPrefix + selected.intent, db: pair.db)
+                }
+            }
+        }
+    }
+
+    private func roomCreation(intent: String, db: OpaquePointer, key: SymmetricKey) throws -> RoomCreation? {
+        guard let requestID: String = try read(Self.roomCreationPrefix + intent, db: db, key: key, maximum: 64)
+        else { return nil }
+        let selection = RoomCreation(intent: intent, requestID: requestID)
+        guard selection.valid else { throw PrivateMessagingStateError.readFailed }
+        return selection
+    }
+
+    func roomStatus(_ room: PrivateMessagingRoomLocator) throws -> RoomStatus {
+        try withRoom(room) { db, key, device, scope in
+            let pending: RoomSend? = try read(scope + "/pending", db: db, key: key, maximum: Self.maximumArchiveBytes)
+            let draft: String? = try read(scope + "/draft", db: db, key: key, maximum: Self.maximumArchiveBytes)
+            let after: String? = try read(scope + "/after", db: db, key: key, maximum: 512)
+            guard pending.map({ $0.valid && $0.envelope.senderDevice == device.id && draft != nil }) ?? true,
+                  after.map(PrivateMessagingCredential.validHex) ?? true
+            else { throw PrivateMessagingStateError.readFailed }
+            return .init(pending: pending, draft: draft, after: after)
+        }
+    }
+
+    func roomReviews(_ room: PrivateMessagingRoomLocator, targets: [RoomTarget],
+                     approved: Set<String>) throws -> [RoomReview] {
+        try withRoom(room) { db, key, device, _ in
+            try targets.compactMap { target in
+                guard let prior = try roomPeer(target.identity, local: device.id, db: db, key: key),
+                      prior.trust.device != target.identity, !approved.contains(target.identity.binding)
+                else { return nil }
+                return .init(identity: target.identity, preceding: prior.trust.device)
+            }
+        }
+    }
+
+    func stageRoomSend(_ room: PrivateMessagingRoomLocator, revision: String, targets: [RoomTarget],
+                       approved: Set<String>, body: String) throws -> RoomSend {
+        try withRoom(room) { db, key, device, scope in
+            let ids = targets.map(\.identity.device)
+            let existing: RoomSend? = try read(scope + "/pending", db: db, key: key, maximum: Self.maximumArchiveBytes)
+            guard existing == nil, !targets.isEmpty, targets.count < PrivateMessagingEnvelope.maximumRoomDevices,
+                  ids == ids.sorted(), Set(ids).count == ids.count, !ids.contains(device.id),
+                  PrivateMessagingRecovery.decimal(revision).map({ $0 > 0 }) == true
+            else { throw PrivateMessagingStateError.writeFailed }
+
+            let selected = try targets.map { target in
+                (target: target, stored: try roomPeer(target.identity, local: device.id, db: db, key: key))
+            }
+            let reviews = selected.compactMap { value -> RoomReview? in
+                guard let previous = value.stored, previous.trust.device != value.target.identity,
+                      !approved.contains(value.target.identity.binding) else { return nil }
+                return .init(identity: value.target.identity, preceding: previous.trust.device)
+            }
+            guard reviews.isEmpty else { throw RoomReviewRequired(devices: reviews) }
+            let payload = try PrivateMessagingGroupPayload(body)
+            var wraps: [PrivateMessagingEnvelope.Key] = []
+            for (target, stored) in selected {
+                let identity = target.identity
+                let exact = stored.flatMap { $0.trust.device == identity ? $0 : nil }
+                if let stored, stored.trust.device.device == identity.device, stored.trust.device != identity {
+                    // The old row can own a direct receipt or response. Keep it
+                    // until the existing exact-device review has reconciled it.
+                    guard stored.pending == nil, stored.heartbeat == nil else {
+                        throw PrivateMessagingSession.Failure.earlierSubmission
+                    }
+                }
+                var peer = exact ?? Peer(trust: .init(device: identity,
+                    status: approved.contains(identity.binding) ? .verified : .remembered),
+                    ratchet: Data(), pending: nil, heartbeat: nil)
+                guard peer.pending == nil, peer.heartbeat == nil else {
+                    throw PrivateMessagingSession.Failure.earlierSubmission
+                }
+                let crypto = try PrivateMessagingCrypto(keys: device.keys, ratchet: peer.ratchet)
+                try wraps.append(crypto.wrap(payload, peer: identity, bundle: target.bundle))
+                peer.ratchet = try crypto.snapshot(device: false)
+                if approved.contains(identity.binding) { peer.trust = .init(device: identity, status: .verified) }
+                try saveRoomPeer(peer, local: device.id, db: db, key: key)
+            }
+            let envelope = PrivateMessagingEnvelope(senderDevice: device.id,
+                initializationVector: payload.iv.base64EncodedString(), keys: wraps,
+                ciphertext: payload.ciphertext.base64EncodedString())
+            let current = try PrivateMessagingCrypto(keys: device.keys).bundle()
+            let sender = PrivateMessagingDeviceIdentity(recipient: owner.member, jid: owner.jid,
+                device: device.id, identityKey: current.identity)
+            let host = String(owner.jid.split(separator: "@")[1])
+            let deviceSet = try privateMessagingRoomDeviceSetDigest(targets.map(\.identity) + [sender], host: host)
+            let pending = RoomSend(origin: UUID(), revision: revision, devicesSHA256: deviceSet, envelope: envelope)
+            guard pending.valid else { throw PrivateMessagingStateError.writeFailed }
+            try write(pending, to: scope + "/pending", db: db, key: key, maximum: Self.maximumArchiveBytes)
+            try write(body, to: scope + "/draft", db: db, key: key, maximum: Self.maximumArchiveBytes)
+            return pending
+        }
+    }
+
+    func finishRoomSend(_ room: PrivateMessagingRoomLocator, selected: RoomSend, archive: String?) throws {
+        try withRoom(room) { db, key, device, scope in
+            let pending: RoomSend? = try read(scope + "/pending", db: db, key: key, maximum: Self.maximumArchiveBytes)
+            guard pending == selected, selected.valid, selected.envelope.senderDevice == device.id
+            else { throw PrivateMessagingStateError.writeFailed }
+            if let archive {
+                guard let draft: String = try read(scope + "/draft", db: db, key: key, maximum: Self.maximumArchiveBytes)
+                else { throw PrivateMessagingStateError.readFailed }
+                let retained = RoomHistory(sender: owner.jid, text: try History(body: draft, envelope: selected.envelope))
+                try saveRoomHistory(retained, archive: archive, scope: scope, db: db, key: key)
+                try erase(scope + "/draft", db: db)
+            }
+            try erase(scope + "/pending", db: db)
+        }
+    }
+
+    func roomBody(_ room: PrivateMessagingRoomLocator, row: PrivateMessagingWire.ArchiveRow) throws -> String? {
+        try withRoom(room) { db, key, _, scope in
+            let path = try roomArchivePath(scope: scope, archive: row.id)
+            guard let retained: RoomHistory = try read(path, db: db, key: key, maximum: Self.maximumArchiveBytes)
+            else { return nil }
+            guard retained.sender == row.from, retained.text.valid, try retained.text.matches(row.envelope)
+            else { throw PrivateMessagingStateError.identityChanged }
+            return retained.text.body
+        }
+    }
+
+    func rememberRoomMembers(_ room: PrivateMessagingRoomLocator, members: [PrivateMessagingRoom.Participant]) throws {
+        try withRoom(room) { db, key, _, scope in
+            for member in members {
+                let path = roomMemberPath(scope: scope, jid: member.jid)
+                if let before: MemberIdentity = try read(path, db: db, key: key, maximum: 2048) {
+                    guard before == member.member else { throw PrivateMessagingStateError.identityChanged }
+                } else {
+                    try write(member.member, to: path, db: db, key: key, maximum: 2048)
+                }
+            }
+        }
+    }
+
+    func roomPeerIdentity(_ room: PrivateMessagingRoomLocator, jid: String, device: UInt32) throws
+        -> PrivateMessagingDeviceIdentity? {
+        try withRoom(room) { db, key, local, scope in
+            guard let member: MemberIdentity = try read(roomMemberPath(scope: scope, jid: jid),
+                                                           db: db, key: key, maximum: 2048)
+            else { return nil }
+            let conversation = PrivateMessagingDeviceIdentity.conversation(member, jid: jid)
+            let selected = try readPeer("peer/" + conversation + "/" + String(device), local: local.id,
+                                        conversation: conversation, db: db, key: key)
+            let previous = try selected ?? readPeer("peer/" + conversation, local: local.id,
+                                                    conversation: conversation, db: db, key: key)
+            return previous?.trust.device.device == device ? previous?.trust.device : nil
+        }
+    }
+
+    func saveRoomPosition(_ room: PrivateMessagingRoomLocator, after: String) throws {
+        try withRoom(room) { db, key, _, scope in
+            guard PrivateMessagingCredential.validHex(after) else { throw PrivateMessagingStateError.writeFailed }
+            try write(after, to: scope + "/after", db: db, key: key, maximum: 512)
+        }
+    }
+
+    func roomHeartbeat(_ room: PrivateMessagingRoomLocator, peer: PrivateMessagingDeviceIdentity) throws -> Heartbeat? {
+        try withRoom(room) { db, key, device, _ in
+            let prior = try roomPeer(peer, local: device.id, db: db, key: key)
+            return prior?.trust.device == peer ? prior?.heartbeat : nil
+        }
+    }
+
+    func finishRoomHeartbeat(_ room: PrivateMessagingRoomLocator, identity: PrivateMessagingDeviceIdentity,
+                             sent heartbeat: Heartbeat) throws {
+        try withRoom(room) { db, key, device, _ in
+            guard var peer = try roomPeer(identity, local: device.id, db: db, key: key),
+                  peer.trust.device == identity, peer.heartbeat == heartbeat
+            else { throw PrivateMessagingStateError.writeFailed }
+            peer.heartbeat = nil
+            try saveRoomPeer(peer, local: device.id, db: db, key: key)
+        }
+    }
+
+    func receiveRoom(_ room: PrivateMessagingRoomLocator, row: PrivateMessagingWire.ArchiveRow,
+                     identity: PrivateMessagingDeviceIdentity, approved: Set<String>) throws -> String? {
+        try withRoom(room) { db, key, device, scope in
+            guard identity.jid == row.from, identity.device == row.envelope.senderDevice,
+                  let wrap = row.envelope.keys.first(where: { $0.device == device.id })
+            else { throw PrivateMessagingStateError.readFailed }
+            let previous = try roomPeer(identity, local: device.id, db: db, key: key)
+            if let previous, previous.trust.device != identity {
+                if !approved.contains(identity.binding) {
+                    throw RoomReviewRequired(devices: [.init(identity: identity, preceding: previous.trust.device)])
+                }
+                if previous.trust.device.device == identity.device,
+                   previous.pending != nil || previous.heartbeat != nil {
+                    throw PrivateMessagingSession.Failure.earlierSubmission
+                }
+            }
+            var peer = previous.flatMap { $0.trust.device == identity ? $0 : nil } ??
+                Peer(trust: .init(device: identity, status: .remembered), ratchet: Data(), pending: nil, heartbeat: nil)
+            guard peer.heartbeat == nil, !peer.ratchet.isEmpty || wrap.prekey else { return nil }
+            let crypto = try PrivateMessagingCrypto(keys: device.keys, ratchet: peer.ratchet)
+            let incoming: PrivateMessagingCrypto.Incoming
+            do { incoming = try crypto.decrypt(row.envelope, receiver: device.id, peer: identity, room: true) }
+            catch PrivateMessagingCrypto.Failure.cannotDecrypt { return nil }
+            guard let body = incoming.body else { return nil }
+            peer.ratchet = try crypto.snapshot(device: false)
+            if approved.contains(identity.binding) { peer.trust = .init(device: identity, status: .verified) }
+            peer.heartbeat = incoming.heartbeat.map { .init(incoming: row.id, envelope: $0) }
+            var updated = device
+            updated.keys = try crypto.snapshot(device: true)
+            try write(updated, to: "device", db: db, key: key, maximum: Self.maximumStateBytes)
+            try saveRoomPeer(peer, local: device.id, db: db, key: key)
+            let retained = RoomHistory(sender: row.from, text: try History(body: body, envelope: row.envelope))
+            try saveRoomHistory(retained, archive: row.id, scope: scope, db: db, key: key)
+            return body
+        }
+    }
+
+    private func withRoom<Result>(_ room: PrivateMessagingRoomLocator,
+                                  _ action: (OpaquePointer, SymmetricKey, Device, String) throws -> Result) throws -> Result {
+        guard room.valid else { throw PrivateMessagingStateError.unavailable }
+        return try Self.persistenceLock.withLock {
+            try Task.checkCancellation()
+            guard let pair = try existing() else { throw PrivateMessagingStateError.unavailable }
+            defer { sqlite3_close(pair.db) }
+            return try transaction(pair.db) {
+                guard let device = try snapshot(pair.db, key: pair.key).device
+                else { throw PrivateMessagingStateError.unavailable }
+                return try action(pair.db, pair.key, device, "room/" + PrivateMessagingOwner.digest([room.accountID, room.roomID]))
+            }
+        }
+    }
+
+    private func roomArchivePath(scope: String, archive: String) throws -> String {
+        guard PrivateMessagingCredential.validHex(archive) else { throw PrivateMessagingStateError.readFailed }
+        return scope + "/history/" + archive
+    }
+
+    private func roomMemberPath(scope: String, jid: String) -> String {
+        scope + "/member/" + PrivateMessagingOwner.digest([jid])
+    }
+
+    private func saveRoomHistory(_ value: RoomHistory, archive: String, scope: String, db: OpaquePointer,
+                                 key: SymmetricKey) throws {
+        let path = try roomArchivePath(scope: scope, archive: archive)
+        if let previous: RoomHistory = try read(path, db: db, key: key, maximum: Self.maximumArchiveBytes) {
+            guard previous.sender == value.sender, previous.text == value.text
+            else { throw PrivateMessagingStateError.identityChanged }
+        } else {
+            try write(value, to: path, db: db, key: key, maximum: Self.maximumArchiveBytes)
+        }
+    }
+
+    private func readPeer(_ path: String, local: UInt32, conversation: String,
+                          db: OpaquePointer, key: SymmetricKey) throws -> Peer? {
+        let peer: Peer? = try read(path, db: db, key: key, maximum: Self.maximumStateBytes)
+        guard peer.map({ $0.valid(localID: local) && $0.trust.device.conversation == conversation }) ?? true
+        else { throw PrivateMessagingStateError.readFailed }
+        return peer
+    }
+
+    private func roomPeer(_ identity: PrivateMessagingDeviceIdentity, local: UInt32,
+                          db: OpaquePointer, key: SymmetricKey) throws -> Peer? {
+        let root = "peer/" + identity.conversation
+        let primary = try readPeer(root, local: local, conversation: identity.conversation, db: db, key: key)
+        if primary?.trust.device.device == identity.device { return primary }
+        let secondary = try readPeer(root + "/" + String(identity.device), local: local,
+                                     conversation: identity.conversation, db: db, key: key)
+        return secondary ?? primary
+    }
+
+    private func saveRoomPeer(_ peer: Peer, local: UInt32, db: OpaquePointer, key: SymmetricKey) throws {
+        let identity = peer.trust.device
+        guard peer.valid(localID: local) else { throw PrivateMessagingStateError.writeFailed }
+        let root = "peer/" + identity.conversation
+        let primary = try readPeer(root, local: local, conversation: identity.conversation, db: db, key: key)
+        let path = primary == nil || primary?.trust.device.device == identity.device ? root : root + "/" + String(identity.device)
+        try write(peer, to: path, db: db, key: key, maximum: Self.maximumStateBytes)
+    }
+
+    private func selectDirectPeer(_ identity: PrivateMessagingDeviceIdentity, previous: Peer?, local: UInt32,
+                                  db: OpaquePointer, key: SymmetricKey) throws -> Peer? {
+        guard let previous, previous.trust.device != identity else { return nil }
+        let root = "peer/" + identity.conversation
+        let old = root + "/" + String(previous.trust.device.device)
+        let new = root + "/" + String(identity.device)
+        if old == new { return nil }
+        let next = try readPeer(new, local: local, conversation: identity.conversation, db: db, key: key)
+        if let next, next.trust.device != identity { throw PrivateMessagingStateError.identityChanged }
+        try write(previous, to: old, db: db, key: key, maximum: Self.maximumStateBytes)
+        if next != nil { try erase(new, db: db) }
+        return next
+    }
+
     private func validate(_ snapshot: Snapshot) throws {
         guard let device = snapshot.device, device.owner == owner, device.valid,
               snapshot.peer.map({ $0.valid(localID: device.id) && $0.trust.device.conversation == conversation }) ?? true,
@@ -697,7 +1058,15 @@ actor PrivateMessagingState {
         try write(device, to: "device", db: db, key: key, maximum: Self.maximumStateBytes)
         if let peer = snapshot.peer {
             guard let peerRow else { throw PrivateMessagingStateError.writeFailed }
-            try write(peer, to: peerRow, db: db, key: key, maximum: Self.maximumStateBytes)
+            let previous = try readPeer(peerRow, local: device.id, conversation: peer.trust.device.conversation,
+                                        db: db, key: key)
+            var selected = peer
+            if let existing = try selectDirectPeer(peer.trust.device, previous: previous, local: device.id, db: db, key: key) {
+                selected = existing
+                selected.trust = peer.trust
+                selected.catchUp = peer.catchUp
+            }
+            try write(selected, to: peerRow, db: db, key: key, maximum: Self.maximumStateBytes)
         }
         if let attribution = snapshot.attribution {
             guard let attributionRow else { throw PrivateMessagingStateError.writeFailed }

@@ -2579,6 +2579,14 @@ struct FaxSendInput: Encodable, Sendable {
     let connectionID: String?
     let recipient: String
     let pages: [FaxPageInput]
+    let assignedNumber: String?
+
+    init(connectionID: String?, recipient: String, pages: [FaxPageInput], assignedNumber: String? = nil) {
+        self.connectionID = connectionID
+        self.recipient = recipient
+        self.pages = pages
+        self.assignedNumber = assignedNumber
+    }
 
     var isValid: Bool {
         let validRoute: Bool
@@ -2589,12 +2597,13 @@ struct FaxSendInput: Encodable, Sendable {
         } else {
             validRoute = PhoneCall.validNumber(recipient)
         }
-        return validRoute && (1...20).contains(pages.count) &&
+        return validRoute && assignedNumber.map { connectionID == nil && PhoneCall.validNumber($0) } != false &&
+            (1...20).contains(pages.count) &&
             pages.allSatisfy(\.isValid) && pages.reduce(0, { $0 + $1.pixels.count }) <= 16 * 1024 * 1024
     }
 
     enum CodingKeys: String, CodingKey {
-        case connectionID = "connection_id", recipient, pages
+        case connectionID = "connection_id", recipient, pages, assignedNumber = "assigned_number"
     }
 }
 
@@ -3841,6 +3850,13 @@ extension Chat {
     func isHistoricalPersonalDirectChat(for source: MemberIdentity?) -> Bool {
         guard let source, let peer = directOtherMember(currentMember: source) else { return false }
         return DirectChatDiscovery.matches(self, source: source, peer: peer)
+    }
+
+
+    func isHistoricalPersonalGroup(for source: MemberIdentity?, roomsSupported: Bool) -> Bool {
+        guard roomsSupported, let source, ownerAccountID == source.accountID,
+              form.isLive, phoneNumber == nil, callingAddress == nil, participants.count > 2 else { return false }
+        return participants.contains { $0.member == source }
     }
 
 

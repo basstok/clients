@@ -14,6 +14,15 @@ struct PrivateMessagesDestination: Identifiable, Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
+struct PrivateMessagesGroupDestination: Identifiable, Hashable {
+    let room: PrivateMessagingRoom
+    var names: [MemberIdentity: String] = [:]
+
+    var id: PrivateMessagingRoomLocator { room.id }
+    static func == (left: Self, right: Self) -> Bool { left.id == right.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
 struct PrivateMessagesCredentialRecovery: View {
     let ids: [String]
     let busy: Bool
@@ -372,6 +381,391 @@ struct PrivateMessagesHistorySettings: View {
         case (.maintenance, .selected(let head)) where head.head == nil && head.retirementPending != true: notice = .cleared
         default: break
         }
+    }
+}
+
+
+struct PrivateMessagesGroupDetail: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.scenePhase) private var scenePhase
+    let destination: PrivateMessagesGroupDestination
+    @Binding var text: String
+    var tabBar: Visibility = .hidden
+    @State private var scope: PersonalPresentation.Scope?
+    @State private var session: PrivateMessagingRoomSession?
+    @State private var room: PrivateMessagingRoom?
+    @State private var lines: [PrivateMessagingRoomSession.Line] = []
+    @State private var earlier: String?
+    @State private var later: String?
+    @State private var pending = false
+    @State private var busy = false
+    @State private var closed = false
+    @State private var focused = false
+    @State private var issue: String?
+    @State private var operation: Task<Void, Never>?
+    @State private var showsMembers = false
+    @State private var removal: MemberIdentity?
+    @State private var reviews: [PrivateMessagingState.RoomReview] = []
+    @State private var showsReview = false
+    @State private var comparison = ""
+    @State private var approved: Set<String> = []
+
+    private var admitted: Bool {
+        state.isAuthenticated && !state.isCommunityContext && state.selectedTab == .messages &&
+            !state.accountPresentationUnavailable && !state.phoneVerificationRequired &&
+            scope?.matchesAccountRead(state.personalPresentationScope) == true
+    }
+
+    private var canCompose: Bool {
+        guard admitted, scenePhase == .active, let room, !room.invited else { return false }
+        return room.members.count >= 2 && room.invitations?.isEmpty != false
+    }
+
+    private var canSend: Bool {
+        canCompose && !busy && !pending && (1...ChatEditingBuffers.maximumTextBytes).contains(text.utf8.count) &&
+            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        Group {
+            if admitted {
+                ChatKeyboardViewport {
+                    VStack(spacing: 0) {
+                        if let room, room.invited { invitation(room) }
+                        else if !closed { transcript }
+                        else if let issue {
+                            Text(verbatim: issue).foregroundStyle(.secondary).frame(maxHeight: .infinity)
+                        }
+                        if canCompose || pending { composer.fixedSize(horizontal: false, vertical: true).layoutPriority(1) }
+                    }
+                }
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle(admitted && !closed ? room?.title ?? destination.room.title : localized("Messages"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(tabBar, for: .tabBar)
+        .toolbar {
+            if admitted, room?.invited == false {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(localized("Members"), systemImage: "person.2") { showsMembers = true }
+                        .labelStyle(.iconOnly).accessibilityIdentifier("secure-room-members").disabled(busy)
+                }
+            }
+        }
+        .sheet(isPresented: $showsMembers) { if admitted, let room { members(room) } }
+        .alert(localized("Verify encryption code"), isPresented: $showsReview, presenting: reviews.first) { review in
+            TextField(localized("Their encryption code"), text: $comparison)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button(localized("Verify")) { verify(review) }
+            Button(localized("Cancel"), role: .cancel) { comparison = ""; reviews = [] }
+        } message: { review in
+            let previous = PrivateMessagingBundle.fingerprint(review.preceding.identityKey)
+            let current = PrivateMessagingBundle.fingerprint(review.identity.identityKey)
+            Text(verbatim: name(review.identity.recipient) + "\n" + localized("Previous encryption code\n{0}", previous) +
+                "\n\n" + localized("Current encryption code\n{0}", current) + "\n\n" +
+                localized("Ask the other person for their code in a separate conversation."))
+        }
+        .task(id: scenePhase) {
+            if scope == nil { scope = state.personalPresentationScope }
+            guard admitted, scenePhase == .active else { return }
+            await load(.open)
+            while !Task.isCancelled && admitted && !closed {
+                do { try await Task.sleep(for: .seconds(8)) } catch { return }
+                if later == nil && reviews.isEmpty && issue == nil { await load(.refresh(nil)) }
+            }
+        }
+        .onChange(of: admitted) { _, value in if !value { retire(clearDraft: true) } }
+        .onDisappear { retire(clearDraft: false) }
+        .accessibilityIdentifier("secure-room")
+    }
+
+    private func name(_ member: MemberIdentity?) -> String {
+        guard let member else { return localized("Group member") }
+        if member == state.currentMemberIdentity { return localized("You") }
+        return destination.names[member] ?? member.accountID
+    }
+
+    private func invitation(_ room: PrivateMessagingRoom) -> some View {
+        ContentUnavailableView {
+            SwiftUI.Label(localized("Group invitation"), systemImage: "bubble.left.and.bubble.right")
+        } description: {
+            Text(localized("You’ve been invited to this encrypted group."))
+            if let issue { Text(verbatim: issue) }
+        } actions: {
+            Button(localized("Join group")) {
+                guard let invitation = room.invitationID else { return }
+                start { await join(invitation) }
+            }
+            .buttonStyle(.borderedProminent).disabled(busy)
+            .accessibilityIdentifier("join-encrypted-group")
+        }
+    }
+
+    private var transcript: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    if let earlier {
+                        Button(localized("Load earlier messages")) { start { await load(.earlier(earlier)) } }.disabled(busy)
+                    }
+                    if room != nil {
+                        SwiftUI.Label(localized("End-to-end encrypted"), systemImage: "lock")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if !reviews.isEmpty {
+                        Button(localized("Verify encryption code")) { showsReview = true }.disabled(busy)
+                    }
+                    if let issue {
+                        Text(verbatim: issue).font(.footnote).foregroundStyle(.secondary)
+                        Button(localized("Try again")) { start { await load(.refresh(nil)) } }.disabled(busy)
+                    } else if room == nil && busy {
+                        ProgressView().accessibilityLabel(localized("Loading messages"))
+                    } else if let room, !room.invited, !canCompose {
+                        Text(localized("Messages can be sent when the invited members have joined."))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    ForEach(lines) { line in
+                        MessageBubbleRow(isOutgoing: line.mine) { EmptyView() } content: {
+                            MessageBubbleBody(isOutgoing: line.mine) {
+                                if !line.mine { Text(verbatim: name(line.sender)).font(.caption2) }
+                                if let text = line.text { Text(verbatim: text).textSelection(.enabled) }
+                                else { Text(localized("Encrypted message unavailable")).italic() }
+                            }
+                            .accessibilityHint(line.stamp.formatted(date: .abbreviated, time: .shortened))
+                        }
+                        .id(line.id)
+                    }
+                    if let later {
+                        Button(localized("Load more messages")) { start { await load(.refresh(later)) } }.disabled(busy)
+                    }
+                }
+                .padding(.horizontal, 14).padding(.vertical, 8)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .refreshable { await load(.refresh(nil)) }
+            .onChange(of: lines.last?.id) { _, last in if let last { scroll.scrollTo(last, anchor: .bottom) } }
+        }
+    }
+
+    private var composer: some View {
+        VStack(spacing: 4) {
+            if pending {
+                HStack {
+                    Text(localized("Waiting to confirm your message")).font(.footnote)
+                    Button(localized("Retry")) { _ = send(retry: true) }.disabled(busy)
+                        .accessibilityIdentifier("secure-room-retry")
+                }.foregroundStyle(.secondary)
+            }
+            if canCompose {
+                HStack(spacing: 8) {
+                    ChatTextInput(text: $text, focused: $focused, editingContext: nil,
+                        editable: !busy && !pending, fieldIdentifier: "secure-room-body", send: { send() })
+                        .padding(.horizontal, 12)
+                    Button { _ = send() } label: {
+                        Image(systemName: "arrow.up.circle.fill").font(.system(size: 30)).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel(localized("Send message"))
+                    .accessibilityIdentifier("secure-room-send")
+                    .disabled(!canSend)
+                }
+                .padding(6)
+                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22))
+                .padding(.horizontal, 10).padding(.vertical, 8)
+            }
+        }.background(.bar)
+    }
+
+    private func members(_ room: PrivateMessagingRoom) -> some View {
+        NavigationStack {
+            List {
+                ForEach(room.members, id: \.self) { member in
+                    memberRow(member, detail: member == room.founder ? localized("Group creator") : nil,
+                              removable: room.founder == state.currentMemberIdentity && member != room.founder)
+                }
+                ForEach(room.invitations ?? [], id: \.member) { invitation in
+                    memberRow(invitation.member, detail: localized("Invited"), removable: room.founder == state.currentMemberIdentity)
+                }
+            }
+            .navigationTitle(localized("Group members"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(localized("Done")) { showsMembers = false }
+                }
+            }
+            .confirmationDialog(removal.map { localized("Remove {0}?", name($0)) } ?? "", isPresented: Binding(
+                get: { removal != nil }, set: { if !$0 { removal = nil } }
+            ), titleVisibility: .visible, presenting: removal) { member in
+                Button(localized("Remove"), role: .destructive) {
+                    removal = nil; showsMembers = false
+                    start { await remove(member) }
+                }
+                Button(localized("Cancel"), role: .cancel) { removal = nil }
+            }
+        }
+    }
+
+    private func memberRow(_ member: MemberIdentity, detail: String?, removable: Bool) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(verbatim: name(member))
+                if let detail { Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            if removable {
+                Button(localized("Remove"), role: .destructive) { removal = member }
+                    .buttonStyle(.borderless)
+            }
+        }
+    }
+
+    private enum Read: Sendable { case open, refresh(String?), earlier(String) }
+
+    private func start(_ action: @escaping @MainActor () async -> Void) {
+        guard !busy else { return }
+        operation?.cancel()
+        operation = Task { await action() }
+    }
+
+    private func load(_ read: Read) async {
+        guard admitted, scenePhase == .active, !busy, !closed else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            if session == nil { session = try await state.preparePrivateMessagingRoom(destination.id) }
+            guard admitted, !Task.isCancelled else { return }
+            guard let session else { throw PrivateMessagingRoomSession.Failure.roomUnavailable }
+            let approvals = approved
+            switch read {
+            case .open:
+                let page = try await state.usePrivateMessagingRoom(session) { try await $0.earlier(approved: approvals) }
+                guard admitted, !Task.isCancelled else { return }
+                apply(page, older: true, initial: true)
+                if !page.room.invited {
+                    let next = try await state.usePrivateMessagingRoom(session) { try await $0.refresh(approved: approvals) }
+                    if admitted, !Task.isCancelled { apply(next) }
+                }
+            case .refresh(let after):
+                let page = try await state.usePrivateMessagingRoom(session) { try await $0.refresh(after: after, approved: approvals) }
+                if admitted, !Task.isCancelled { apply(page) }
+            case .earlier(let before):
+                let page = try await state.usePrivateMessagingRoom(session) { try await $0.earlier(before: before, approved: approvals) }
+                if admitted, !Task.isCancelled { apply(page, older: true) }
+            }
+        } catch { present(error) }
+    }
+
+    private func apply(_ page: PrivateMessagingRoomSession.Page, older: Bool = false, initial: Bool = false) {
+        room = page.room
+        pending = page.pending
+        reviews = page.reviews
+        if initial, !reviews.isEmpty { showsReview = true }
+        issue = nil
+        if !pending, text.isEmpty, let restored = page.draft { text = restored }
+        var merged = Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0) })
+        for line in page.lines where line.text != nil || merged[line.id]?.text == nil { merged[line.id] = line }
+        let sorted = merged.values.sorted { ($0.stamp, $0.id) < ($1.stamp, $1.id) }
+        if older {
+            lines = initial ? Array(sorted.suffix(64)) : Array(sorted.prefix(64))
+            earlier = page.earlier
+            if sorted.count > 64 { later = lines.last?.id }
+        } else {
+            lines = Array(sorted.suffix(64))
+            later = page.later
+            if sorted.count > 64 { earlier = lines.first?.id }
+        }
+    }
+
+    private func join(_ invitation: String) async {
+        guard admitted, !busy, let session else { return }
+        busy = true
+        do {
+            let selected = try await state.usePrivateMessagingRoom(session) { try await $0.accept(invitation: invitation) }
+            guard admitted, !Task.isCancelled else { busy = false; return }
+            room = selected
+            busy = false
+            await load(.open)
+        } catch { busy = false; present(error) }
+    }
+
+    private func remove(_ member: MemberIdentity) async {
+        guard admitted, !busy, let session else { return }
+        busy = true
+        do {
+            let selected = try await state.usePrivateMessagingRoom(session) { try await $0.changeMember(member, remove: true) }
+            guard admitted, !Task.isCancelled else { busy = false; return }
+            room = selected
+            busy = false
+            await load(.refresh(nil))
+        } catch { busy = false; present(error) }
+    }
+
+    @discardableResult private func send(retry: Bool = false) -> Bool {
+        guard admitted, !busy, scenePhase == .active, let session, let room, retry ? pending : canSend else { return false }
+        let draft = retry ? nil : text
+        let approvals = approved
+        start {
+            busy = true
+            do {
+                let result = try await state.usePrivateMessagingRoom(session) { try await $0.send(draft, authored: room, approved: approvals) }
+                guard admitted, !Task.isCancelled else { busy = false; return }
+                if let draft, result == .accepted || result == .pending, text == draft { text = "" }
+                busy = false
+                await load(.refresh(nil))
+                if admitted, !closed, !Task.isCancelled, issue == nil {
+                    switch result {
+                    case .accepted: break
+                    case .pending, .previousPending: issue = localized("Waiting to confirm your message")
+                    case .membershipChanged: issue = localized("Group membership changed. Review the current members before sending again.")
+                    case .devicesChanged: issue = localized("A group device changed. Refresh to check the earlier send.")
+                    }
+                }
+            } catch { busy = false; present(error) }
+        }
+        return true
+    }
+
+    private func verify(_ selected: PrivateMessagingState.RoomReview) {
+        let proof = comparison.filter { !$0.isWhitespace }.lowercased()
+        let expected = PrivateMessagingBundle.fingerprint(selected.identity.identityKey).filter { !$0.isWhitespace }
+        comparison = ""
+        guard selected == reviews.first, proof == expected else {
+            reviews = []
+            issue = localized("The encryption codes don’t match.")
+            return
+        }
+        approved.insert(selected.binding)
+        reviews.removeFirst()
+        if reviews.isEmpty { start { await load(.refresh(nil)) } }
+    }
+
+    private func present(_ error: Error) {
+        guard admitted, !Task.isCancelled, !(error is CancellationError) else { return }
+        switch error {
+        case let review as PrivateMessagingState.RoomReviewRequired:
+            reviews = review.devices
+            showsReview = !reviews.isEmpty
+        case let failure as BasstokAPIError where failure.isDefinitivePresentationClosure:
+            retire(clearDraft: true); closed = true
+            issue = localized("Couldn’t load this encrypted group. Try again.")
+        case PrivateMessagingRoomSession.Failure.membershipChanged:
+            issue = localized("Group membership changed. Refresh and review the current members.")
+        case PrivateMessagingRoomSession.Failure.devicesChanged:
+            issue = localized("A group device changed. Refresh to check the earlier send.")
+        case PrivateMessagingSession.Failure.firstDeviceUnavailable:
+            issue = localized("Each group member needs an active device for encrypted messages.")
+        default: issue = localized("Couldn’t load this encrypted group. Try again.")
+        }
+    }
+
+    private func retire(clearDraft: Bool) {
+        operation?.cancel(); operation = nil
+        session = nil; room = nil; lines = []; earlier = nil; later = nil
+        comparison = ""; reviews = []; approved = []; showsReview = false; showsMembers = false; removal = nil
+        pending = false; busy = false; focused = false
+        if clearDraft { text = "" }
     }
 }
 

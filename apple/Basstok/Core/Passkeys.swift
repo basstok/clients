@@ -103,13 +103,13 @@ enum PasskeyEncoding {
     }
 }
 
-struct RecoveryEntry: Identifiable, Equatable {
+struct RecoveryEntry: Identifiable, Equatable, Sendable {
     let id = UUID()
     let origin: URL
     let token: String
 }
 
-struct PendingEmailSignIn {
+struct PendingEmailSignIn: Sendable {
     let origin: URL
     let email: String
     let completion: String

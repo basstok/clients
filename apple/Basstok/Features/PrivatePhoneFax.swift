@@ -210,7 +210,8 @@ struct PrivatePhoneFaxView: View {
     private func beginSend() {
         guard canSend, let availability,
               let submission = draft.begin(input: FaxSendInput(connectionID: availability.connectionID,
-                recipient: recipient, pages: draft.transmissionPages), senderNumbers: availability.senderNumbers,
+                recipient: recipient, pages: draft.transmissionPages, assignedNumber: availability.assignedNumber),
+                senderNumbers: availability.senderNumbers,
                 senderAddress: availability.senderAddress) else { return }
         recipientFocused = false
         send(submission)

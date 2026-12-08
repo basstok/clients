@@ -2453,7 +2453,7 @@ private struct NewsInlineAssetPDF: View {
     }
 }
 
-private struct NativePDFPreview: UIViewRepresentable {
+struct NativePDFPreview: UIViewRepresentable {
     let url: URL
     func makeUIView(context: Context) -> PDFView {
         let view = PDFView()
@@ -2464,7 +2464,7 @@ private struct NativePDFPreview: UIViewRepresentable {
     func updateUIView(_ view: PDFView, context: Context) {}
 }
 
-private struct NativeDocumentPreview: UIViewControllerRepresentable {
+struct NativeDocumentPreview: UIViewControllerRepresentable {
     let url: URL
     var gallery: [URL] = []
     var initialIndex = 0

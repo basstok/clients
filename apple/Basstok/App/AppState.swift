@@ -1297,6 +1297,22 @@ final class AppState {
     private var pendingEmailSignIn: PendingEmailSignIn?
     private var emailSignInProof: String?
     private var openingEmailSignInLink = false
+    private struct CustodyEmailAttempt {
+        let id: UUID
+        let source: AccountConnection
+        let sourceOwner: MemberIdentity
+        let sourceToken: String
+        let sourceFence: PresentationPublicationFence
+        let vaultContext: APIAuthorizationContext
+        let destination: AccountConnection
+        let previousToken: String?
+        let client: BasstokAPI
+        let proof: PendingEmailSignIn
+    }
+    private var startingCustodyEmailAttempt: UUID?
+    private var custodyEmailAttempt: CustodyEmailAttempt?
+    private var completingCustodyEmailAttempt: UUID?
+    private(set) var custodyEmailLink: RecoveryEntry?
     private var pendingJoin: (origin: URL, input: EnrollmentRequest)?
     var founderEntry: RecoveryEntry?
     var activatesManager = false
@@ -1854,6 +1870,7 @@ final class AppState {
 
     func connect(to address: String, activityRequestID: UUID? = nil,
                  destination: AccountDestination? = nil, requiredTarget: AccountConnection? = nil,
+                 requiredTargetToken: String? = nil,
                  keepingCommunityPost: Bool = false,
                  keepingNativeImages: Bool = false,
                  keepingAuthentication: Bool = false,
@@ -1918,6 +1935,9 @@ final class AppState {
             let discoveredToken = try await vault.token(for: discovered)
             guard connectionAttemptID == attemptID,
                   sessionAuthorizationContextID == discoveryContextID else { return }
+            if let requiredTargetToken, discoveredToken != requiredTargetToken {
+                throw PersonalCustodyHandoffError.contextChanged
+            }
             let canonical = try BasstokAPI.canonicalConnection(discovered)
             let previousConnection = connection
             let previousToken = sessionToken
@@ -1988,6 +2008,14 @@ final class AppState {
                       sessionToken == nil else {
                     throw APIAuthorizationContextError.staleOrMissingContext
                 }
+            }
+            if let requiredTargetToken {
+                let configuring = presentationPublicationFence()
+                guard try await vault.token(for: canonical) == requiredTargetToken,
+                      connectionAttemptID == attemptID, canPublishPresentation(configuring) else {
+                    throw PersonalCustodyHandoffError.contextChanged
+                }
+                try Task.checkCancellation()
             }
             let configured = try await configureAuthorization(
                 connection: canonical,
@@ -2125,7 +2153,9 @@ final class AppState {
 
     func canComposeOrdinaryMessage(in chatID: ChatLocator) -> Bool {
         guard let chat = chats.first(where: { $0.id == chatID }), chat.form.isLive else { return false }
-        return !chat.isHistoricalPersonalDirectChat(for: currentMemberIdentity)
+        return !chat.isHistoricalPersonalDirectChat(for: currentMemberIdentity) &&
+            !chat.isHistoricalPersonalGroup(for: currentMemberIdentity,
+                roomsSupported: personalPresentation.privateMessageInbox.permitsRooms(in: self))
     }
 
     func markChatRead(chatID: ChatLocator, messageID: String) async throws {
@@ -2709,6 +2739,13 @@ final class AppState {
     func openRecoveryLink(_ url: URL) {
         cancelActivityPushNavigation()
         if URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "email_sign_in_token" }) == true {
+            if let attempt = custodyEmailAttempt, custodyEmailAttemptIsCurrent(attempt),
+               let entry = try? RecoveryLink.parse(url.absoluteString, parameter: "email_sign_in_token",
+                   expectedOrigin: attempt.destination.baseURL),
+               attempt.proof.accepts(entry, currentOrigin: attempt.destination.baseURL) {
+                custodyEmailLink = entry
+                return
+            }
             guard !openingEmailSignInLink, !isAuthenticated else { return }
             openingEmailSignInLink = true
             Task {
@@ -2885,6 +2922,313 @@ final class AppState {
         emailSignInProof = entry.token
         await authenticate(purpose: .email)
         guard isAuthenticated else { throw BasstokTransportError.invalidResponse }
+    }
+
+
+    var canUsePersonalCustody: Bool {
+        admitsPersonalCustodyPresentation && phoneEntryTermsVersion == nil
+    }
+
+    private var admitsPersonalCustodyPresentation: Bool {
+        phase == .ready && isAuthenticated && !phoneVerificationRequired && !accountPresentationUnavailable &&
+            !accountAddressUnavailable && !sessionCleanupInProgress &&
+            memberSafety?.deletionRequestedAt == nil
+    }
+
+    func personalCustodyOutlet() async throws -> PersonalCustodyDestination {
+        guard canUsePersonalCustody,
+              let connection, let owner = currentMemberIdentity, let token = sessionToken else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        let fence = presentationPublicationFence()
+        let captured = try await api.savedAccountSession(connection: connection, token: token)
+        let context = try await captured.personalCustodyContext()
+        guard context.memberID == owner.memberID, context.accountID == owner.accountID else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        let result = PersonalCustodyDestination(connection: connection, context: context, api: captured) { [weak self] in
+            guard let self else { throw CancellationError() }
+            try await self.requirePersonalCustodyCredential(connection, token: token, anchor: fence, activeOwner: owner)
+        }
+        try await result.requireCurrent()
+        return result
+    }
+
+    func savedPersonalCustodyDestinations(outlet: PersonalCustodyDestination, receive: (PersonalCustodyDestination) -> Void) async throws {
+        let fence = presentationPublicationFence()
+        for link in accountLinks(for: .account) where link.origin != outlet.context.origin.absoluteString &&
+            link.accountID != outlet.context.accountID {
+            try Task.checkCancellation()
+            try await outlet.requireCurrent()
+            guard let origin = URL(string: link.origin), origin.scheme == "https" else { continue }
+            let selected = AccountConnection(baseURL: origin, accountID: link.accountID, account: nil)
+            do {
+                guard let token = try await vault.token(for: selected) else { continue }
+                let candidate = try await api.savedAccountSession(connection: selected, token: token)
+                let context = try await candidate.personalCustodyContext()
+                _ = try await candidate.authoredContributionArchives(owner: context)
+                let destination = personalCustodyDestination(selected, context: context, api: candidate, token: token, anchor: fence)
+                try await destination.requireCurrent()
+                try await outlet.requireCurrent()
+                receive(destination)
+            } catch {
+                // Only successfully verified saved founders are choices.
+                try await outlet.requireCurrent()
+            }
+        }
+    }
+
+    func currentPersonalContribution(_ selection: AuthoredContributionSelection,
+                                     outlet: PersonalCustodyDestination) async throws -> PersonalCustodyItem {
+        try await outlet.requireCurrent()
+        let item = try await outlet.api.reviewedContribution(selection, owner: outlet.context)
+        try await outlet.requireCurrent()
+        return item
+    }
+
+    func isCurrentImportedCustodyAttachment(_ asset: Asset, source: MessageAssetSource,
+                                           fence: PresentationPublicationFence) -> Bool {
+        guard canUsePersonalCustody, canPublishPresentation(fence), !isChatUnavailable(source.chatID),
+              let owner = currentMemberIdentity, source.chatID.ownerAccountID == owner.accountID,
+              let chat = chats.first(where: { $0.id == source.chatID }), chat.form.imported?.owner == owner,
+              chat.participants.map(\.member) == [owner],
+              messages[source.chatID]?.contains(where: {
+                  $0.id == source.messageID && $0.assets.contains(where: { $0.id == asset.id })
+              }) == true else { return false }
+        return assetMetadata(asset.id, messageSource: source) == asset
+    }
+
+    func prepareImportedCustodyAttachment(_ asset: Asset, source: MessageAssetSource,
+                                          fence: PresentationPublicationFence) async throws -> PersonalCustodyAttachmentFile {
+        guard isCurrentImportedCustodyAttachment(asset, source: source, fence: fence) else {
+            throw CancellationError()
+        }
+        let account = try await personalCustodyOutlet()
+        let current = try await account.api.importedMessageAttachment(asset.id, source: source, owner: account.context)
+        guard current == asset, isCurrentImportedCustodyAttachment(asset, source: source, fence: fence) else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        return try await PersonalCustodyAttachmentFile.prepare(name: asset.name) { file in
+            try await account.api.writeImportedMessageAttachment(asset, source: source, owner: account.context,
+                to: file) { [weak self] in
+                    guard let self, await self.isCurrentImportedCustodyAttachment(asset, source: source, fence: fence) else {
+                        throw CancellationError()
+                    }
+                    try await account.requireCurrent()
+                }
+        }
+    }
+
+    func openPersonalCustodyConversation(_ id: String, review: PersonalCustodyJourney) async throws {
+        let destination = review.destination
+        let target = destination.connection
+        let owner = MemberIdentity(accountID: destination.context.accountID, memberID: destination.context.memberID)
+        guard case .conversation = review.review.source,
+              let token = try await vault.token(for: target) else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        _ = try await review.inspect(id)
+        guard try await vault.token(for: target) == token else { throw CancellationError() }
+        try await review.requireCurrent()
+        try Task.checkCancellation()
+        await connect(to: target.baseURL.absoluteString, destination: .account, requiredTarget: target,
+                      requiredTargetToken: token, keepingCommunityPost: true, keepingNativeImages: true)
+        let fence = presentationPublicationFence()
+        let opening = PendingCustodyChat(id: id, origin: target.baseURL, owner: owner, token: token, fence: fence)
+        guard permitsCustodyChat(opening), try await vault.token(for: target) == token,
+              permitsCustodyChat(opening) else { throw PersonalCustodyHandoffError.contextChanged }
+        if phoneEntryTermsVersion != nil {
+            // Keep only the already selected locator while the ordinary
+            // Personal Account terms replace the shell. No Chat is loaded.
+            pendingCustodyChat = opening
+            return
+        }
+        try await presentCustodyChat(opening)
+    }
+
+    private struct PendingCustodyChat {
+        let id: String
+        let origin: URL
+        let owner: MemberIdentity
+        let token: String
+        let fence: PresentationPublicationFence
+    }
+
+    private var pendingCustodyChat: PendingCustodyChat?
+
+    private func permitsCustodyChat(_ opening: PendingCustodyChat) -> Bool {
+        admitsPersonalCustodyPresentation && !isCommunityContext && canPublishPresentation(opening.fence) &&
+            connection?.baseURL == opening.origin && currentMemberIdentity == opening.owner &&
+            sessionToken == opening.token && !Task.isCancelled
+    }
+
+    private func presentCustodyChat(_ opening: PendingCustodyChat) async throws {
+        guard canUsePersonalCustody, permitsCustodyChat(opening) else { throw CancellationError() }
+        let account = try await personalCustodyOutlet()
+        let chat = try await account.api.readClaimedConversation(opening.id, owner: account.context)
+        try await account.requireCurrent()
+        guard canUsePersonalCustody, permitsCustodyChat(opening) else { throw CancellationError() }
+        replaceChat(chat)
+        showsAccount = false
+        requestedChatDestination = .init(chatID: chat.id, messageID: nil)
+    }
+
+    private func resumePendingCustodyChat() async {
+        guard let pending = pendingCustodyChat else { return }
+        pendingCustodyChat = nil
+        do { try await presentCustodyChat(pending) }
+        catch is CancellationError {
+        } catch {
+            guard canUsePersonalCustody, permitsCustodyChat(pending) else { return }
+            await handle(error, title: localized("The personal copy could not be confirmed."),
+                         admittedUnder: pending.fence)
+        }
+    }
+
+    private func personalCustodyDestination(_ connection: AccountConnection, context: PersonalCustodyContext,
+                                            api: BasstokAPI, token: String, anchor: PresentationPublicationFence) -> PersonalCustodyDestination {
+        PersonalCustodyDestination(connection: connection, context: context, api: api) { [weak self] in
+            guard let self else { throw CancellationError() }
+            try await self.requirePersonalCustodyCredential(connection, token: token, anchor: anchor)
+        }
+    }
+
+    private func requirePersonalCustodyCredential(_ connection: AccountConnection, token: String, anchor: PresentationPublicationFence,
+                                                   activeOwner: MemberIdentity? = nil) async throws {
+        try Task.checkCancellation()
+        guard canPublishPresentation(anchor), canUsePersonalCustody else {
+            throw CancellationError()
+        }
+        let currentToken = try await vault.token(for: connection)
+        guard currentToken == token, canPublishPresentation(anchor), canUsePersonalCustody,
+              activeOwner.map({ currentMemberIdentity == $0 && sessionToken == token }) ?? true else { throw CancellationError() }
+        try Task.checkCancellation()
+    }
+
+    // The existing email credential is saved for its exact destination while
+    // the outlet keeps its active session, drafts and pending actions.
+    func beginCustodyDestinationSignIn(address: String, email: String, id: UUID) async throws {
+        guard canUsePersonalCustody, let source = connection, let sourceOwner = currentMemberIdentity, let sourceToken = sessionToken,
+              passkeyCompletionAttemptID == nil,
+              address.utf8.count <= 2048, !email.isEmpty, email.utf8.count <= 320 else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        cancelCustodyDestinationSignIn()
+        startingCustodyEmailAttempt = id
+        defer { if startingCustodyEmailAttempt == id { startingCustodyEmailAttempt = nil } }
+        let fence = presentationPublicationFence()
+        let vaultContext = currentAPIAuthorizationContext
+        let normalizedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let origin = try BasstokAPI.normalizeCommunityAddress(address, allowLocalHTTP: false)
+        guard !normalizedEmail.isEmpty else { throw BasstokTransportError.invalidResponse }
+        let (destination, client) = try await api.personalCustodySignIn(at: origin)
+        guard destination.baseURL != source.baseURL, destination.accountID != source.accountID,
+              canPublishPresentation(fence), canUsePersonalCustody, startingCustodyEmailAttempt == id else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        let previousToken = try await vault.token(for: destination)
+        try Task.checkCancellation()
+        guard canPublishPresentation(fence), canUsePersonalCustody, startingCustodyEmailAttempt == id else {
+            throw CancellationError()
+        }
+        let proof = PendingEmailSignIn(origin: origin, email: normalizedEmail,
+            completion: try StableIdentity.sessionToken(), expires: Date().addingTimeInterval(15 * 60))
+        let attempt = CustodyEmailAttempt(id: id, source: source, sourceOwner: sourceOwner, sourceToken: sourceToken,
+            sourceFence: fence, vaultContext: vaultContext, destination: destination,
+            previousToken: previousToken, client: client, proof: proof)
+        custodyEmailAttempt = attempt
+        do {
+            try await requireCustodyEmailSource(attempt)
+            try await client.beginPersonalCustodySignIn(proof)
+            try await requireCustodyEmailSource(attempt)
+        } catch {
+            cancelCustodyDestinationSignIn(id)
+            throw error
+        }
+    }
+
+    func cancelCustodyDestinationSignIn(_ id: UUID? = nil) {
+        if id == nil || startingCustodyEmailAttempt == id { startingCustodyEmailAttempt = nil }
+        guard id == nil || custodyEmailAttempt?.id == id else { return }
+        custodyEmailAttempt = nil
+        completingCustodyEmailAttempt = nil
+        custodyEmailLink = nil
+    }
+
+    func completeCustodyDestinationSignIn(link: String, id: UUID) async throws -> PersonalCustodyDestination {
+        guard let attempt = custodyEmailAttempt, attempt.id == id else { throw CancellationError() }
+        let entry = try RecoveryLink.parse(link, parameter: "email_sign_in_token", expectedOrigin: attempt.destination.baseURL)
+        return try await completeCustodyDestinationSignIn(entry, id: id)
+    }
+
+    func completeCustodyDestinationSignIn(_ entry: RecoveryEntry, id: UUID) async throws -> PersonalCustodyDestination {
+        guard let attempt = custodyEmailAttempt, attempt.id == id, completingCustodyEmailAttempt == nil,
+              attempt.proof.accepts(entry, currentOrigin: attempt.destination.baseURL) else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        completingCustodyEmailAttempt = id
+        custodyEmailLink = nil
+        defer { if completingCustodyEmailAttempt == id { completingCustodyEmailAttempt = nil } }
+        try await requireCustodyEmailSource(attempt)
+        let token = attempt.proof.completion
+        let destination = attempt.destination
+        let candidate = try await api.savedAccountSession(connection: destination, token: token)
+        var saved = false
+        do {
+            let verified: PersonalCustodyContext
+            do {
+                try await attempt.client.completePersonalCustodySignIn(entry, pending: attempt.proof)
+                verified = try await candidate.personalCustodyContext()
+            } catch is CancellationError { throw CancellationError() }
+            catch let completionError {
+                // The caller owns this bearer. Reconcile uncertain completion
+                // by reading that exact session before any new proof is sent.
+                guard let recovered = try? await candidate.personalCustodyContext() else { throw completionError }
+                verified = recovered
+            }
+            _ = try await candidate.authoredContributionArchives(owner: verified)
+            try await requireCustodyEmailSource(attempt)
+            saved = try await vault.saveBackgroundSession(token, for: destination, replacing: attempt.previousToken,
+                from: attempt.source, identifiedBy: attempt.sourceToken, context: attempt.vaultContext)
+            guard saved else { throw PersonalCustodyHandoffError.contextChanged }
+            try await requireCustodyEmailSource(attempt)
+            guard try await vault.token(for: destination) == token,
+                  custodyEmailAttemptIsCurrent(attempt) else { throw CancellationError() }
+            let selected = AccountLink(origin: destination.baseURL.absoluteString, accountID: destination.accountID,
+                name: verified.name, destination: .account)
+            accountLinks = Array(([selected] + accountLinks.filter { $0.origin != selected.origin }).prefix(128))
+            if let encoded = try? JSONEncoder().encode(accountLinks) {
+                UserDefaults.standard.set(encoded, forKey: RecentBasstoks.linksKey)
+            }
+            let result = personalCustodyDestination(destination, context: verified, api: candidate, token: token, anchor: attempt.sourceFence)
+            cancelCustodyDestinationSignIn(id)
+            return result
+        } catch {
+            if saved { try? await vault.restoreBackgroundSession(attempt.previousToken, replacing: token, for: destination) }
+            cancelCustodyDestinationSignIn(id)
+            // Cleanup must run even when the sheet's task was cancelled.
+            await Task { try? await candidate.revokePersonalCustodySession() }.value
+            throw error
+        }
+    }
+
+    private func custodyEmailAttemptIsCurrent(_ attempt: CustodyEmailAttempt) -> Bool {
+        canUsePersonalCustody && custodyEmailAttempt?.id == attempt.id && attempt.proof.expires > Date() &&
+            canPublishPresentation(attempt.sourceFence) && currentMemberIdentity == attempt.sourceOwner &&
+            sessionToken == attempt.sourceToken
+    }
+
+    private func requireCustodyEmailSource(_ attempt: CustodyEmailAttempt) async throws {
+        try Task.checkCancellation()
+        guard custodyEmailAttemptIsCurrent(attempt),
+              try await vault.token(for: attempt.source) == attempt.sourceToken,
+              custodyEmailAttemptIsCurrent(attempt) else { throw CancellationError() }
+        let captured = try await api.savedAccountSession(connection: attempt.source, token: attempt.sourceToken)
+        let source = try await captured.personalCustodyContext()
+        guard source.memberID == attempt.sourceOwner.memberID, custodyEmailAttemptIsCurrent(attempt) else {
+            throw CancellationError()
+        }
+        try Task.checkCancellation()
     }
 
     func addPasskey() async throws {
@@ -6557,8 +6901,8 @@ final class AppState {
     }
 
     func privateMessagesInbox(cursor: String? = nil) async throws
-        -> (page: PrivateMessagingInboxPage, recoverySupported: Bool)? {
-        try await withPrivateMessagingInstallation { installation, _, _ -> (PrivateMessagingInboxPage, Bool)? in
+        -> (page: PrivateMessagingInboxPage, recoverySupported: Bool, roomsSupported: Bool)? {
+        try await withPrivateMessagingInstallation { installation, _, _ -> (PrivateMessagingInboxPage, Bool, Bool)? in
             guard installation.profile.archiveInbox == true else { return nil }
             let page = try await installation.api.privateMessagingInbox(owner: installation.owner.member,
                 profile: installation.profile, cursor: cursor)
@@ -6569,7 +6913,7 @@ final class AppState {
                     identity: row.peer.identity, displayName: name), visibleThrough: row.visibleThrough)
             }
             return (.init(owner: page.owner, items: page.items, encryptedDirect: rows, nextCursor: page.nextCursor),
-                    installation.profile.supportsReadableHistoryRecovery)
+                    installation.profile.supportsReadableHistoryRecovery, installation.profile.supportsEncryptedRooms)
         } ?? nil
     }
 
@@ -6583,6 +6927,66 @@ final class AppState {
             let state = try PrivateMessagingState(owner: installation.owner, recipient: recipient, scope: scope, support: support)
             return try PrivateMessagingSession(installation: installation, recipient: recipient,
                 contact: nil, state: state, authorize: installation.authorize)
+        }
+    }
+
+
+    func privateMessagesRooms(cursor: String? = nil) async throws -> PrivateMessagingRoomsPage? {
+        try await withPrivateMessagingInstallation { installation, _, _ in
+            guard installation.profile.supportsEncryptedRooms else { return nil }
+            return try await installation.api.privateMessagingRooms(owner: installation.owner.member,
+                profile: installation.profile, cursor: cursor)
+        } ?? nil
+    }
+
+    func supportsPrivateMessagingRooms() async throws -> Bool {
+        try await withPrivateMessagingInstallation { installation, _, _ in
+            installation.profile.supportsEncryptedRooms
+        } == true
+    }
+
+    func preparePrivateMessagingRoom(_ target: PrivateMessagingRoomLocator) async throws -> PrivateMessagingRoomSession? {
+        try await withPrivateMessagingInstallation { installation, _, _ in
+            guard installation.profile.supportsEncryptedRooms else { return nil }
+            let session = PrivateMessagingRoomSession(installation: installation, id: target)
+            _ = try await session.metadata()
+            return session
+        } ?? nil
+    }
+
+    func createPrivateMessagingRoom(_ people: [(contact: PersonalContactTarget, member: MemberIdentity)],
+                                    title: String) async throws -> PrivateMessagingRoom {
+        guard (2..<PrivateMessagingRoom.maximumMembers).contains(people.count),
+              Set(people.map(\.member)).count == people.count
+        else { throw PrivateMessagingRoomSession.Failure.roomUnavailable }
+        let created = try await withPrivateMessagingInstallation { installation, _, _ in
+            guard installation.profile.supportsEncryptedRooms else {
+                throw PrivateMessagingRoomSession.Failure.roomUnavailable
+            }
+            let owner = installation.owner.member
+            for person in people {
+                try await installation.authorize()
+                let exact = try await installation.api.privateMessagingRecipient(person.contact)
+                guard exact.identity == person.member, exact.identity.accountID != owner.accountID,
+                      exact.jid != installation.profile.jid,
+                      PrivateMessagingProfile.validJID(exact.jid, domain: installation.profile.host)
+                else { throw PrivateMessagingSession.Failure.differentDevice }
+            }
+            try await installation.authorize()
+            return try await installation.createRoom(title: title, members: people.map(\.member))
+        }
+        guard let created else { throw PrivateMessagingRoomSession.Failure.roomUnavailable }
+        return created
+    }
+
+    func usePrivateMessagingRoom<Result: Sendable>(
+        _ session: PrivateMessagingRoomSession, operation: @escaping @Sendable (PrivateMessagingRoomSession) async throws -> Result
+    ) async throws -> Result {
+        let fence = presentationPublicationFence()
+        return try await withPrivateMessagingAuthorization(admittedUnder: fence, authorize: { [weak self] in
+            guard let self, self.isAuthenticated, self.canPublishPresentation(fence) else { throw CancellationError() }
+        }) {
+            try await operation(session)
         }
     }
 
@@ -8079,6 +8483,7 @@ final class AppState {
             guard canPublishPresentation(fence) else { return }
             memberSafety = safety
             finishInitialPhoneEntryIfReady()
+            if phoneEntryTermsVersion == nil { await resumePendingCustodyChat() }
             if confirming {
                 notice = AppNotice(
                     style: .information, title: localized("Terms of Use"),
@@ -9122,6 +9527,8 @@ final class AppState {
     }
 
     private func rotateAuthorizationContext() {
+        cancelCustodyDestinationSignIn()
+        pendingCustodyChat = nil
         personalPresentation.mailbox.cancelAdmittedSetup()
         incomingSharePublisher.clear()
         phoneRuntime.select(connection: nil, memberID: nil, token: nil)

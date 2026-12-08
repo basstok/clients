@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct PrivateMessagingSession: Sendable {
@@ -411,12 +412,7 @@ struct PrivateMessagingSession: Sendable {
     }
 
     private func transmit(_ connection: Connection, origin: String, envelope: PrivateMessagingEnvelope) async throws -> PrivateMessagingSentReceipt? {
-        if let receipt = try await api.privateMessagingStored(destination: recipient.jid, origin: origin, content: envelope) {
-            return receipt
-        }
-        try await check()
-        try await connection.wire.send(to: recipient.jid, origin: origin, envelope: envelope)
-        return try await api.privateMessagingStored(destination: recipient.jid, origin: origin, content: envelope)
+        try await sendPrivateMessagingEnvelope(api, connection.wire, recipient.jid, origin, envelope, authorize: check)
     }
 
     private func check() async throws {
@@ -481,6 +477,282 @@ struct PrivateMessagingSession: Sendable {
                   $0.device == remote.identity ? nil : PrivateMessagingBundle.fingerprint($0.device.identityKey)
               })
     }
+}
+
+private func sendPrivateMessagingEnvelope(_ api: BasstokAPI, _ wire: PrivateMessagingWire, _ destination: String,
+                                          _ origin: String, _ envelope: PrivateMessagingEnvelope,
+                                          authorize: @Sendable () async throws -> Void) async throws -> PrivateMessagingSentReceipt? {
+    if let receipt = try await api.privateMessagingStored(destination: destination, origin: origin, content: envelope) {
+        return receipt
+    }
+    try await authorize()
+    try await wire.send(to: destination, origin: origin, envelope: envelope)
+    return try await api.privateMessagingStored(destination: destination, origin: origin, content: envelope)
+}
+
+
+struct PrivateMessagingRoomSession: Sendable {
+    enum Failure: Error, Sendable { case membershipChanged, devicesChanged, roomUnavailable }
+    enum SendResult: Equatable, Sendable { case accepted, pending, previousPending, membershipChanged, devicesChanged }
+
+    struct Line: Identifiable, Sendable {
+        let id: String
+        let stamp: Date
+        let sender: MemberIdentity?
+        let mine: Bool
+        let text: String?
+    }
+
+    struct Page: Sendable {
+        let room: PrivateMessagingRoom
+        let lines: [Line]
+        let earlier: String?
+        let later: String?
+        let through: String?
+        let pending: Bool
+        let draft: String?
+        let reviews: [PrivateMessagingState.RoomReview]
+    }
+
+    let installation: PrivateMessagingInstallation
+    let id: PrivateMessagingRoomLocator
+    private var api: BasstokAPI { installation.api }
+    private var profile: PrivateMessagingProfile { installation.profile }
+    private var owner: PrivateMessagingOwner { installation.owner }
+    private var state: PrivateMessagingState { installation.state }
+
+    func metadata() async throws -> PrivateMessagingRoom {
+        try await check()
+        let room = try await api.privateMessagingRoom(owner: owner.member, profile: profile, id: id)
+        try await check()
+        return room
+    }
+
+    func accept(invitation: String) async throws -> PrivateMessagingRoom {
+        let selected = try await metadata()
+        guard selected.invited, selected.invitationID == invitation else { throw Failure.membershipChanged }
+        let accepted = try await api.acceptPrivateMessagingRoom(owner: owner.member, profile: profile, room: selected)
+        try await check()
+        return accepted
+    }
+
+    func changeMember(_ member: MemberIdentity, remove: Bool) async throws -> PrivateMessagingRoom {
+        let selected = try await metadata()
+        let updated = try await api.changePrivateMessagingRoomMember(owner: owner.member, profile: profile,
+            room: selected, member: member, remove: remove)
+        try await check()
+        return updated
+    }
+
+    func refresh(after: String? = nil, approved: Set<String> = []) async throws -> Page {
+        try await read(after: after, before: nil, older: false, approved: approved)
+    }
+
+    func earlier(before: String? = nil, approved: Set<String> = []) async throws -> Page {
+        try await read(after: nil, before: before, older: true, approved: approved)
+    }
+
+    private func read(after: String?, before: String?, older: Bool, approved: Set<String>) async throws -> Page {
+        let requested = try await metadata()
+        if requested.invited {
+            return .init(room: requested, lines: [], earlier: nil, later: nil, through: nil,
+                         pending: false, draft: nil, reviews: [])
+        }
+        return try await installation.exchange { connection in
+            guard connection.boundActive else { throw Failure.roomUnavailable }
+            let status = try await state.roomStatus(id)
+            if let pending = status.pending { _ = try await attempt { try await confirm(pending) } }
+            let selected = try await metadata()
+            guard selected.membershipRevision == requested.membershipRevision else { throw Failure.membershipChanged }
+            let participants = selected.memberJIDs ?? []
+            try await state.rememberRoomMembers(id, members: participants)
+            let cursor = after ?? status.after
+            let from: PrivateMessagingWire.ArchivePosition? = older ? .before(before) : cursor.map { .after($0) }
+            let archive: PrivateMessagingWire.ArchivePage
+            do { archive = try await connection.wire.roomArchive(selected, position: from) }
+            catch PrivateMessagingTransportError.invalidExchange where !older && after == nil && cursor != nil {
+                // A deliberate rejoin can replace the archive floor.
+                archive = try await connection.wire.roomArchive(selected)
+            }
+            var lines: [Line] = []
+            var reviews: [PrivateMessagingState.RoomReview] = []
+            var through: String?
+            var unresolved = false
+            for row in archive.rows {
+                try await check()
+                let member = participants.first(where: { $0.jid == row.from })?.member
+                let mine = row.from == owner.jid
+                var text = try await state.roomBody(id, row: row)
+                if text == nil, !(mine && row.envelope.senderDevice == connection.local.id),
+                   row.envelope.keys.contains(where: { $0.device == connection.local.id }) {
+                    var peer: PrivateMessagingDeviceIdentity?
+                    if let member { peer = try await currentPeer(connection.wire, member, row.from, row.envelope.senderDevice) }
+                    if peer == nil { peer = try await state.roomPeerIdentity(id, jid: row.from, device: row.envelope.senderDevice) }
+                    if let peer {
+                        do {
+                            if try await flushHeartbeat(connection.wire, peer) {
+                                text = try await state.receiveRoom(id, row: row, identity: peer, approved: approved)
+                            } else { unresolved = true }
+                        } catch let change as PrivateMessagingState.RoomReviewRequired {
+                            reviews += change.devices.filter { review in !reviews.contains { $0.binding == review.binding } }
+                            unresolved = true
+                        } catch PrivateMessagingTransportError.invalidExchange {
+                            unresolved = true
+                        } catch is BasstokAPIError {
+                            unresolved = true
+                        }
+                    }
+                }
+                if !unresolved { through = row.id }
+                lines.append(.init(id: row.id, stamp: row.stamp, sender: member, mine: mine, text: text))
+            }
+            do { try await installation.republishRoomPrekeys(connection) }
+            catch { try await check() }
+            let latest = try await metadata()
+            guard latest.membershipRevision == selected.membershipRevision else { throw Failure.membershipChanged }
+            if !older, after == nil || after == status.after, let through {
+                try await state.saveRoomPosition(id, after: through)
+            }
+            let retained = try await state.roomStatus(id)
+            return .init(room: latest, lines: lines, earlier: older ? archive.continuation : nil,
+                         later: older ? nil : archive.continuation, through: through, pending: retained.pending != nil,
+                         draft: retained.draft, reviews: reviews)
+        }
+    }
+
+    func send(_ text: String?, authored: PrivateMessagingRoom, approved: Set<String> = []) async throws -> SendResult {
+        guard authored.id == id, !authored.invited else { throw Failure.membershipChanged }
+        try await check()
+        return try await installation.exchange { connection in
+            guard connection.boundActive else { throw Failure.roomUnavailable }
+            let earlier = try await state.roomStatus(id).pending
+            if let earlier {
+                let receipt = try await attempt { try await confirm(earlier) }
+                if receipt == true { return text == nil ? .accepted : .previousPending }
+                if receipt == nil || text != nil { return text == nil ? .pending : .previousPending }
+            }
+            let selected = try await metadata()
+            let revision = earlier?.revision ?? authored.membershipRevision
+            if selected.membershipRevision != revision || selected.members.count < 2 || selected.invitations?.isEmpty == false {
+                if let earlier, let new = PrivateMessagingRecovery.decimal(selected.membershipRevision),
+                   let old = PrivateMessagingRecovery.decimal(revision), new > old {
+                    switch try await attempt({ try await confirm(earlier) }) {
+                    case true?: return .accepted
+                    case false?: try await state.finishRoomSend(id, selected: earlier, archive: nil)
+                    case nil: return .pending
+                    }
+                }
+                return .membershipChanged
+            }
+            let targets = try await completeDevices(connection, selected)
+            let sender = PrivateMessagingDeviceIdentity(recipient: owner.member, jid: owner.jid,
+                device: connection.local.id, identityKey: connection.bundle.identity)
+            let deviceSet = try privateMessagingRoomDeviceSetDigest(targets.map(\.identity) + [sender], host: profile.host)
+            if let earlier, earlier.devicesSHA256 != deviceSet {
+                if try await attempt({ try await confirm(earlier) }) == true { return .accepted }
+                return .devicesChanged
+            }
+            let reviews = try await state.roomReviews(id, targets: targets, approved: approved)
+            guard reviews.isEmpty else { throw PrivateMessagingState.RoomReviewRequired(devices: reviews) }
+            if earlier == nil {
+                for target in targets {
+                    guard try await flushHeartbeat(connection.wire, target.identity)
+                    else { throw PrivateMessagingSession.Failure.earlierSubmission }
+                }
+            }
+            guard try await metadata() == selected else { return .membershipChanged }
+            let pending: PrivateMessagingState.RoomSend
+            if let earlier { pending = earlier }
+            else if let text {
+                pending = try await state.stageRoomSend(id, revision: revision, targets: targets, approved: approved, body: text)
+            } else { return .accepted }
+            let sent = try await attempt {
+                try await check()
+                try await connection.wire.joinRoom(selected, nick: pending.nick)
+                try await connection.wire.sendRoom(selected, origin: pending.originID, revision: pending.revision,
+                                                   devicesSHA256: pending.devicesSHA256,
+                                                   envelope: pending.envelope)
+                return try await confirm(pending)
+            }
+            return sent == true ? .accepted : .pending
+        }
+    }
+
+    private func confirm(_ pending: PrivateMessagingState.RoomSend) async throws -> Bool {
+        try await check()
+        guard let receipt = try await api.privateMessagingRoomReceipt(profile: profile, id: id,
+            origin: pending.originID, revision: pending.revision, devicesSHA256: pending.devicesSHA256,
+            expected: pending.envelope) else { return false }
+        try await check()
+        try await state.finishRoomSend(id, selected: pending, archive: receipt.archiveID)
+        return true
+    }
+
+    private func attempt(_ action: () async throws -> Bool) async throws -> Bool? {
+        do { return try await action() }
+        catch { try await check(); return nil }
+    }
+
+    private func completeDevices(_ connection: PrivateMessagingInstallation.Connection, _ room: PrivateMessagingRoom)
+        async throws -> [PrivateMessagingState.RoomTarget] {
+        var selected = Set<UInt32>()
+        var result: [PrivateMessagingState.RoomTarget] = []
+        for member in room.memberJIDs ?? [] {
+            let announced = try await connection.wire.devices(for: member.jid)
+            guard !announced.isEmpty else { throw PrivateMessagingSession.Failure.firstDeviceUnavailable }
+            for id in announced {
+                guard selected.insert(id).inserted else { throw Failure.devicesChanged }
+                guard let bundle = try await connection.wire.bundle(for: member.jid, device: id)
+                else { throw PrivateMessagingSession.Failure.firstDeviceUnavailable }
+                if id == connection.local.id {
+                    guard member.member == owner.member, member.jid == owner.jid, bundle.identity == connection.bundle.identity
+                    else { throw PrivateMessagingStateError.identityChanged }
+                } else {
+                    result.append(.init(identity: .init(recipient: member.member, jid: member.jid,
+                                          device: id, identityKey: bundle.identity), bundle: bundle))
+                }
+            }
+        }
+        guard selected.contains(connection.local.id), !result.isEmpty
+        else { throw PrivateMessagingSession.Failure.firstDeviceUnavailable }
+        return result.sorted { $0.identity.device < $1.identity.device }
+    }
+
+    private func currentPeer(_ wire: PrivateMessagingWire, _ owner: MemberIdentity, _ jid: String, _ device: UInt32)
+        async throws -> PrivateMessagingDeviceIdentity? {
+        guard try await wire.devices(for: jid).contains(device), let bundle = try await wire.bundle(for: jid, device: device)
+        else { return nil }
+        return .init(recipient: owner, jid: jid, device: device, identityKey: bundle.identity)
+    }
+
+    private func flushHeartbeat(_ wire: PrivateMessagingWire, _ peer: PrivateMessagingDeviceIdentity) async throws -> Bool {
+        guard let staged = try await state.roomHeartbeat(id, peer: peer) else { return true }
+        guard try await sendPrivateMessagingEnvelope(api, wire, peer.jid, staged.origin, staged.envelope,
+                                                     authorize: check) != nil else { return false }
+        try await check()
+        try await state.finishRoomHeartbeat(id, identity: peer, sent: staged)
+        return true
+    }
+
+    private func check() async throws {
+        try Task.checkCancellation()
+        guard id.valid, profile.supportsEncryptedRooms else { throw Failure.roomUnavailable }
+        try await installation.authorize()
+    }
+}
+
+func privateMessagingRoomDeviceSetDigest(_ devices: [PrivateMessagingDeviceIdentity], host: String) throws -> String {
+    guard (1...PrivateMessagingEnvelope.maximumRoomDevices).contains(devices.count),
+          Set(devices.map(\.device)).count == devices.count
+    else { throw PrivateMessagingTransportError.invalidExchange }
+    var transcript = "basstok-xmpp-room-device-set-v1\n"
+    for device in devices.sorted(by: { $0.device < $1.device }) {
+        guard device.valid, PrivateMessagingProfile.validJID(device.jid, domain: host),
+              let localpart = device.jid.split(separator: "@").first
+        else { throw PrivateMessagingTransportError.invalidExchange }
+        transcript += "\(device.device)\t\(localpart)\t\(device.identityKey.base64EncodedString())\n"
+    }
+    return SHA256.hash(data: Data(transcript.utf8)).map { String(format: "%02x", $0) }.joined()
 }
 
 // An authenticated local installation can enroll when Messages opens, before
@@ -739,6 +1011,55 @@ struct PrivateMessagingInstallation: Sendable {
         supportsFixtureReplacement && !connection.local.published
     }
 
+
+    func createRoom(title: String, members: [MemberIdentity]) async throws -> PrivateMessagingRoom {
+        guard profile.supportsEncryptedRooms, PrivateMessagingRoom.validTitle(title),
+              !title.unicodeScalars.contains(where: { $0 == "\u{fffe}" || $0 == "\u{ffff}" }),
+              (2..<PrivateMessagingRoom.maximumMembers).contains(members.count),
+              Set(members).count == members.count,
+              members.allSatisfy({ $0.accountID != owner.member.accountID &&
+                  ActivityPush.validReference($0.accountID) && ActivityPush.validReference($0.memberID) })
+        else { throw PrivateMessagingRoomSession.Failure.roomUnavailable }
+        let intent = PrivateMessagingOwner.digest([title] + members.sorted().flatMap { [$0.accountID, $0.memberID] })
+        let (address, attempt) = try await withConnection(retryCredentialSetup: false) { connection in
+            guard connection.boundActive else { throw Failure.unavailable }
+            try await check()
+            // Persist before the first room stanza so a fresh stream can resume.
+            let attempt = try await state.prepareRoomCreation(intent: intent)
+            let address = try await connection.wire.createRoom(requestID: attempt.requestID, title: title)
+            return (address, attempt)
+        }
+        var room = try await createdRoom(address: address, title: title)
+        for member in members {
+            try await check()
+            if room.members.contains(member) || room.invitations?.contains(where: { $0.member == member }) == true {
+                continue
+            }
+            room = try await api.changePrivateMessagingRoomMember(owner: owner.member,
+                profile: profile, room: room, member: member, remove: false)
+        }
+        try await check()
+        try await state.finishRoomCreation(attempt)
+        return room
+    }
+
+    private func createdRoom(address: String, title: String) async throws -> PrivateMessagingRoom {
+        var cursor: String?
+        repeat {
+            try await check()
+            let page = try await api.privateMessagingRooms(owner: owner.member, profile: profile, cursor: cursor)
+            let matches = page.items.filter { $0.jid == address }
+            if !matches.isEmpty {
+                guard matches.count == 1, let room = matches.first, !room.invited,
+                      room.founder == owner.member, room.title.utf8.elementsEqual(title.utf8)
+                else { throw PrivateMessagingRoomSession.Failure.roomUnavailable }
+                return room
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
+        throw PrivateMessagingRoomSession.Failure.roomUnavailable
+    }
+
     func exchange<Result: Sendable>(retryCredentialSetup: Bool = false,
         admitPeer: @escaping @Sendable () async throws -> Void = {},
         operation: @escaping @Sendable (Connection) async throws -> Result
@@ -784,6 +1105,7 @@ struct PrivateMessagingInstallation: Sendable {
             guard let current = try await api.privateMessagingProfile(), current.jid == profile.jid,
                   current.host == profile.host, current.port == profile.port, current.supportsFirstParty,
                   profile.archiveInbox != true || current.archiveInbox == true,
+                  !profile.supportsEncryptedRooms || current.supportsEncryptedRooms,
                   profile.guardedDeviceEnrollment != true || current.guardedDeviceEnrollment == true,
                   current.supportsBoundCredentials == profile.supportsBoundCredentials
             else { throw Failure.unavailable }
@@ -824,7 +1146,18 @@ struct PrivateMessagingInstallation: Sendable {
             current.device = device
             return .init(result: device)
         }
-        return .init(wire: connection.wire, local: updated, bundle: connection.bundle)
+        return .init(wire: connection.wire, local: updated, bundle: connection.bundle, boundActive: connection.boundActive)
+    }
+
+    func republishRoomPrekeys(_ connection: Connection) async throws {
+        guard profile.supportsEncryptedRooms, connection.boundActive,
+              let saved = try await state.snapshot().device, saved.id == connection.local.id
+        else { throw Failure.unavailable }
+        if saved.keys != connection.local.keys {
+            let current = try PrivateMessagingCrypto(keys: saved.keys).bundle()
+            try await check()
+            try await connection.wire.publish(current, device: saved.id, previouslyPublished: true)
+        }
     }
 
     private func connected<Result: Sendable>(_ login: PrivateMessagingCredential,

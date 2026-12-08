@@ -513,12 +513,15 @@ struct PrivatePhoneFaxSending: Decodable, Sendable {
     let senderNumbers: [String]
     let senderAddress: String?
     let connectionID: String?
+    let assignedNumber: String?
     enum CodingKeys: String, CodingKey {
         case available, senderNumbers = "sender_numbers", senderAddress = "sender_address", connectionID = "connection_id"
+        case assignedNumber = "assigned_number"
     }
 
     var senderIdentity: PrivatePhoneFaxSender? {
         if let senderAddress { return .connected(senderAddress) }
+        if let assignedNumber { return .assigned(assignedNumber) }
         return senderNumbers.isEmpty ? nil : .shared(senderNumbers)
     }
 
@@ -527,20 +530,21 @@ struct PrivatePhoneFaxSending: Decodable, Sendable {
               senderNumbers.allSatisfy(PhoneCall.validNumber) else { return false }
         if lineID != nil {
             guard let connectionID, PrivatePhoneLine.connection(connectionID), let senderAddress,
-                  SIPMessageInput.validRecipient(senderAddress), senderNumbers.isEmpty else { return false }
+                  SIPMessageInput.validRecipient(senderAddress), senderNumbers.isEmpty, assignedNumber == nil else { return false }
         } else if connectionID != nil || senderAddress != nil { return false }
+        if let assignedNumber, senderNumbers != [assignedNumber] { return false }
         return !available || senderIdentity != nil
     }
 }
 
 // These are fax-source facts, never voice caller ID.
 enum PrivatePhoneFaxSender: Equatable, Sendable {
-    case shared([String]), connected(String), recorded(String)
+    case shared([String]), assigned(String), connected(String), recorded(String)
 
     var addresses: [String] {
         switch self {
         case let .shared(numbers): numbers
-        case let .connected(address), let .recorded(address): [address]
+        case let .assigned(address), let .connected(address), let .recorded(address): [address]
         }
     }
 
@@ -555,6 +559,8 @@ enum PrivatePhoneFaxSender: Equatable, Sendable {
             localized("Basstok selects a shared sending number when you send. Your recipient may see one of these numbers. They are not personal receiving numbers.")
         case .shared:
             localized("Your recipient may see this shared Basstok number. It may change and is not a personal receiving number.")
+        case .assigned:
+            localized("This is your assigned fax sending number. Your recipient’s device may show a different fax identifier.")
         case .connected:
             localized("This is your phone service’s sending address. The recipient may see a different fax identifier. Incoming fax setup is separate.")
         case .recorded:
@@ -577,11 +583,13 @@ struct PrivatePhoneFaxSubmission: Sendable {
     var isValid: Bool {
         input.isValid && UUID(uuidString: id)?.uuidString.lowercased() == id &&
             lineID.map { UUID(uuidString: $0)?.uuidString.lowercased() == $0 } != false &&
-            (lineID == nil) == (input.connectionID == nil)
+            (lineID == nil) == (input.connectionID == nil) &&
+            input.assignedNumber.map { senderAddress == nil && senderNumbers == [$0] } != false
     }
 
     var senderIdentity: PrivatePhoneFaxSender? {
         if let senderAddress { return .connected(senderAddress) }
+        if let assigned = input.assignedNumber { return .assigned(assigned) }
         return senderNumbers.isEmpty ? nil : .shared(senderNumbers)
     }
 

@@ -390,6 +390,8 @@ actor BasstokAPI {
     private(set) var bearerToken: String?
     private var authorizationContext: APIAuthorizationContext?
     private var publicReadOnly = false
+    private var isSavedAccountSession = false
+    private let personalCustodySessionIdentity = UUID()
     // Sensitive signed-out operations use neither ambient credentials nor redirects.
     private static let credentialFreeSession: URLSession = {
         let configuration: URLSessionConfiguration
@@ -436,7 +438,7 @@ actor BasstokAPI {
 
     private init(capturedSession: URLSession, baseURL: URL?, accountID: String?,
                  bearerToken: String?, authorizationContext: APIAuthorizationContext?, phoneDevice: any PhoneDeviceAttesting,
-                 publicReadOnly: Bool = false) {
+                 publicReadOnly: Bool = false, isSavedAccountSession: Bool = false) {
         session = capturedSession
         authorizationConfigurationSuspension = nil
         self.phoneDevice = phoneDevice
@@ -447,6 +449,7 @@ actor BasstokAPI {
         self.bearerToken = bearerToken
         self.authorizationContext = authorizationContext
         self.publicReadOnly = publicReadOnly
+        self.isSavedAccountSession = isSavedAccountSession
     }
 
     func capturedSession() throws -> BasstokAPI {
@@ -483,7 +486,7 @@ actor BasstokAPI {
     func savedAccountSession(connection: AccountConnection, token: String) throws -> BasstokAPI {
         let canonical = try Self.canonicalConnection(connection)
         return BasstokAPI(capturedSession: session, baseURL: canonical.baseURL, accountID: canonical.accountID,
-                          bearerToken: token, authorizationContext: nil, phoneDevice: phoneDevice)
+                          bearerToken: token, authorizationContext: nil, phoneDevice: phoneDevice, isSavedAccountSession: true)
     }
 
     func validateSavedAccount(memberID: String) async throws {
@@ -1081,6 +1084,330 @@ actor BasstokAPI {
             throw BasstokTransportError.invalidResponse
         }
         return context
+    }
+
+    func personalCustodySignIn(at canonicalOrigin: URL) async throws -> (AccountConnection, BasstokAPI) {
+        guard try Self.normalizeCommunityAddress(canonicalOrigin.absoluteString, allowLocalHTTP: false) == canonicalOrigin else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        let destination = BasstokAPI(capturedSession: Self.credentialFreeSession, baseURL: canonicalOrigin,
+            accountID: nil, bearerToken: nil, authorizationContext: nil, phoneDevice: phoneDevice, isSavedAccountSession: true)
+        let accountID = try await destination.personalCustodyAccountID()
+        let connection = AccountConnection(baseURL: canonicalOrigin, accountID: accountID, account: nil)
+        let client = BasstokAPI(capturedSession: Self.credentialFreeSession, baseURL: canonicalOrigin,
+            accountID: accountID, bearerToken: nil, authorizationContext: nil, phoneDevice: phoneDevice, isSavedAccountSession: true)
+        return (connection, client)
+    }
+
+    func personalCustodyAccountID() async throws -> String {
+        guard isSavedAccountSession, let origin = baseURL, origin.scheme == "https" else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        let context: AccountContext = try await custodyRequest("api/v1/context", authenticated: false, limit: 8192)
+        let selected = try Self.normalizeCommunityAddress(context.authenticationOrigin, allowLocalHTTP: false)
+        guard custodyReference(context.accountID), accountID.map({ $0 == context.accountID }) ?? true,
+              selected == origin else { throw PersonalCustodyHandoffError.contextChanged }
+        return context.accountID
+    }
+
+    func beginPersonalCustodySignIn(_ pending: PendingEmailSignIn) async throws {
+        guard accountID == (try await personalCustodyAccountID()), bearerToken == nil, baseURL == pending.origin else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        let (_, response) = try await dataRequest("api/v1/auth/email-sign-in/request", method: "POST",
+            body: encoder.encode(["email": pending.email, "completion_token": pending.completion]),
+            contentType: "application/json", authenticated: false, headers: ["Cache-Control": "no-store"],
+            maximumResponseBytes: 8192, allowCookies: false, delegate: NoHTTPRedirects())
+        guard (response as? HTTPURLResponse)?.statusCode == 202 else { throw BasstokTransportError.invalidResponse }
+    }
+
+    func completePersonalCustodySignIn(_ entry: RecoveryEntry, pending: PendingEmailSignIn) async throws {
+        guard accountID == (try await personalCustodyAccountID()), bearerToken == nil,
+              pending.accepts(entry, currentOrigin: baseURL) else { throw PersonalCustodyHandoffError.contextChanged }
+        let result: SessionResponse = try await custodyRequest("api/v1/auth/email-sign-in/complete",
+            body: encoder.encode(["token": entry.token, "completion_token": pending.completion]),
+            authenticated: false, limit: 8192)
+        guard result.session_token == pending.completion else { throw BasstokTransportError.invalidResponse }
+    }
+
+    func personalCustodyContext() async throws -> PersonalCustodyContext {
+        guard let origin = baseURL, let accountID, let token = bearerToken else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        _ = try await personalCustodyAccountID()
+        let principal: Principal = try await custodyRequest("api/v1/auth/session", limit: 8192)
+        guard principal.admitted else { throw PersonalCustodyHandoffError.contextChanged }
+        let account: Account = try await custodyRequest("api/v1/account", limit: 64 * 1024)
+        guard baseURL == origin, self.accountID == accountID, bearerToken == token, account.id == accountID else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        return PersonalCustodyContext(origin: origin, accountID: accountID, memberID: principal.memberID,
+            name: account.name, sessionIdentity: personalCustodySessionIdentity)
+    }
+
+    func importedOutletConversations(after: String? = nil) async throws -> ImportedOutletConversationPage {
+        guard after.map(ImportedOutletConversationPage.validContinuation) ?? true else {
+            throw PersonalCustodyHandoffError.invalidSelection
+        }
+        let result: ImportedOutletConversationPage = try await custodyRequest("api/v1/private-chat-histories/available",
+            query: after.map { [URLQueryItem(name: "after", value: $0)] } ?? [], limit: 128 * 1024)
+        try result.validate(after: after)
+        return result
+    }
+
+    func authorizePersonalCustody(_ review: PersonalCustodyReview) async throws -> PersonalCustodyGrant {
+        struct Input<Source: Encodable>: Encodable {
+            let personalAccountID: String
+            let personalMemberID: String
+            let source: Source
+            enum CodingKeys: String, CodingKey {
+                case personalAccountID = "personal_account_id", personalMemberID = "personal_member_id", source
+            }
+        }
+        try requireCustodyContext(review.outlet)
+        let owner = review.destination
+        switch review.source {
+        case let .conversation(source):
+            return try await custodyRequest("api/v1/private-chat-histories/authorize-claim",
+                body: encoder.encode(Input(personalAccountID: owner.accountID, personalMemberID: owner.memberID, source: source)),
+                limit: 8192)
+        case let .contribution(source):
+            return try await custodyRequest("api/v1/private-chat-histories/authorize-authored-copy",
+                body: encoder.encode(Input(personalAccountID: owner.accountID, personalMemberID: owner.memberID, source: source)),
+                limit: 8192)
+        }
+    }
+
+    func claimOutletConversation(_ grant: PersonalCustodyGrant, review: PersonalCustodyReview) async throws -> Chat {
+        try requireCustodyContext(review.destination)
+        try grant.check(review)
+        guard case .conversation = review.source else { throw PersonalCustodyHandoffError.invalidSelection }
+        let result: Chat = try await custodyRequest("api/v1/private-chat-histories/claim",
+            body: encoder.encode(grant.request), timeout: 1860, limit: 64 * 1024)
+        return try checkedCustodyChat(result, resultID: grant.resultID, owner: review.destination)
+    }
+
+    func readClaimedConversation(_ id: String, owner: PersonalCustodyContext) async throws -> Chat {
+        try requireCustodyContext(owner)
+        guard UUID(uuidString: id)?.uuidString.lowercased() == id else {
+            throw PersonalCustodyHandoffError.invalidSelection
+        }
+        let result: Chat = try await custodyRequest("api/v1/chats/\(Self.pathSegment(id))", limit: 1_048_576)
+        return try checkedCustodyChat(result, resultID: id, owner: owner)
+    }
+
+    private func checkedCustodyChat(_ chat: Chat, resultID: String, owner: PersonalCustodyContext) throws -> Chat {
+        let member = MemberIdentity(accountID: owner.accountID, memberID: owner.memberID)
+        guard chat.chatID == resultID, chat.ownerAccountID == owner.accountID,
+              chat.form.imported?.owner == member, chat.participants.map(\.member) == [member] else {
+            throw BasstokTransportError.invalidResponse
+        }
+        return chat
+    }
+
+    func copyAuthoredContribution(_ grant: PersonalCustodyGrant, review: PersonalCustodyReview) async throws -> AuthoredContributionArchive {
+        try requireCustodyContext(review.destination)
+        try grant.check(review)
+        guard case let .contribution(source) = review.source else { throw PersonalCustodyHandoffError.invalidSelection }
+        let result: AuthoredContributionArchive = try await custodyRequest("api/v1/private-chat-histories/copy-authored",
+            body: encoder.encode(grant.request), timeout: 1860, limit: 8 * 1024 * 1024)
+        let checked = try checkedContribution(result, id: grant.resultID, owner: review.destination)
+        guard checked.source == source, checked.authority == MemberIdentity(accountID: review.outlet.accountID,
+                memberID: review.outlet.memberID), ReviewedContributionText(body: result.body, title: result.title) == review.text else {
+            throw BasstokTransportError.invalidResponse
+        }
+        return checked
+    }
+
+    func authoredContributionArchives(owner: PersonalCustodyContext, after: String? = nil) async throws -> AuthoredContributionArchivePage {
+        try requireCustodyContext(owner)
+        let result: AuthoredContributionArchivePage = try await custodyRequest("api/v1/authored-contributions",
+            query: after.map { [URLQueryItem(name: "after", value: $0)] } ?? [], limit: 16 * 1024)
+        guard result.items.count <= 64, result.items.allSatisfy(custodyDigest), Set(result.items).count == result.items.count,
+              result.nextAfter.map({ $0 != after && $0.utf8.count <= 4096 }) ?? true else {
+            throw BasstokTransportError.invalidResponse
+        }
+        return result
+    }
+
+    func revokePersonalCustodySession() async throws {
+        guard isSavedAccountSession, baseURL?.scheme == "https", bearerToken != nil else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        let (_, response) = try await dataRequest("api/v1/auth/session", method: "DELETE",
+            headers: ["Cache-Control": "no-store"], timeout: 10, maximumResponseBytes: 8192,
+            allowCookies: false, delegate: NoHTTPRedirects())
+        guard (response as? HTTPURLResponse)?.statusCode == 204 else { throw BasstokTransportError.invalidResponse }
+    }
+
+    func reviewedContribution(_ selection: AuthoredContributionSelection,
+                              owner: PersonalCustodyContext) async throws -> PersonalCustodyItem {
+        try requireCustodyContext(owner)
+        guard selection.isValid else { throw PersonalCustodyHandoffError.invalidSelection }
+        let path = "api/v1/contents/\(Self.pathSegment(selection.storyID))"
+        let story: Story = try await custodyRequest(path, limit: 8 * 1024 * 1024)
+        guard story.id == selection.storyID else { throw BasstokTransportError.invalidResponse }
+        let body: String
+        if let replyID = selection.replyID {
+            let reply: Reply = try await custodyRequest("\(path)/comments/\(Self.pathSegment(replyID))", limit: 8 * 1024 * 1024)
+            guard reply.id == replyID, reply.authorship.memberID == owner.memberID else {
+                throw PersonalCustodyHandoffError.contextChanged
+            }
+            body = reply.body
+        } else {
+            guard story.authorship.memberID == owner.memberID else { throw PersonalCustodyHandoffError.contextChanged }
+            body = story.body
+        }
+        return PersonalCustodyItem(contribution: selection, storyTitle: story.title, body: body)
+    }
+
+    func readAuthoredContribution(_ id: String, owner: PersonalCustodyContext) async throws -> AuthoredContributionArchive {
+        try requireCustodyContext(owner)
+        guard custodyDigest(id) else { throw PersonalCustodyHandoffError.invalidSelection }
+        let result: AuthoredContributionArchive = try await custodyRequest("api/v1/authored-contributions/\(id)", limit: 8 * 1024 * 1024)
+        return try checkedContribution(result, id: id, owner: owner)
+    }
+
+    func readContributionAttachment(_ attachment: AuthoredContributionArchive.Attachment, in archive: AuthoredContributionArchive,
+                                    owner: PersonalCustodyContext, range: Range<UInt64>) async throws -> Data {
+        try requireCustodyContext(owner)
+        _ = try checkedContribution(archive, id: archive.id, owner: owner)
+        guard archive.attachments.contains(attachment), !range.isEmpty, range.upperBound <= attachment.size,
+              range.upperBound - range.lowerBound <= 4 * 1024 * 1024 else {
+            throw PersonalCustodyHandoffError.invalidSelection
+        }
+        let bounds = "\(range.lowerBound)-\(range.upperBound - 1)"
+        let path = "api/v1/authored-contributions/\(archive.id)/attachments/\(attachment.id)"
+        let (data, response) = try await dataRequest(path,
+            headers: ["Range": "bytes=\(bounds)", "Cache-Control": "no-store"],
+            maximumResponseBytes: Int(range.upperBound - range.lowerBound), allowCookies: false, delegate: NoHTTPRedirects())
+        guard let http = response as? HTTPURLResponse, http.statusCode == 206,
+              http.value(forHTTPHeaderField: "Content-Range") == "bytes \(bounds)/\(attachment.size)",
+              UInt64(data.count) == range.upperBound - range.lowerBound else { throw BasstokTransportError.invalidResponse }
+        return data
+    }
+
+    func writeContributionAttachment(_ attachment: AuthoredContributionArchive.Attachment,
+                                     in archive: AuthoredContributionArchive, owner: PersonalCustodyContext,
+                                     to file: URL, requireCurrent: @Sendable () async throws -> Void) async throws {
+        try requireCustodyContext(owner)
+        _ = try checkedContribution(archive, id: archive.id, owner: owner)
+        guard file.isFileURL, archive.attachments.contains(attachment) else {
+            throw PersonalCustodyHandoffError.invalidSelection
+        }
+        let path = "api/v1/authored-contributions/\(archive.id)/attachments/\(attachment.id)"
+        try await writeCustodyAttachment(path, query: [], size: attachment.size, sha256: attachment.sha256,
+                                       to: file, requireCurrent: requireCurrent)
+    }
+
+    func writeImportedMessageAttachment(_ asset: Asset, source: MessageAssetSource, owner: PersonalCustodyContext,
+                                        to file: URL, requireCurrent: @Sendable () async throws -> Void) async throws {
+        try requireCustodyContext(owner)
+        guard file.isFileURL, source.chatID.ownerAccountID == owner.accountID,
+              UUID(uuidString: asset.id)?.uuidString.lowercased() == asset.id,
+              asset.size <= 68_719_476_736, custodyDigest(asset.sha256) else {
+            throw PersonalCustodyHandoffError.invalidSelection
+        }
+        let query = try assetReadQuery(ownerAccountID: owner.accountID, messageSource: source)
+        let path = "api/v1/assets/\(urlPathComponent(asset.id))"
+        try await writeCustodyAttachment(path, query: query, size: asset.size, sha256: asset.sha256,
+                                       to: file, requireCurrent: requireCurrent)
+    }
+
+    func importedMessageAttachment(_ id: String, source: MessageAssetSource,
+                                   owner: PersonalCustodyContext) async throws -> Asset {
+        try requireCustodyContext(owner)
+        guard source.chatID.ownerAccountID == owner.accountID,
+              UUID(uuidString: id)?.uuidString.lowercased() == id else {
+            throw PersonalCustodyHandoffError.invalidSelection
+        }
+        let query = try assetReadQuery(ownerAccountID: owner.accountID, messageSource: source) +
+            [URLQueryItem(name: "metadata", value: "1")]
+        let result: Asset = try await custodyRequest("api/v1/assets/\(urlPathComponent(id))",
+                                                     query: query, limit: 512 * 1024)
+        guard result.id == id, result.size <= 68_719_476_736, custodyDigest(result.sha256) else {
+            throw BasstokTransportError.invalidResponse
+        }
+        return result
+    }
+
+    private func writeCustodyAttachment(_ path: String, query: [URLQueryItem], size: UInt64, sha256: String,
+                                       to file: URL, requireCurrent: @Sendable () async throws -> Void) async throws {
+        try await requireCurrent()
+        var request = try makeRequest(path, method: "GET", query: query, body: nil, contentType: nil, authenticated: true,
+            headers: ["Cache-Control": "no-store", "Accept-Encoding": "identity"], timeout: 60,
+            accept: "application/octet-stream")
+        request.httpShouldHandleCookies = false
+        let (bytes, response) = try await session.bytes(for: request, delegate: NoHTTPRedirects())
+        let transfer = bytes.task
+        defer { transfer.cancel() }
+        guard let http = response as? HTTPURLResponse else { throw BasstokTransportError.invalidResponse }
+        if http.statusCode != 200 {
+            let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
+            throw BasstokAPIError(status: http.statusCode, code: "request_failed",
+                message: localized("The request could not be completed."), retryable: retryAfter != nil, retryAfter: retryAfter)
+        }
+        guard response.expectedContentLength == Int64(size) else { throw BasstokTransportError.invalidResponse }
+        try await requireCurrent()
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        try await withTaskCancellationHandler {
+            var buffer = Data()
+            buffer.reserveCapacity(64 * 1024)
+            var verified = SHA256()
+            var count: UInt64 = 0
+            for try await byte in bytes {
+                try Task.checkCancellation()
+                guard count < size else { throw BasstokTransportError.invalidResponse }
+                buffer.append(byte)
+                count += 1
+                if buffer.count == 64 * 1024 {
+                    try await requireCurrent()
+                    verified.update(data: buffer)
+                    try handle.write(contentsOf: buffer)
+                    buffer.removeAll(keepingCapacity: true)
+                }
+            }
+            verified.update(data: buffer)
+            guard count == size,
+                  verified.finalize().map({ String(format: "%02x", $0) }).joined() == sha256 else {
+                throw BasstokTransportError.invalidResponse
+            }
+            try handle.write(contentsOf: buffer)
+            try await requireCurrent()
+        } onCancel: { transfer.cancel() }
+    }
+
+    private func checkedContribution(_ result: AuthoredContributionArchive, id: String,
+                                     owner: PersonalCustodyContext) throws -> AuthoredContributionArchive {
+        guard custodyDigest(id), result.id == id, result.source.isValid,
+              result.owner == MemberIdentity(accountID: owner.accountID, memberID: owner.memberID),
+              result.authority.accountID != owner.accountID,
+              Set(result.attachments.map(\.id)).count == result.attachments.count,
+              result.attachments.allSatisfy({ UUID(uuidString: $0.id)?.uuidString.lowercased() == $0.id &&
+                  $0.size <= 68_719_476_736 && custodyDigest($0.sha256) }) else {
+            throw BasstokTransportError.invalidResponse
+        }
+        return result
+    }
+
+    private func requireCustodyContext(_ context: PersonalCustodyContext) throws {
+        guard isSavedAccountSession, bearerToken != nil, baseURL == context.origin, accountID == context.accountID,
+              personalCustodySessionIdentity == context.sessionIdentity else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+    }
+
+    private func custodyRequest<Response: Decodable>(_ path: String, query: [URLQueryItem] = [], body: Data? = nil,
+        authenticated: Bool = true, timeout: TimeInterval = 30, limit: Int) async throws -> Response {
+        guard isSavedAccountSession, baseURL?.scheme == "https", !authenticated || bearerToken != nil else {
+            throw PersonalCustodyHandoffError.contextChanged
+        }
+        let (data, _) = try await dataRequest(path, method: body == nil ? "GET" : "POST", query: query,
+            body: body, contentType: body.map { _ in "application/json" }, authenticated: authenticated,
+            headers: ["Cache-Control": "no-store"], timeout: timeout, maximumResponseBytes: limit,
+            allowCookies: false, delegate: NoHTTPRedirects())
+        return try decoder.decode(Response.self, from: data)
     }
 
     func passkeyAuthorizationOrigin(rpID: String) async throws -> URL {
@@ -2201,6 +2528,82 @@ actor BasstokAPI {
               rows.allSatisfy({ $0.isValid(owner: owner, profile: profile) })
         else { throw BasstokTransportError.invalidResponse }
         return page
+    }
+
+
+    func privateMessagingRooms(owner: MemberIdentity, profile: PrivateMessagingProfile,
+                               cursor: String?) async throws -> PrivateMessagingRoomsPage {
+        guard owner.accountID == accountID, profile.supportsEncryptedRooms, MessagesEntryPage.validCursor(cursor)
+        else { throw BasstokTransportError.invalidResponse }
+        let query = cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? []
+        let page: PrivateMessagingRoomsPage = try await privateMessagingRequest("api/v1/xmpp/rooms",
+            query: query, limit: 1024 * 1024)
+        guard page.items.count <= 16, Set(page.items.map(\.id)).count == page.items.count,
+              MessagesEntryPage.validCursor(page.nextCursor), page.nextCursor == nil || page.nextCursor != cursor,
+              page.items.allSatisfy({ $0.valid(owner: owner, profile: profile) })
+        else { throw BasstokTransportError.invalidResponse }
+        return page
+    }
+
+    func privateMessagingRoom(owner: MemberIdentity, profile: PrivateMessagingProfile,
+                              id: PrivateMessagingRoomLocator) async throws -> PrivateMessagingRoom {
+        guard owner.accountID == accountID, profile.supportsEncryptedRooms, id.valid
+        else { throw BasstokTransportError.invalidResponse }
+        let room: PrivateMessagingRoom = try await privateMessagingRequest(id.apiPath, limit: 64 * 1024)
+        guard room.valid(owner: owner, profile: profile, expected: id)
+        else { throw BasstokTransportError.invalidResponse }
+        return room
+    }
+
+    func changePrivateMessagingRoomMember(owner: MemberIdentity, profile: PrivateMessagingProfile,
+                                          room: PrivateMessagingRoom, member: MemberIdentity,
+                                          remove: Bool) async throws -> PrivateMessagingRoom {
+        struct Body: Encodable { let member: MemberIdentity }
+        guard owner.accountID == accountID, !room.invited, room.founder == owner, member != owner,
+              room.valid(owner: owner, profile: profile),
+              let earlier = PrivateMessagingRecovery.decimal(room.membershipRevision)
+        else { throw BasstokTransportError.invalidResponse }
+        let command = remove ? "remove" : "invite"
+        let updated: PrivateMessagingRoom = try await privateMessagingRequest("\(room.id.apiPath)/\(command)",
+            method: "POST", limit: 64 * 1024, body: encoder.encode(Body(member: member)))
+        guard updated.valid(owner: owner, profile: profile, expected: room.id), updated.founder == owner,
+              let revision = PrivateMessagingRecovery.decimal(updated.membershipRevision), revision >= earlier
+        else { throw BasstokTransportError.invalidResponse }
+        let listed = updated.members.contains(member) || updated.invitations?.contains { $0.member == member } == true
+        guard listed != remove else { throw BasstokTransportError.invalidResponse }
+        return updated
+    }
+
+    func acceptPrivateMessagingRoom(owner: MemberIdentity, profile: PrivateMessagingProfile,
+                                    room: PrivateMessagingRoom) async throws -> PrivateMessagingRoom {
+        struct Body: Encodable { let invitation_id: String }
+        guard owner.accountID == accountID, room.valid(owner: owner, profile: profile), room.invited,
+              let invitation = room.invitationID
+        else { throw BasstokTransportError.invalidResponse }
+        let updated: PrivateMessagingRoom = try await privateMessagingRequest("\(room.id.apiPath)/accept",
+            method: "POST", limit: 64 * 1024, body: encoder.encode(Body(invitation_id: invitation)))
+        guard updated.valid(owner: owner, profile: profile, expected: room.id), !updated.invited,
+              updated.founder == room.founder
+        else { throw BasstokTransportError.invalidResponse }
+        return updated
+    }
+
+    func privateMessagingRoomReceipt(profile: PrivateMessagingProfile, id: PrivateMessagingRoomLocator,
+                                     origin: String, revision: String, devicesSHA256: String, expected: PrivateMessagingEnvelope)
+            async throws -> PrivateMessagingRoomSentReceipt? {
+        guard profile.supportsEncryptedRooms, id.valid, PrivateMessagingRoomLocator.validID(origin),
+              PrivateMessagingRecovery.decimal(revision).map({ $0 > 0 }) == true,
+              PrivateMessagingCredential.validHex(devicesSHA256), expected.validForRoom
+        else { throw BasstokTransportError.invalidResponse }
+        do {
+            let receipt: PrivateMessagingRoomSentReceipt = try await privateMessagingRequest(
+                "\(id.apiPath)/sent", query: [.init(name: "origin_id", value: origin)], limit: 192 * 1024)
+            guard receipt.matches(origin: origin, revision: revision, devicesSHA256: devicesSHA256, expected: expected)
+            else { throw BasstokTransportError.invalidResponse }
+            return receipt
+        } catch let error as BasstokAPIError where error.status == 404 && error.code == "xmpp_room_origin_absent" {
+            return nil
+        }
     }
 
     func privateMessagingCredentials() async throws -> PrivateMessagingCredentials {
@@ -4295,9 +4698,10 @@ actor BasstokAPI {
         timeout: TimeInterval = 30,
         baseURL: URL? = nil,
         maximumResponseBytes: Int? = nil,
+        allowCookies: Bool = true,
         delegate: (any URLSessionTaskDelegate)? = nil
     ) async throws -> (Data, URLResponse) {
-        let request = try makeRequest(
+        var request = try makeRequest(
             path,
             method: method,
             query: query,
@@ -4308,6 +4712,7 @@ actor BasstokAPI {
             timeout: timeout,
             baseURL: baseURL
         )
+        if !allowCookies { request.httpShouldHandleCookies = false }
         let requestDelegate: (any URLSessionTaskDelegate)? = delegate ??
             (session === Self.credentialFreeSession ? nil : BasstokPlatformRedirects.shared)
         let data: Data

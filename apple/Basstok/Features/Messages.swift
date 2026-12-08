@@ -116,13 +116,15 @@ struct MessagesView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showsNewMessage = false
     @State private var expandedPrivateSelection: PrivateMessagingInboxRow?
+    @State private var expandedGroupSelection: PrivateMessagesGroupDestination?
     @State private var initialMessageRecipient = ""
     @State private var tabReturnRevision: Int?
 
     var body: some View {
         Group {
             if usesExpandedLayout {
-                ExpandedMessagesView(selection: $expandedSelection, privateSelection: $expandedPrivateSelection, path: Binding(
+                ExpandedMessagesView(selection: $expandedSelection, privateSelection: $expandedPrivateSelection,
+                    groupSelection: $expandedGroupSelection, path: Binding(
                     get: { websiteRouteDepth == nil ? NavigationPath() : path },
                     set: {
                         // Expanded Chat selection uses the detail column. A
@@ -136,17 +138,28 @@ struct MessagesView: View {
         }
         .environment(\.isNewMessagePresented, showsNewMessage)
         .sheet(isPresented: $showsNewMessage, onDismiss: { initialMessageRecipient = "" }) {
-            NewMessageView(initialRecipient: initialMessageRecipient) { chat in
+            NewMessageView(initialRecipient: initialMessageRecipient, didCreate: { chat in
                 showsNewMessage = false
                 let destination = ChatDestination(chatID: chat.id, messageID: nil)
                 if usesExpandedLayout { expandedSelection = destination }
                 else { path.append(destination) }
-            }
+            }, didCreateGroup: { selection, draft in
+                state.personalPresentation.privateDraft(for: selection.id, in: state).wrappedValue = draft
+                showsNewMessage = false
+                if usesExpandedLayout {
+                    expandedSelection = nil
+                    expandedPrivateSelection = nil
+                    expandedGroupSelection = selection
+                } else {
+                    path.append(selection)
+                }
+            })
         }
         .onChange(of: usesExpandedLayout) { _, isExpanded in
             guard !isExpanded, websiteRouteDepth == nil else { return }
             path = NavigationPath([MessagesFolder.inbox])
-            if let expandedPrivateSelection { path.append(expandedPrivateSelection) }
+            if let expandedGroupSelection { path.append(expandedGroupSelection) }
+            else if let expandedPrivateSelection { path.append(expandedPrivateSelection) }
             else if let expandedSelection { path.append(expandedSelection) }
         }
         .onChange(of: state.messagesNavigationRevision) {
@@ -159,12 +172,14 @@ struct MessagesView: View {
             withAnimation { path = replay ? NavigationPath() : NavigationPath([MessagesFolder.inbox]) }
             expandedSelection = nil
             expandedPrivateSelection = nil
+            expandedGroupSelection = nil
             websiteRouteDepth = nil
         }
         .onChange(of: state.sessionAuthorizationContextID) {
             showsNewMessage = false
             initialMessageRecipient = ""
             expandedPrivateSelection = nil
+            expandedGroupSelection = nil
             tabReturnRevision = nil
         }
         .onChange(of: state.requestedMessageContact, initial: true) { _, contact in
@@ -187,6 +202,7 @@ struct MessagesView: View {
                 newMessage: beginMessage,
                 open: { path.append($0) },
                 openPrivate: { path.append($0) },
+                openGroup: { path.append($0) },
                 openFolder: { path = NavigationPath([$0]) },
                 openWebsite: { path.append($0) },
                 websiteEntered: { context in
@@ -209,11 +225,16 @@ struct MessagesView: View {
             })
             .navigationDestination(for: ChatDestination.self) { destination in
                 ChatDetailView(destination: destination)
-                    .onAppear { expandedPrivateSelection = nil; expandedSelection = destination }
+                    .onAppear { expandedPrivateSelection = nil; expandedGroupSelection = nil; expandedSelection = destination }
             }
             .navigationDestination(for: PrivateMessagingInboxRow.self) { row in
                 PrivateMessagesDetail(row: row, text: state.personalPresentation.privateDraft(for: row, in: state))
-                    .onAppear { expandedSelection = nil; expandedPrivateSelection = row }
+                    .onAppear { expandedSelection = nil; expandedGroupSelection = nil; expandedPrivateSelection = row }
+            }
+            .navigationDestination(for: PrivateMessagesGroupDestination.self) { group in
+                PrivateMessagesGroupDetail(destination: group,
+                    text: state.personalPresentation.privateDraft(for: group.id, in: state))
+                    .onAppear { expandedSelection = nil; expandedPrivateSelection = nil; expandedGroupSelection = group }
             }
             .navigationDestination(for: WebsiteNotificationRoute.self) { route in
                 WebsiteNotificationDestination(route: route)
@@ -239,6 +260,8 @@ struct ChatList: View {
     let open: (ChatDestination) -> Void
     var openPrivate: ((PrivateMessagingInboxRow) -> Void)? = nil
     var selectedPrivate: String?
+    var openGroup: ((PrivateMessagesGroupDestination) -> Void)? = nil
+    var selectedGroup: PrivateMessagingRoomLocator? = nil
     var inboxDefaultChanged: ((ChatLocator?) -> Void)? = nil
     var openFolder: ((MessagesFolder) -> Void)?
     var openWebsite: (WebsiteReaderEntryRoute) -> Void = { _ in }
@@ -280,7 +303,8 @@ struct ChatList: View {
                 searchList(chatID)
             } else {
                 MessagesRootList(originatingTab: state.isCommunityContext ? .communityMessages : .messages, newMessage: newMessage, open: open,
-                    openPrivate: openPrivate, selectedPrivate: selectedPrivate, selectedChat: selection?.chatID,
+                    openPrivate: openPrivate, selectedPrivate: selectedPrivate, openGroup: openGroup, selectedGroup: selectedGroup,
+                    selectedChat: selection?.chatID,
                     inboxDefaultChanged: inboxDefaultChanged, openFolder: openFolder, openWebsite: openWebsite, websiteEntryScope: websiteEntryScope, connectWebsite: {
                     websiteEntryScope = state.personalPresentationScope
                     showsWebsiteEntry = true
@@ -2217,6 +2241,7 @@ private struct MessageAttachment: View {
             (readFence == state.presentationPublicationFence() ? retained : nil)
     }
     private var asset: Asset? { pending ? nil : metadata }
+    private var isImported: Bool { state.chats.first(where: { $0.id == chatID })?.form.imported != nil }
     private var audioWasRetired: Bool {
         !pending && state.isMessageAssetUnavailable(assetID: assetID, source: source)
     }
@@ -2240,14 +2265,21 @@ private struct MessageAttachment: View {
             Color.clear.frame(width: canPresent && mediaType == nil ? 272 : 1,
                 height: canPresent && mediaType == nil ? 64 : 1).accessibilityHidden(true)
             if canPresent {
-                if mediaType?.hasPrefix("audio/") == true,
+                if let asset, isImported, state.isCurrentImportedCustodyAttachment(asset, source: source, fence: fence) {
+                    CustodyAttachmentButton(name: asset.name, mediaType: asset.mediaType, identifier: assetID,
+                                            isCurrent: {
+                        state.isCurrentImportedCustodyAttachment(asset, source: source, fence: fence)
+                    }, prepare: {
+                        try await state.prepareImportedCustodyAttachment(asset, source: source, fence: fence)
+                    })
+                } else if !isImported, mediaType?.hasPrefix("audio/") == true,
                    (asset?.size ?? 0) <= UInt64(AudioMessageWaveform.maximumBytes) {
                     AudioMessagePlayback(controller: controller, outgoing: outgoing,
                         geometry: audioGeometryID.map { (audioNamespace, $0) },
                         waveform: waveform ?? media?.waveform ?? savedAudio?.waveform,
                         duration: audioDuration ?? savedAudio?.duration,
                         play: toggleAudio)
-                } else if let asset {
+                } else if let asset, !isImported {
                     AttachmentLabel(reference: .init(id: assetID), autoPlayVideo: true,
                         metadata: asset, audioMessageIsOutgoing: outgoing)
                         .environment(\.assetMessageSource, source)
@@ -2317,7 +2349,7 @@ private struct MessageAttachment: View {
                 releaseAudioPlayback()
             }
             guard !Task.isCancelled, identity == readIdentity, state.canPublishPresentation(fence),
-                  let asset = self.asset, asset.mediaType.hasPrefix("audio/"),
+                  !isImported, let asset = self.asset, asset.mediaType.hasPrefix("audio/"),
                   asset.size <= UInt64(AudioMessageWaveform.maximumBytes) else { return }
             state.retainMessageAudio(asset, source: source, duration: audioDuration, waveform: waveform)
             if let saved = state.messageAudioPresentation(assetID: assetID, source: source) {
@@ -3097,6 +3129,9 @@ struct NewMessageView: View {
     @State private var exactRetry = 0
     @State private var privateDestination: PrivateMessagesDestination?
     @State private var privateAttachmentWarning = false
+    @State private var groupDestination: PrivateMessagesGroupDestination?
+    @State private var groupIssue: String?
+    @State private var roomsAvailable = false
     @State private var creationTask: Task<Void, Never>?
     @State private var manualSearchTask: Task<Void, Never>?
     @State private var contacts: [AccountContact] = []
@@ -3108,6 +3143,7 @@ struct NewMessageView: View {
     @State private var seededRecipient = false
     var initialRecipient = ""
     let didCreate: (Chat) -> Void
+    var didCreateGroup: ((PrivateMessagesGroupDestination, String) -> Void)? = nil
 
     private struct Submission {
         let id = StableIdentity.uuid()
@@ -3144,12 +3180,25 @@ struct NewMessageView: View {
     private var preparingAttachment: Bool { preparationTask != nil || photoEditing.operation != nil }
 
     private var canSubmit: Bool {
-        currentWorkspace && !creating &&
+        if isHostedGroup {
+            return currentWorkspace && !creating && recipients.input.text.isEmpty &&
+                PrivateMessagingRoom.validTitle(hostedGroupTitle) && attachment == nil
+        }
+        return currentWorkspace && !creating &&
             (ownPhoneRecipient != nil || exactDiscovery != nil || recipients.canContinue) &&
             (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attachment != nil)
     }
 
     private var canSend: Bool { canSubmit && !preparingAttachment }
+
+    private var isHostedGroup: Bool { recipients.hosted.count > 1 }
+    private var hostedGroupTitle: String {
+        let entered = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !entered.isEmpty { return entered }
+        let names = recipients.hosted.map(\.displayName).joined(separator: ", ")
+        return PrivateMessagingRoom.validTitle(names) ? names : localized("Encrypted group")
+    }
+    private var allowsLocalRecipients: Bool { recipients.hosted.isEmpty }
 
     private var captureSelection: Binding<AttachmentCapture?> {
         Binding(get: { capture }, set: { kind in
@@ -3194,7 +3243,7 @@ struct NewMessageView: View {
     }
 
     private var ownPhoneRecipient: Participant? {
-        guard selected.isEmpty, !searchInput.isTooLong, state.isOwnVerifiedPhone(searchInput.text) else { return nil }
+        guard recipients.tokens.isEmpty, !searchInput.isTooLong, state.isOwnVerifiedPhone(searchInput.text) else { return nil }
         return state.ownMessageRecipient
     }
 
@@ -3203,7 +3252,7 @@ struct NewMessageView: View {
     }
 
     private var emailAddress: String? {
-        selected.isEmpty && contactAddress == nil ? newMessageEmailAddress(searchInput.text) : nil
+        recipients.tokens.isEmpty && contactAddress == nil ? newMessageEmailAddress(searchInput.text) : nil
     }
 
     private var phoneInput: Bool { selected.isEmpty && ownPhoneRecipient == nil && pickedPhoneNumber(searchInput.text) != nil }
@@ -3273,7 +3322,7 @@ struct NewMessageView: View {
                         .frame(width: 44, height: 44)
                 }
                 PrivateContactPickerStatus(model: contactSaving)
-                if selected.isEmpty, searchInput.text.isEmpty, editingRecipient {
+                if recipients.tokens.isEmpty, searchInput.text.isEmpty, editingRecipient {
                     Button(localized("Message yourself"), systemImage: "person.crop.circle") {
                         editingRecipient = false
                         if let recipient = state.ownMessageRecipient {
@@ -3283,18 +3332,19 @@ struct NewMessageView: View {
                         .disabled(creating || !state.isAuthenticated)
                         .accessibilityIdentifier("message-yourself")
                 }
-                if selected.count == maximumNewMessageParticipantSelections {
+                if recipients.tokens.count == maximumNewMessageParticipantSelections {
                     Text(localized("You can message up to 31 other people at once."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
-            if selected.count > 1 {
+            if selected.count > 1 || isHostedGroup {
                 Section {
                     TextField(localized("Chat name (optional)"), text: $title)
                         .accessibilityIdentifier("group-title")
                 } footer: {
-                    Text(localized("Private chat with the people you choose."))
+                    Text(localized(isHostedGroup ? "Messages can be sent when the invited members have joined." :
+                        "Private chat with the people you choose."))
                         .accessibilityIdentifier("new-message-private-chat")
                 }
             }
@@ -3357,7 +3407,13 @@ struct NewMessageView: View {
                         Button {
                             guard let renderedExactLookup, renderedExactLookup == exactLookup,
                                   exactDiscovery == discovery else { return }
-                            _ = openPrivateRecipient(renderedExactLookup, discovery: discovery)
+                            if roomsAvailable {
+                                recipients.selectHosted(.init(contact: renderedExactLookup.contact,
+                                    member: discovery.recipient.member, displayName: discovery.recipient.displayName))
+                                editingRecipient = true
+                            } else {
+                                _ = openPrivateRecipient(renderedExactLookup, discovery: discovery)
+                            }
                         } label: {
                             HStack(spacing: 10) {
                                 // This is a foreign qualified recipient. Never look up
@@ -3369,6 +3425,8 @@ struct NewMessageView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .disabled(recipients.hosted.count == maximumNewMessageParticipantSelections &&
+                            !recipients.hosted.contains(where: { $0.member == discovery.recipient.member }))
                         .accessibilityIdentifier("new-message-exact-recipient")
                     case .unavailable:
                         exactUnavailable("No Basstok account found for this recipient.", contact: contactAddress)
@@ -3404,7 +3462,7 @@ struct NewMessageView: View {
                         .accessibilityIdentifier("new-message-email")
                     Text(verbatim: address).foregroundStyle(.secondary)
                 }
-            } else if contactAddress == nil, ownPhoneRecipient == nil {
+            } else if contactAddress == nil, ownPhoneRecipient == nil, allowsLocalRecipients {
                 searchResults
             }
         }
@@ -3425,6 +3483,9 @@ struct NewMessageView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: $privateDestination) { destination in
                 PrivateMessagesDetail(destination: destination, text: $text)
+            }
+            .navigationDestination(item: $groupDestination) { destination in
+                PrivateMessagesGroupDetail(destination: destination, text: $text)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -3450,6 +3511,13 @@ struct NewMessageView: View {
             }
             .task(id: existingChatLookup) { await openExistingChat() }
             .task(id: renderedExactLookup) { await readExactContact(renderedExactLookup) }
+            .task(id: searchIdentity) {
+                let identity = searchIdentity
+                guard !state.isCommunityContext, state.selectedTab == .messages else { return }
+                let available = (try? await state.supportsPrivateMessagingRooms()) == true
+                guard identity == searchIdentity, !Task.isCancelled else { return }
+                roomsAvailable = available
+            }
             .task(id: contactsRevision) { await loadContacts() }
             .task(id: directoryContactRead) {
                 directoryContacts.clear()
@@ -3502,6 +3570,9 @@ struct NewMessageView: View {
                 creating = false
                 creationIdentity = NewChatCreationIdentity()
                 exactRead = nil
+                groupDestination = nil
+                groupIssue = nil
+                roomsAvailable = false
             }
             .onChange(of: state.accountPresentationUnavailable) { _, unavailable in
                 if unavailable { closeWorkspace() }
@@ -3514,6 +3585,7 @@ struct NewMessageView: View {
             .onChange(of: selected) {
                 if !selected.isEmpty, !creating { editingRecipient = false; inputFocused = true }
             }
+            .onChange(of: recipients.tokens) { groupIssue = nil }
             .onDisappear {
                 recipientVisible = false; directoryContacts.clear()
                 contacts = []
@@ -3568,6 +3640,10 @@ struct NewMessageView: View {
 
     private var authoringControls: some View {
         VStack(spacing: 4) {
+            if let groupIssue {
+                Text(verbatim: groupIssue).font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("new-message-group-error")
+            }
             if let attachment {
                 HStack(alignment: .top) {
                     AttachmentDraftPreview(attachment: attachment, editingText: focusedField != nil) {
@@ -3597,18 +3673,24 @@ struct NewMessageView: View {
                         .labelStyle(.iconOnly).font(.system(size: 22)).frame(width: 44, height: 44)
                 }
                 .accessibilityIdentifier("message-add-attachment")
-                .disabled(!currentWorkspace)
+                .disabled(!currentWorkspace || !recipients.hosted.isEmpty)
                 ChatTextInput(text: $text, focused: focusBinding(.message), editingContext: nil,
-                    editable: currentWorkspace && !creating, send: { create() })
+                    editable: currentWorkspace && !creating, send: { isHostedGroup ? false : create() })
                     .id(searchIdentity)
                     .padding(.horizontal, 12)
-                Button { _ = create() } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 30))
-                        .frame(width: 44, height: 44)
+                if isHostedGroup {
+                    Button(localized("Create encrypted group")) { _ = create() }
+                        .accessibilityIdentifier("new-encrypted-group")
+                        .disabled(!canSend)
+                } else {
+                    Button { _ = create() } label: {
+                        Image(systemName: "arrow.up.circle.fill").font(.system(size: 30))
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel(localized("Send message"))
+                    .accessibilityIdentifier("send-message")
+                    .disabled(!canSend)
                 }
-                .accessibilityLabel(localized("Send message"))
-                .accessibilityIdentifier("send-message")
-                .disabled(!currentWorkspace || (!creating && !canSend))
             }
             .padding(6)
             .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22))
@@ -3686,6 +3768,7 @@ struct NewMessageView: View {
         retireWorkspace()
         inputFocused = false
         attachment = nil; text = ""; submission = nil; resolvedChat = nil; exactRead = nil; privateDestination = nil
+        groupDestination = nil; groupIssue = nil
         if shouldDismiss { dismiss() }
     }
 
@@ -3915,6 +3998,13 @@ struct NewMessageView: View {
               searchInput.text.isEmpty || contactAddress != nil || ownPhoneRecipient != nil else { return false }
         let fence = state.presentationPublicationFence()
         let identity = searchIdentity
+        if isHostedGroup { return createEncryptedGroup() }
+        if let person = recipients.hosted.first {
+            guard attachment == nil else { privateAttachmentWarning = true; return false }
+            focusedField = nil
+            privateDestination = .init(source: .contact(person.contact, person.member), title: person.displayName)
+            return true
+        }
         if let lookup = exactLookup {
             guard let discovery = exactDiscovery else { return false }
             return openPrivateRecipient(lookup, discovery: discovery)
@@ -3932,6 +4022,22 @@ struct NewMessageView: View {
         creating = true
         creationTask = Task {
             defer { if identity == searchIdentity, !closed { creating = false } }
+            guard identity == searchIdentity, currentWorkspace, !Task.isCancelled else { return }
+            if participantIDs.count > 1, !state.isCommunityContext, state.selectedTab == .messages {
+                do {
+                    if try await state.supportsPrivateMessagingRooms() {
+                        guard identity == searchIdentity, currentWorkspace, !Task.isCancelled else { return }
+                        roomsAvailable = true
+                        groupIssue = localized("Use each person’s exact phone number or Basstok email to build an encrypted group.")
+                        return
+                    }
+                    roomsAvailable = false
+                } catch {
+                    guard identity == searchIdentity, currentWorkspace, !Task.isCancelled else { return }
+                    groupIssue = localized("Couldn’t load this encrypted group. Try again.")
+                    return
+                }
+            }
             guard identity == searchIdentity, currentWorkspace, !Task.isCancelled else { return }
             let created: Chat?
             if let resolvedChat { created = resolvedChat }
@@ -3955,6 +4061,38 @@ struct NewMessageView: View {
             guard identity == searchIdentity, currentWorkspace, !Task.isCancelled else { return }
             guard admitted else { return }
             guard !state.isChatUnavailable(chat.id) else { closeWorkspace(); return }
+        }
+        return true
+    }
+
+    private func createEncryptedGroup() -> Bool {
+        guard isHostedGroup, groupDestination == nil, roomsAvailable,
+              text.utf8.count <= ChatEditingBuffers.maximumTextBytes else { return false }
+        let people = recipients.hosted
+        let title = hostedGroupTitle
+        let identity = searchIdentity
+        groupIssue = nil
+        creating = true
+        creationTask = Task {
+            defer { if identity == searchIdentity && !closed { creating = false } }
+            do {
+                let room = try await state.createPrivateMessagingRoom(
+                    people.map { (contact: $0.contact, member: $0.member) }, title: title)
+                guard identity == searchIdentity, currentWorkspace, !Task.isCancelled else { return }
+                focusedField = nil
+                let destination = PrivateMessagesGroupDestination(room: room, names: Dictionary(uniqueKeysWithValues:
+                    people.map { ($0.member, $0.displayName) }))
+                if let didCreateGroup {
+                    closed = true
+                    didCreateGroup(destination, text)
+                    text = ""
+                } else {
+                    groupDestination = destination
+                }
+            } catch {
+                guard identity == searchIdentity, currentWorkspace, !Task.isCancelled else { return }
+                groupIssue = localized("Couldn’t load this encrypted group. Try again.")
+            }
         }
         return true
     }

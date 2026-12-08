@@ -268,9 +268,17 @@ final class PersonalPresentation {
     let privateMessageInbox = PrivateMessagingInbox()
 
     func privateDraft(for row: PrivateMessagingInboxRow, in state: AppState) -> Binding<String> {
+        privateDraft(conversationID: row.id, in: state)
+    }
+
+    func privateDraft(for room: PrivateMessagingRoomLocator, in state: AppState) -> Binding<String> {
+        privateDraft(conversationID: "room/" + room.accountID + "/" + room.roomID, in: state)
+    }
+
+    private func privateDraft(conversationID: String, in state: AppState) -> Binding<String> {
         let scope = state.personalPresentationScope
         guard let member = state.currentMemberIdentity else { return .constant("") }
-        let context = chatEditingBuffers.privateContext(scope: scope, member: member, conversationID: row.id)
+        let context = chatEditingBuffers.privateContext(scope: scope, member: member, conversationID: conversationID)
         return Binding(get: {
             guard scope.matchesAccountRead(state.personalPresentationScope) else { return "" }
             return self.chatEditingBuffers.privateText(for: context)

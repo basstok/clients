@@ -287,7 +287,7 @@
     "/api/v1/private-chat-histories/authorize-authored-copy": {
       "post": {
         "operationId": "authorizeAuthoredContributionCopy",
-        "description": "Issue a one-use five-minute code for an exact Story or Reply and destination personal Account under the current outlet member's own session.",
+        "description": "Issue a five-minute one-use code under the outlet's current human session. Supply the separately authenticated personal Member for exact source revision and destination binding. Before redeeming, compare the returned text digest and Story title with the reviewed source. After an uncertain response, read the exact result as the same personal owner.",
         "security": [{"memberBearer": []}],
         "requestBody": {
           "required": true,
@@ -295,6 +295,7 @@
             "type": "object", "required": ["personal_account_id", "source"],
             "properties": {
               "personal_account_id": {"type": "string", "maxLength": 128},
+              "personal_member_id": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$"},
               "source": {"$ref": "#/components/schemas/AuthoredContributionSelection"}
             },
             "additionalProperties": false
@@ -305,18 +306,25 @@
             "description": "Destination-bound one-use code",
             "content": {"application/json": {"schema": {
               "type": "object", "required": ["code"],
-              "properties": {"code": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+              "properties": {
+                "code": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                "result_id": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Exact destination archive ID when personal_member_id is supplied."},
+                "body_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the selected body's UTF-8 bytes when personal_member_id is supplied."},
+                "title": {"type": "string", "description": "Selected Story title when personal_member_id is supplied for a Story."}
+              },
               "additionalProperties": false
             }}}
           },
-          "403": {"description": "Current admitted human session required"}
+          "403": {"description": "Current admitted human author required for a qualified selection"},
+          "404": {"description": "Qualified source is unavailable"},
+          "409": {"description": "Current source lacks exact author proof or another operation is in progress"}
         }
       }
     },
     "/api/v1/private-chat-histories/copy-authored": {
       "post": {
         "operationId": "copyAuthoredContribution",
-        "description": "Redeem an outlet-issued code as the current personal Account founder. The server copies the exact source Member's provably authored revision and exclusively referenced attachments with verified upload provenance for that Member. Attachments with missing or different upload provenance remain with the outlet.",
+        "description": "Redeem an outlet-issued code as the current personal Account founder. The server copies the exact source Member's provably authored revision and exclusively referenced attachments with verified upload provenance for that Member. Attachments with missing or different upload provenance remain with the outlet. For qualified grants, a changed revision fails before publication. A mismatched destination cannot consume the code.",
         "security": [{"memberBearer": []}],
         "requestBody": {
           "required": true,
@@ -333,7 +341,7 @@
           },
           "403": {"description": "Current authenticated source author and personal founder required"},
           "404": {"description": "Source revision is unavailable"},
-          "409": {"description": "The current source revision lacks exact original-author proof"}
+          "409": {"description": "The reviewed revision changed, lacks exact original-author proof, or another operation is in progress"}
         }
       }
     },
@@ -360,7 +368,7 @@
     "/api/v1/private-chat-histories/authorize-claim": {
       "post": {
         "operationId": "authorizeImportedPrivateConversationClaim",
-        "description": "Issue a five-minute one-use claim code under the outlet's current human session for the named destination Account and exact source conversation. Send the code only to the destination Account's Basstok claim endpoint.",
+        "description": "Issue a five-minute one-use claim code under the outlet's current human session for the named destination Account and exact source conversation. Supply the separately authenticated destination Member to bind the current source proof and receive the exact result Chat ID. Send the code only to the destination Account's Basstok claim endpoint.",
         "security": [{"memberBearer": []}],
         "requestBody": {
           "required": true,
@@ -369,6 +377,7 @@
             "required": ["personal_account_id", "source"],
             "properties": {
               "personal_account_id": {"type": "string", "maxLength": 128},
+              "personal_member_id": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$"},
               "source": {
                 "type": "object",
                 "required": ["import_id", "source_sha256", "conversation_id"],
@@ -388,11 +397,15 @@
             "description": "One-use claim code",
             "content": {"application/json": {"schema": {
               "type": "object", "required": ["code"],
-              "properties": {"code": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+              "properties": {
+                "code": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                "result_id": {"type": "string", "format": "uuid", "description": "Exact destination Chat ID when personal_member_id is supplied."}
+              },
               "additionalProperties": false
             }}}
           },
           "403": {"description": "Current source human admission required"},
+          "404": {"description": "Qualified source conversation unavailable"},
           "409": {"description": "Claim code issuance is in progress"}
         }
       }
@@ -400,7 +413,7 @@
     "/api/v1/private-chat-histories/claim": {
       "post": {
         "operationId": "claimImportedPrivateConversation",
-        "description": "Redeem one outlet-issued destination-bound code into the authenticated personal Account founder's private read-only history. Both sessions and exact source eligibility are rechecked. Use a fresh code to retry a lost response. The server-readable historical archive is distinct from live end-to-end encrypted transport.",
+        "description": "Redeem one outlet-issued destination-bound code into the authenticated personal Account founder's private read-only history. Both sessions and exact source eligibility are rechecked. After an uncertain response with a qualified grant, read its exact result Chat as the same personal owner before retrying. A new attempt requires deliberate confirmation and a fresh code. The server-readable historical archive is distinct from live end-to-end encrypted transport.",
         "security": [{"memberBearer": []}],
         "requestBody": {
           "required": true,
@@ -2804,6 +2817,116 @@
         }
       }
     },
+    "/api/v1/xmpp/rooms": {
+      "get": {
+        "operationId": "listXmppRooms",
+        "description": "Read one private page of joined and pending encrypted rooms for the current admitted human on their canonical HTTPS origin. A pending row exposes only its own invitation. An account without active encrypted group admission can still read its previously authorized room placements. A page can be empty even when a continuation remains. Responses are no-store.",
+        "security": [{"memberBearer": []}, {"memberSessionCookie": [], "browserPresenceCookie": []}],
+        "parameters": [{"name": "cursor", "in": "query", "schema": {"$ref": "#/components/schemas/XmppRoomCursor"}}],
+        "responses": {
+          "200": {"description": "One private encrypted room page.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRoomPage"}}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "createXmppRoom",
+        "description": "Create a private encrypted room for the admitted founder of a hosted chat account with the encrypted_rooms capability. An exact Idempotency-Key retries the same room while the capability is active. Response is no-store.",
+        "security": [{"memberBearer": []}, {"memberSessionCookie": [], "browserPresenceCookie": []}],
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "required": ["title"], "additionalProperties": false,
+          "properties": {"title": {"type": "string", "minLength": 1, "maxLength": 256}}
+        }}}},
+        "responses": {
+          "201": {"$ref": "#/components/responses/XmppRoomCreated"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/rooms/{roomAccount}/{roomId}": {
+      "parameters": [
+        {"$ref": "#/components/parameters/XmppRoomAccount"},
+        {"$ref": "#/components/parameters/XmppRoomId"}
+      ],
+      "get": {
+        "operationId": "readXmppRoom",
+        "description": "Read a specific encrypted room on your own signed-in account origin. Current members can see members, their exact current hosted JIDs, and the XMPP room address. Pending invitees receive their own exact invitation, an empty member list, and revision zero. Response is no-store.",
+        "security": [{"memberBearer": []}, {"memberSessionCookie": [], "browserPresenceCookie": []}],
+        "responses": {
+          "200": {"$ref": "#/components/responses/XmppRoomSelected"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/rooms/{roomAccount}/{roomId}/invite": {
+      "parameters": [
+        {"$ref": "#/components/parameters/XmppRoomAccount"},
+        {"$ref": "#/components/parameters/XmppRoomId"}
+      ],
+      "post": {
+        "operationId": "inviteXmppRoomMember",
+        "description": "The room founder invites one admitted hosted person by exact bare JID or qualified Member identity. Both accounts require the encrypted_rooms capability. The invitation includes an HTTPS link on the invitee's sign-in origin. Joining requires an explicit action from that person. Response is no-store.",
+        "security": [{"memberBearer": []}, {"memberSessionCookie": [], "browserPresenceCookie": []}],
+        "requestBody": {"$ref": "#/components/requestBodies/XmppRoomPeer"},
+        "responses": {
+          "200": {"$ref": "#/components/responses/XmppRoomSelected"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/rooms/{roomAccount}/{roomId}/accept": {
+      "parameters": [
+        {"$ref": "#/components/parameters/XmppRoomAccount"},
+        {"$ref": "#/components/parameters/XmppRoomId"}
+      ],
+      "post": {
+        "operationId": "acceptXmppRoomInvitation",
+        "description": "The invited person accepts the current exact invitation on their own signed-in account origin. Both accounts require the encrypted_rooms capability. Response is no-store.",
+        "security": [{"memberBearer": []}, {"memberSessionCookie": [], "browserPresenceCookie": []}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "required": ["invitation_id"], "additionalProperties": false,
+          "properties": {"invitation_id": {"type": "string", "format": "uuid"}}
+        }}}},
+        "responses": {
+          "200": {"$ref": "#/components/responses/XmppRoomSelected"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/rooms/{roomAccount}/{roomId}/remove": {
+      "parameters": [
+        {"$ref": "#/components/parameters/XmppRoomAccount"},
+        {"$ref": "#/components/parameters/XmppRoomId"}
+      ],
+      "post": {
+        "operationId": "removeXmppRoomMember",
+        "description": "The room founder removes one hosted person by exact bare JID or qualified Member identity, or withdraws the pending invitation. The updated selection is immediately authoritative. Response is no-store.",
+        "security": [{"memberBearer": []}, {"memberSessionCookie": [], "browserPresenceCookie": []}],
+        "requestBody": {"$ref": "#/components/requestBodies/XmppRoomPeer"},
+        "responses": {
+          "200": {"$ref": "#/components/responses/XmppRoomSelected"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/xmpp/rooms/{roomAccount}/{roomId}/sent": {
+      "parameters": [
+        {"$ref": "#/components/parameters/XmppRoomAccount"},
+        {"$ref": "#/components/parameters/XmppRoomId"}
+      ],
+      "get": {
+        "operationId": "readXmppRoomSent",
+        "description": "Read the current human sender's own visible receipt for one exact room origin. The same room write fence orders this lookup against a publishing append. Compare the original membership revision, optional asserted device set digest and exact encrypted envelope before confirming a send. This receipt conveys no delivery or read status for others. Responses are no-store.",
+        "security": [{"memberBearer": []}, {"memberSessionCookie": [], "browserPresenceCookie": []}],
+        "parameters": [{"name": "origin_id", "in": "query", "required": true, "schema": {"$ref": "#/components/schemas/XmppOriginId"}}],
+        "responses": {
+          "200": {"description": "Matching committed sender-owned ciphertext.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRoomSent"}}}},
+          "403": {"description": "Current room send receipt authority is unavailable (xmpp_room_scope_closed).", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorEnvelope"}}}},
+          "404": {"description": "For a valid authorized room, xmpp_room_origin_absent proves no receipt was selected at the read boundary.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorEnvelope"}}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v1/xmpp/recovery": {
       "get": {
         "operationId": "readXmppRecovery",
@@ -3397,11 +3520,11 @@
       "get": {
         "operationId": "getAccountFaxSenders",
         "tags": ["Account"],
-        "summary": "Read shared fax sending numbers",
-        "description": "Verified-phone human Account creator only. These shared outgoing fax numbers are independent of an assigned calling number and do not assign incoming fax to this Account. No purchase or provider changes. No query parameters.",
+        "summary": "Read configured fax sending numbers",
+        "description": "Verified-phone human Account creator only. Returns the configured assigned fax sending number when eligible, or shared fax numbers where no assigned fax route applies. Use the separate sending availability resource before submitting a fax. No query parameters.",
         "security": [{"memberBearer": []}],
         "responses": {
-          "200": {"description": "Shared fax sending numbers.", "content": {"application/json": {"schema": {
+          "200": {"description": "Configured fax sending numbers.", "content": {"application/json": {"schema": {
             "type": "array", "maxItems": 8, "uniqueItems": true, "items": {"type": "string", "pattern": "^\\+[1-9][0-9]{1,14}$"}
           }}}},
           "default": {"$ref": "#/components/responses/Error"}
@@ -17308,7 +17431,7 @@
           "Phone"
         ],
         "summary": "Send using managed faxes",
-        "description": "Requires the verified-phone human Account creator and existing service, retail allowance and independent supplier bounds. Managed texts and fax require fresh Production Monthly proof and a funded allowance. A durable unconfirmed receipt precedes the bounded external attempt. Only explicit SIP 486/600 busy before answer, connection or media permits redial: at most three dials, five seconds apart, within the same operation, document, funding hold and original 21-minute deadline, with current authorization checked before each dial. A missing response is not permission to resend. A delegated application may send only on an explicitly owner-consented customer connection with fax:send; it cannot read private history or documents.",
+        "description": "Requires the verified-phone human Account creator, fresh Production Monthly proof, a funded allowance and independent supplier bounds. Include the current assigned_number from sending availability when using your assigned number. The server verifies that number and its current provider authorization before dialing. A durable unconfirmed receipt precedes the bounded external attempt. Only explicit SIP 486/600 busy before answer, connection or media permits redial: at most three dials, five seconds apart, within the same operation, document, funding hold and original 21-minute deadline, with current authorization checked before each dial. Use the original request lookup after an uncertain response.",
         "security": [
           {
             "memberBearer": []
@@ -17598,7 +17721,7 @@
           "Phone"
         ],
         "summary": "Check the selected fax sending identity",
-        "description": "Managed sending requires the current human owner. Shared-number replies may appear in that owner's private fax history when the sending and calling numbers identify one recipient; missing or ambiguous matches are rejected. This does not assign a dedicated receiving number or authenticate the external sender. Availability does not change funding or provider configuration.",
+        "description": "Managed sending requires the current human owner. When the assigned number may send, assigned_number names the sole sender. Shared-number replies may appear in the owner's private fax history when the sending and calling numbers identify one recipient; missing or ambiguous matches are rejected. Assigned-number receiving has independent readiness.",
         "security": [
           {
             "memberBearer": []
@@ -18491,6 +18614,10 @@
       }
     },
     "parameters": {
+      "XmppRoomAccount": {"in": "path", "name": "roomAccount", "required": true,
+        "schema": {"type": "string", "pattern": "^[a-z0-9-]{1,128}$"}},
+      "XmppRoomId": {"in": "path", "name": "roomId", "required": true,
+        "schema": {"type": "string", "format": "uuid"}},
       "AndroidPasskeySigner": {
         "name": "X-Basstok-Android-Signing-Sha256", "in": "header", "required": false,
         "schema": {"type": "string", "pattern": "^[0-9A-F]{64}$"},
@@ -18941,6 +19068,14 @@
       }
     },
     "responses": {
+      "XmppRoomCreated": {
+        "description": "Private encrypted room created.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRoom"}}}
+      },
+      "XmppRoomSelected": {
+        "description": "Current authorized room selection.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/XmppRoom"}}}
+      },
       "Error": {
         "description": "Stable API error envelope. HTTP status and error.code remain distinguishable; retryable states whether the same request may succeed later.",
         "content": {
@@ -18953,6 +19088,11 @@
       }
     },
     "requestBodies": {
+      "XmppRoomPeer": {"required": true, "content": {"application/json": {"schema": {
+        "type": "object", "additionalProperties": false,
+        "oneOf": [{"required": ["jid"]}, {"required": ["member"]}],
+        "properties": {"jid": {"$ref": "#/components/schemas/XmppBareJid"}, "member": {"$ref": "#/components/schemas/MemberIdentity"}}
+      }}}},
       "PublishingApplicationApproval": {
         "required": true,
         "content": {"application/json": {"schema": {
@@ -19226,6 +19366,75 @@
           }
         }
       },
+      "XmppRoom": {
+        "type": "object",
+        "required": ["id", "room_account_id", "title", "founder", "membership_revision", "members", "invited", "join_url"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "room_account_id": {"type": "string", "pattern": "^[a-z0-9-]{1,128}$"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 256},
+          "founder": {"$ref": "#/components/schemas/MemberIdentity"},
+          "membership_revision": {"$ref": "#/components/schemas/XmppRecoveryCoordinate"},
+          "members": {"type": "array", "maxItems": 32, "items": {"$ref": "#/components/schemas/MemberIdentity"}},
+          "invited": {"type": "boolean"},
+          "jid": {"type": "string", "pattern": "^(room-[a-z0-9-]{1,128}\\.[a-f0-9-]{36}|[a-z0-9][a-z0-9-]{3,62}[a-z0-9])@[a-z0-9.-]+$"},
+          "join_url": {"type": "string", "format": "uri"},
+          "invitation_id": {"type": "string", "format": "uuid"},
+          "member_jids": {"type": "array", "maxItems": 32, "items": {
+            "type": "object", "required": ["member", "jid"], "additionalProperties": false,
+            "properties": {
+              "member": {"$ref": "#/components/schemas/MemberIdentity"},
+              "jid": {"$ref": "#/components/schemas/XmppBareJid"}
+            }
+          }},
+          "invitations": {"type": "array", "maxItems": 31, "items": {
+            "type": "object", "required": ["member", "invitation_id", "join_url"], "additionalProperties": false,
+            "properties": {
+              "member": {"$ref": "#/components/schemas/MemberIdentity"},
+              "invitation_id": {"type": "string", "format": "uuid"},
+              "join_url": {"type": "string", "format": "uri"}
+            }
+          }}
+        }
+      },
+      "XmppRoomCursor": {"type": "string", "maxLength": 512, "pattern": "^[A-Za-z0-9_-]+$"},
+      "XmppRoomPage": {
+        "type": "object", "required": ["items"], "additionalProperties": false,
+        "properties": {
+          "items": {"type": "array", "maxItems": 16, "items": {"$ref": "#/components/schemas/XmppRoom"}},
+          "next_cursor": {"$ref": "#/components/schemas/XmppRoomCursor"}
+        }
+      },
+      "XmppRoomSent": {
+        "type": "object",
+        "required": ["origin_id", "archive_id", "membership_revision", "recorded_at_ms", "content"],
+        "additionalProperties": false,
+        "properties": {
+          "origin_id": {"$ref": "#/components/schemas/XmppOriginId"},
+          "archive_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "membership_revision": {"$ref": "#/components/schemas/XmppRecoveryCoordinate"},
+          "recorded_at_ms": {"$ref": "#/components/schemas/XmppRecoveryCoordinate"},
+          "devices_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Original device set assertion on this committed native stanza, when supplied."},
+          "content": {
+            "type": "object", "required": ["sender_device", "initialization_vector", "keys", "ciphertext"],
+            "additionalProperties": false,
+            "properties": {
+              "sender_device": {"$ref": "#/components/schemas/XmppDeviceId"},
+              "initialization_vector": {"type": "string", "contentEncoding": "base64", "minLength": 16, "maxLength": 24},
+              "keys": {"type": "array", "minItems": 1, "maxItems": 256, "description": "Encrypted keys in their original stanza order.", "items": {
+                "type": "object", "required": ["device", "prekey", "ciphertext"], "additionalProperties": false,
+                "properties": {
+                  "device": {"$ref": "#/components/schemas/XmppDeviceId"},
+                  "prekey": {"type": "boolean"},
+                  "ciphertext": {"type": "string", "contentEncoding": "base64", "minLength": 4, "maxLength": 2732}
+                }
+              }},
+              "ciphertext": {"type": "string", "contentEncoding": "base64", "minLength": 4, "maxLength": 87384}
+            }
+          }
+        }
+      },
       "XmppBareJid": {"type": "string", "minLength": 66, "maxLength": 318, "pattern": "^[a-f0-9]{64}@[a-z0-9.-]+$"},
       "XmppProfile": {
         "type": "object",
@@ -19241,7 +19450,8 @@
           "archive_inbox": {"type": "boolean", "default": false},
           "guarded_device_enrollment": {"type": "boolean", "default": false},
           "bound_device_credentials": {"type": "boolean", "default": false},
-          "readable_history_recovery": {"type": "boolean", "default": false}
+          "readable_history_recovery": {"type": "boolean", "default": false},
+          "encrypted_rooms": {"type": "boolean", "default": false, "description": "The current personal Account is selected for private encrypted group creation, joining and sending through Basstok and standard XMPP, with the associated legacy group write cutoff."}
         }
       },
       "XmppCredentialId": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
@@ -36720,6 +36930,11 @@
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           },
+          "assigned_number": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{1,14}$",
+            "description": "The current assigned fax sending number returned by managed sending availability."
+          },
           "recipient": {
             "type": "string",
             "minLength": 1,
@@ -36736,7 +36951,8 @@
             "description": "At most 16777216 decoded raster bytes; client renders the document explicitly."
           }
         },
-        "description": "For a customer line include its exact current connection_id; managed service omits it. Never falls back between services."
+        "not": {"required": ["connection_id", "assigned_number"]},
+        "description": "Include connection_id for a customer line or assigned_number for the current assigned fax sender. Omit both for the shared managed sender."
       },
       "PrivatePhoneFaxSending": {
         "type": "object",
@@ -36756,6 +36972,11 @@
               "type": "string",
               "pattern": "^\\+[1-9][0-9]{1,14}$"
             }
+          },
+          "assigned_number": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{1,14}$",
+            "description": "When present, the only member of sender_numbers."
           },
           "sender_address": {
             "type": "string",

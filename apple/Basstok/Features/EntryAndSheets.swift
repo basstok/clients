@@ -2142,6 +2142,18 @@ struct AccountView: View {
                         SettingsLabel(title: localized("Contacts"), symbol: "person.crop.circle", color: .gray)
                     }.accessibilityIdentifier("contacts-list-all")
                 }
+                if state.canUsePersonalCustody {
+                    NavigationLink(value: AccountNavigationDestination.settings(.importedConversations)) {
+                        SettingsLabel(title: localized("Imported conversations"), symbol: "clock.arrow.circlepath", color: .blue)
+                    }
+                    .accessibilityIdentifier("account-imported-conversations")
+                    if !state.isCommunityContext {
+                        NavigationLink(value: AccountNavigationDestination.settings(.savedContributions)) {
+                            SettingsLabel(title: localized("Saved contributions"), symbol: "doc.on.doc", color: .indigo)
+                        }
+                        .accessibilityIdentifier("account-saved-contributions")
+                    }
+                }
                 if state.isAuthenticated {
                     NavigationLink(value: AccountNavigationDestination.settings(.privacy)) {
                         SettingsLabel(title: localized("Privacy"), symbol: "hand.raised.fill", color: .purple)
@@ -2250,6 +2262,12 @@ struct AccountSettingsDestinationView: View {
             AccountAboutView()
         case .pendingRecordings:
             PendingCallRecordingsView().id(state.sessionAuthorizationContextID)
+        case .importedConversations:
+            ImportedCustodyConversations(fence: state.presentationPublicationFence())
+                .id(state.sessionAuthorizationContextID)
+        case .savedContributions:
+            SavedCustodyContributions(fence: state.presentationPublicationFence())
+                .id(state.sessionAuthorizationContextID)
         case .addBasstok:
             CommunitySearchView()
         case .addXenForo:
@@ -2581,6 +2599,16 @@ struct ChannelDetailsView: View {
                                 dismiss()
                             }
                             .accessibilityIdentifier("community-messages")
+                        }
+                        if state.canUsePersonalCustody {
+                            NavigationLink {
+                                ImportedCustodyConversations(fence: state.presentationPublicationFence())
+                                    .id(state.sessionAuthorizationContextID)
+                            } label: {
+                                SettingsLabel(title: localized("Imported conversations"),
+                                              symbol: "clock.arrow.circlepath", color: .blue)
+                            }
+                            .accessibilityIdentifier("account-imported-conversations")
                         }
                     }
                 } else {

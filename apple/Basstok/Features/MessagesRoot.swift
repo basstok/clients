@@ -59,6 +59,8 @@ struct MessagesRootList: View {
     let open: (ChatDestination) -> Void
     var openPrivate: ((PrivateMessagingInboxRow) -> Void)? = nil
     var selectedPrivate: String? = nil
+    var openGroup: ((PrivateMessagesGroupDestination) -> Void)? = nil
+    var selectedGroup: PrivateMessagingRoomLocator? = nil
     var selectedChat: ChatLocator?
     var inboxDefaultChanged: ((ChatLocator?) -> Void)? = nil
     var openFolder: ((MessagesFolder) -> Void)?
@@ -116,6 +118,11 @@ struct MessagesRootList: View {
         if search.isEmpty { return privateInbox.rows }
         return privateInbox.rows.filter { $0.peer.displayName?.localizedCaseInsensitiveContains(search) == true }
     }
+    private var privateRooms: [PrivateMessagingRoom] {
+        guard openGroup != nil && privateInbox.roomsSupported else { return [] }
+        if search.isEmpty { return privateInbox.rooms }
+        return privateInbox.rooms.filter { $0.title.localizedCaseInsensitiveContains(search) }
+    }
     private var privateInboxActive: Bool {
         // The sheet keeps its Inbox mounted. Its encrypted read resumes when
         // the person returns, after any work in that New Message conversation.
@@ -126,7 +133,8 @@ struct MessagesRootList: View {
     }
     private var hasPrivateInboxContent: Bool {
         guard showsPrivateInbox else { return false }
-        if !privateRows.isEmpty || privateInbox.next != nil || privateInbox.listFailed { return true }
+        if !privateRows.isEmpty || privateInbox.next != nil || privateInbox.listFailed ||
+            !privateRooms.isEmpty || privateInbox.roomNext != nil || privateInbox.roomFailed { return true }
         switch privateInbox.setup {
         case .existing, .failed, .credentialUnconfirmed: return true
         default: return false
@@ -696,6 +704,29 @@ struct MessagesRootList: View {
         if search.isEmpty && privateInbox.next != nil {
             Button(localized("Load more conversations")) { Task { await privateInbox.load(state, more: true) } }
                 .disabled(privateInbox.busy)
+        }
+        ForEach(privateRooms) { room in
+            Button {
+                guard showsPrivateInbox, privateInbox.rooms.contains(room) else { return }
+                openGroup?(.init(room: room))
+            } label: {
+                ConversationRowLayout(title: room.title, date: nil, showsDisclosure: selectedGroup == nil,
+                    selected: selectedGroup == room.id, attribution: nil) {
+                    MemberAvatar(name: room.title, size: AvatarLayout.listSize)
+                } preview: {
+                    Text(localized(room.invited ? "Group invitation" : "End-to-end encrypted"))
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("private-messages-group-" + room.id.roomID)
+        }
+        if search.isEmpty && privateInbox.roomNext != nil {
+            Button(localized("Load more groups")) { Task { await privateInbox.loadRooms(state, more: true) } }
+                .disabled(privateInbox.roomBusy)
+        }
+        if search.isEmpty && privateInbox.roomFailed {
+            Button(localized("Refresh encrypted conversations")) { Task { await privateInbox.loadRooms(state) } }
+                .disabled(privateInbox.roomBusy)
         }
         if search.isEmpty { encryptedInboxStatus }
     }

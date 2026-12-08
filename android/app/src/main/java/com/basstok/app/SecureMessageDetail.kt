@@ -378,6 +378,6 @@ private fun EncryptedMessageLine(line: XmppChatLine) {
         ) {
             Text(line.text ?: stringResource(R.string.secure_chat_cannot_read), Modifier.padding(12.dp))
         }
-        Text(secureMessageDate(line), style = MaterialTheme.typography.labelSmall)
+        Text(relative(line.at.toString()), style = MaterialTheme.typography.labelSmall)
     }
 }

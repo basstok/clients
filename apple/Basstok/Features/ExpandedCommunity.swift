@@ -116,6 +116,7 @@ struct ExpandedHomeView: View {
 struct ExpandedMessagesView: View {
     @Binding var selection: ChatDestination?
     @Binding var privateSelection: PrivateMessagingInboxRow?
+    @Binding var groupSelection: PrivateMessagesGroupDestination?
     @Binding var path: NavigationPath
     @Environment(AppState.self) private var state
     let newMessage: () -> Void
@@ -131,12 +132,16 @@ struct ExpandedMessagesView: View {
                 ChatList(
                     selection: $selection,
                     newMessage: newMessage,
-                    open: { privateSelection = nil; selection = $0 },
-                    openPrivate: { selection = nil; privateSelection = $0 },
+                    open: { privateSelection = nil; groupSelection = nil; selection = $0 },
+                    openPrivate: { selection = nil; groupSelection = nil; privateSelection = $0 },
                     selectedPrivate: privateSelection?.id,
+                    openGroup: { selection = nil; privateSelection = nil; groupSelection = $0 },
+                    selectedGroup: groupSelection?.id,
                     inboxDefaultChanged: { first in
                         firstInboxChat = first
-                        if privateSelection == nil && (selection == nil || selectionUnavailable) { selectFirstChat() }
+                        if privateSelection == nil && groupSelection == nil && (selection == nil || selectionUnavailable) {
+                            selectFirstChat()
+                        }
                     },
                     openWebsite: { path.append($0) }
                 )
@@ -146,7 +151,11 @@ struct ExpandedMessagesView: View {
                 .navigationDestination(for: WebsiteNotificationRoute.self) { WebsiteNotificationDestination(route: $0) }
             }
         } detail: {
-            if let privateSelection, state.isAuthenticated {
+            if let groupSelection, state.isAuthenticated {
+                PrivateMessagesGroupDetail(destination: groupSelection,
+                    text: state.personalPresentation.privateDraft(for: groupSelection.id, in: state), tabBar: .automatic)
+                    .id(groupSelection.id)
+            } else if let privateSelection, state.isAuthenticated {
                 PrivateMessagesDetail(row: privateSelection,
                     text: state.personalPresentation.privateDraft(for: privateSelection, in: state), tabBar: .automatic)
                     .id(privateSelection.id)
@@ -167,7 +176,9 @@ struct ExpandedMessagesView: View {
         .onChange(of: selectionUnavailable) {
             if selectionUnavailable { selectFirstChat() }
         }
-        .onChange(of: selection) { if selection != nil { privateSelection = nil } }
+        .onChange(of: selection) {
+            if selection != nil { privateSelection = nil; groupSelection = nil }
+        }
     }
 
     private func selectFirstChat() {

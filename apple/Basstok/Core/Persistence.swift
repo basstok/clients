@@ -413,6 +413,30 @@ actor SessionVault {
         try saveValue(token, account: account(for: connection))
     }
 
+    func saveBackgroundSession(
+        _ token: String, for destination: AccountConnection, replacing expected: String?,
+        from source: AccountConnection, identifiedBy sourceToken: String, context: APIAuthorizationContext
+    ) throws -> Bool {
+        guard destination.baseURL != source.baseURL, destination.accountID != source.accountID,
+              candidateInstallations[account(for: destination)] == nil,
+              invalidatedCandidateGeneration.map({ $0 < context.generation }) ?? true,
+              try self.token(for: source) == sourceToken, try self.token(for: destination) == expected else {
+            return false
+        }
+        try save(token, for: destination)
+        return true
+    }
+
+    func restoreBackgroundSession(_ expected: String?, replacing candidate: String, for destination: AccountConnection) throws {
+        let key = account(for: destination)
+        guard candidateInstallations[key] == nil, try storedValue(account: key) == candidate else { return }
+        if let expected {
+            try save(expected, for: destination)
+        } else {
+            _ = try removeToken(ifMatching: candidate, account: key)
+        }
+    }
+
     private func saveValue(_ token: String, account: String) throws {
         let deleteQuery = try AppPrivateKeychainScope.current.query(service: service, account: account)
         let updated = SecItemUpdate(deleteQuery as CFDictionary, [kSecValueData as String: Data(token.utf8)] as CFDictionary)

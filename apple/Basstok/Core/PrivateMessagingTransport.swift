@@ -239,6 +239,7 @@ actor PrivateMessagingStream {
     private let transport: PrivateMessagingTLS
     private let profile: PrivateMessagingProfile
     private var buffer = Data()
+    private(set) var boundAddress = ""
 
     private init(transport: PrivateMessagingTLS, profile: PrivateMessagingProfile) {
         self.transport = transport
@@ -379,5 +380,6 @@ actor PrivateMessagingStream {
               reply.attributes["id"] == id, reply.attributes["from"] == profile.host,
               address.count == 2, address[0] == Substring(profile.jid), !address[1].isEmpty
         else { throw PrivateMessagingTransportError.invalidExchange }
+        boundAddress = bound
     }
 }

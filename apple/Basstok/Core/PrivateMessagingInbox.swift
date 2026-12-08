@@ -26,6 +26,12 @@ final class PrivateMessagingInbox {
     private(set) var busy = false
     private(set) var listFailed = false
     private(set) var discardedNewer = false
+    private(set) var rooms: [PrivateMessagingRoom] = []
+    private(set) var roomNext: String?
+    private(set) var roomFailed = false
+    private(set) var roomBusy = false
+    private(set) var roomsSupported = false
+    private var roomGeneration = UUID()
     private(set) var recoverySupported = false
     private(set) var recoveryOffer: PrivateMessagingRecovery.Head?
 
@@ -34,9 +40,17 @@ final class PrivateMessagingInbox {
             !state.phoneVerificationRequired && !state.isCommunityContext && state.selectedTab == .messages
     }
 
+    func permitsRooms(in state: AppState) -> Bool {
+        roomsSupported && scope?.matchesAccountRead(state.personalPresentationScope) == true &&
+            state.isAuthenticated && !state.isCommunityContext && !state.accountPresentationUnavailable &&
+            !state.phoneVerificationRequired
+    }
+
     func suspend() {
         generation = UUID()
+        roomGeneration = UUID()
         busy = false
+        roomBusy = false
         recoveryTask?.cancel()
         recoveryTask = nil
     }
@@ -52,6 +66,10 @@ final class PrivateMessagingInbox {
         busy = false
         listFailed = false
         discardedNewer = false
+        rooms = []
+        roomNext = nil
+        roomFailed = false
+        roomsSupported = false
         recoverySupported = false
         recoveryOffer = nil
     }
@@ -161,6 +179,12 @@ final class PrivateMessagingInbox {
             guard current() else { return }
             listFailed = false
             recoverySupported = result?.recoverySupported == true
+            roomsSupported = result?.roomsSupported == true
+            if !roomsSupported {
+                rooms = []
+                roomNext = nil
+                roomFailed = false
+            }
             if !recoverySupported { recoveryOffer = nil }
             guard let page = result?.page else {
                 rows = []
@@ -191,8 +215,42 @@ final class PrivateMessagingInbox {
                 let offer = try? await state.privateMessagingRecoveryOffer()
                 if current() { recoveryOffer = offer }
             }
+            if !more, roomsSupported, current() { await loadRooms(state) }
         } catch {
             if current() { listFailed = true }
+        }
+    }
+
+    func loadRooms(_ state: AppState, more: Bool = false) async {
+        guard isCurrent(in: state), roomsSupported, !roomBusy, !more || roomNext != nil else { return }
+        let request = UUID()
+        roomGeneration = request
+        let fence = state.presentationPublicationFence()
+        roomBusy = true
+        defer { if roomGeneration == request { roomBusy = false } }
+        let cursor = more ? roomNext : nil
+        func current() -> Bool {
+            roomGeneration == request && isCurrent(in: state) && state.canPublishPresentation(fence) && !Task.isCancelled
+        }
+        do {
+            let page = try await state.privateMessagesRooms(cursor: cursor)
+            guard current() else { return }
+            var present = more ? rooms : []
+            for room in page?.items ?? [] {
+                if let index = present.firstIndex(where: { $0.id == room.id }) { present[index] = room }
+                else { present.append(room) }
+            }
+            if present.count > Self.windowSize { present.removeFirst(present.count - Self.windowSize) }
+            rooms = present
+            roomNext = page?.nextCursor
+            roomFailed = false
+        } catch {
+            guard current() else { return }
+            if let failure = error as? BasstokAPIError, failure.status == 401 || failure.status == 403 {
+                rooms = []
+                roomNext = nil
+            }
+            roomFailed = true
         }
     }
 

@@ -285,6 +285,7 @@ struct ContentDetailView: View {
     @State private var commentPosition = ScrollPosition(idType: String.self)
     @State private var navigationAppeared = false
     @State private var reportOpening: SafetyReportOpening?
+    @State private var custodyOpening: PersonalCustodyOpening?
 
     private var resource: StoryDestination { destination.contentResource }
     private var detail: StoryDetailData? { state.contentDetails[resource]?.data }
@@ -313,6 +314,12 @@ struct ContentDetailView: View {
                     publishedEdit = .init(resource: .content(resource, content),
                         fence: state.presentationPublicationFence())
                 }.accessibilityIdentifier("edit-content")
+            }
+            if canCopy(content.authorship), !state.pendingMutationIDs.contains(resource.contentID),
+               !state.failedMutationIDs.contains(resource.contentID) {
+                Button(localized("Keep a personal copy"), systemImage: "doc.on.doc") {
+                    openPersonalCopy()
+                }.accessibilityIdentifier("keep-personal-copy-story")
             }
             if canModerate {
                 Section(localized("Moderation")) {
@@ -482,6 +489,11 @@ struct ContentDetailView: View {
                                         !state.failedMutationIDs.contains(comment.id) ? {
                                         publishedEdit = .init(resource: .comment(resource, comment),
                                             fence: state.presentationPublicationFence())
+                                    } : nil,
+                                    onKeepCopy: canCopy(comment.authorship) &&
+                                        !state.pendingMutationIDs.contains(comment.id) &&
+                                        !state.failedMutationIDs.contains(comment.id) ? {
+                                        openPersonalCopy(replyID: comment.id)
                                     } : nil
                                 )
                                 Divider().padding(.leading, 16 + CGFloat(min(item.depth, 3)) * 16)
@@ -583,11 +595,27 @@ struct ContentDetailView: View {
         .sheet(item: $publishedEdit) { target in
             PublishedTextEditor(target: target).noticeAlert(state)
         }
+        .sheet(item: $custodyOpening) { opening in
+            NavigationStack {
+                PersonalCustodyReviewView(opening: opening, showsDone: true)
+            }
+            .presentationDetents([.large])
+        }
     }
 
     private func canEdit(_ authorship: Authorship) -> Bool {
         resource.readContext.isMembership && state.isAuthenticated && (canModerate ||
             (authorship.memberID != nil && authorship.memberID == state.member?.id))
+    }
+
+    private func canCopy(_ authorship: Authorship) -> Bool {
+        resource.readContext.isMembership && state.canUsePersonalCustody &&
+            authorship.memberID != nil && authorship.memberID == state.currentMemberIdentity?.memberID
+    }
+
+    private func openPersonalCopy(replyID: String? = nil) {
+        custodyOpening = .init(selection: .contribution(.init(storyID: resource.contentID, replyID: replyID)),
+                              fence: state.presentationPublicationFence())
     }
 
     private var shareURL: URL? {
@@ -774,6 +802,7 @@ private struct CommentRow: View {
     let showsReplyAction: Bool
     let onReply: () -> Void
     var onEdit: (() -> Void)? = nil
+    var onKeepCopy: (() -> Void)? = nil
 
     var body: some View {
         CommunityCommentRow(name: state.displayName(for: comment.authorship),
@@ -845,6 +874,10 @@ private struct CommentRow: View {
             if let onEdit {
                 Button("Edit", systemImage: "pencil", action: onEdit)
                     .accessibilityIdentifier("edit-comment-\(comment.id)")
+            }
+            if let onKeepCopy {
+                Button(localized("Keep a personal copy"), systemImage: "doc.on.doc", action: onKeepCopy)
+                    .accessibilityIdentifier("keep-personal-copy-reply-\(comment.id)")
             }
             if canModerate {
                 Section(localized("Moderation")) {

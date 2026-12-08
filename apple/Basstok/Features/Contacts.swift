@@ -248,6 +248,7 @@ enum AccountNavigationDestination: Hashable {
         case profile, privacy, about, pendingRecordings
         case mailboxProvider(MailboxImportView.Entry)
         case addBasstok, addXenForo
+        case importedConversations, savedContributions
     }
     case directory(ContactsList)
     case lists

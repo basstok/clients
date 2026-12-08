@@ -3,30 +3,72 @@ import UIKit
 
 
 struct NewMessageRecipientEntry: Equatable {
-    private(set) var members: [Participant] = []
+    struct Hosted: Equatable {
+        let contact: PersonalContactTarget
+        let member: MemberIdentity
+        let displayName: String
+    }
+
+    enum Token: Equatable {
+        case member(Participant)
+        case hosted(Hosted)
+
+        var displayName: String {
+            switch self {
+            case .member(let person): person.displayName
+            case .hosted(let person): person.displayName
+            }
+        }
+
+        var isHosted: Bool {
+            if case .hosted = self { true } else { false }
+        }
+
+        func matches(_ other: Self) -> Bool {
+            switch (self, other) {
+            case let (.member(first), .member(second)): first.id == second.id
+            case let (.hosted(first), .hosted(second)): first.member == second.member
+            default: false
+            }
+        }
+    }
+
+    private(set) var tokens: [Token] = []
     var input = BoundedMemberSearchInput("")
 
+    var members: [Participant] { tokens.compactMap { if case .member(let person) = $0 { person } else { nil } } }
+    var hosted: [Hosted] { tokens.compactMap { if case .hosted(let person) = $0 { person } else { nil } } }
     var participantIDs: [String] { members.map(\.id) }
     var hasExternalInput: Bool {
         newMessageEmailAddress(input.text) != nil || pickedPhoneNumber(input.text) != nil
     }
-    var canContinue: Bool { !members.isEmpty && input.text.isEmpty }
+    var canContinue: Bool { !tokens.isEmpty && input.text.isEmpty }
 
-    mutating func select(_ member: Participant) {
-        if !members.contains(where: { $0.id == member.id }) {
-            guard canSelectNewMessageParticipant(selectedCount: members.count) else { return }
-            members.append(member)
+    mutating func select(_ member: Participant) { select(.member(member)) }
+    mutating func selectHosted(_ person: Hosted) { select(.hosted(person)) }
+
+    private mutating func select(_ token: Token) {
+        guard tokens.first.map({ $0.isHosted == token.isHosted }) ?? true else { return }
+        if !tokens.contains(where: { $0.matches(token) }) {
+            guard canSelectNewMessageParticipant(selectedCount: tokens.count) else { return }
+            tokens.append(token)
         }
         input = BoundedMemberSearchInput("")
     }
 
     mutating func updateTokens(_ candidates: [Participant]) {
-        var members: [Participant] = []
+        updateRecipientTokens(candidates.map(Token.member))
+    }
+
+    mutating func updateRecipientTokens(_ candidates: [Token]) {
+        var selected: [Token] = []
         for candidate in candidates {
-            guard canSelectNewMessageParticipant(selectedCount: members.count) else { break }
-            if !members.contains(where: { $0.id == candidate.id }) { members.append(candidate) }
+            guard canSelectNewMessageParticipant(selectedCount: selected.count) else { break }
+            if !selected.contains(where: { $0.matches(candidate) }) { selected.append(candidate) }
         }
-        self.members = members
+        guard let first = selected.first else { tokens = []; return }
+        guard selected.allSatisfy({ $0.isHosted == first.isHosted }) else { return }
+        tokens = selected
     }
 
     mutating func reset() { self = Self() }
@@ -76,17 +118,16 @@ struct RecipientField: UIViewRepresentable {
         coordinator.updating = true
         defer { coordinator.updating = false }
         field.isEnabled = context.environment.isEnabled
-        let members = field.tokens.compactMap { $0.representedObject as? Participant }
-        let changedMembers = members != entry.members
-        if changedMembers {
-            field.tokens = entry.members.map { member in
-                let token = UISearchToken(icon: nil, text: member.displayName)
-                token.representedObject = member
+        let changedTokens = field.tokens.compactMap(Coordinator.recipientToken) != entry.tokens
+        if changedTokens {
+            field.tokens = entry.tokens.map { recipient in
+                let token = UISearchToken(icon: nil, text: recipient.displayName)
+                token.representedObject = recipient
                 return token
             }
         }
         if field.markedTextRange == nil, field.text != entry.input.text { field.text = entry.input.text }
-        if changedMembers {
+        if changedTokens {
             field.selectedTextRange = field.textRange(from: field.endOfDocument, to: field.endOfDocument)
         }
         field.accessibilityLabel = accessibilityLabel
@@ -138,7 +179,7 @@ struct RecipientField: UIViewRepresentable {
         @objc func changed(_ field: UISearchTextField) {
             guard !updating else { return }
             var entry = parent.entry
-            entry.updateTokens(field.tokens.compactMap { $0.representedObject as? Participant })
+            entry.updateRecipientTokens(field.tokens.compactMap(Self.recipientToken))
             if field.markedTextRange == nil {
                 entry.input = BoundedMemberSearchInput(field.text(in: field.textualRange) ?? "")
             }
@@ -147,9 +188,14 @@ struct RecipientField: UIViewRepresentable {
         }
 
         func updateAccessibility(_ field: UISearchTextField) {
-            var values = parent.entry.members.map(\.displayName)
+            var values = parent.entry.tokens.map(\.displayName)
             if !parent.entry.input.text.isEmpty { values.append(parent.entry.input.text) }
             field.accessibilityValue = values.joined(separator: ", ")
+        }
+
+        static func recipientToken(_ token: UISearchToken) -> NewMessageRecipientEntry.Token? {
+            if let value = token.representedObject as? NewMessageRecipientEntry.Token { return value }
+            return (token.representedObject as? Participant).map(NewMessageRecipientEntry.Token.member)
         }
 
         func textFieldDidChangeSelection(_ textField: UITextField) {
