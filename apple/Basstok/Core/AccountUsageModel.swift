@@ -126,9 +126,16 @@ struct AccountUsage: Decodable, Sendable, Equatable {
                   endsAtMs - startsAtMs <= 31 * 86_400_000,
                   incoming.valid, outgoing.valid, outgoingLimits.valid, outgoingRemaining.valid,
                   earlierPendingOperations <= 128,
-                  billedCallMinutes.map({ $0 <= 1_000_000_000_000 && $0 <= outgoing.calls * 240 }) ?? true,
                   [pendingIncomingCallSeconds, pendingOutgoingCallSeconds, earlierPendingCallSeconds]
                     .allSatisfy({ $0 <= 128 * 14_400 }) else { return false }
+            if let billedCallMinutes {
+                let seconds = incoming.callSeconds + outgoing.callSeconds
+                let calls = incoming.calls + outgoing.calls
+                // Each answered call can bill its first minute even at zero
+                // measured seconds. Its second minute starts after 60 seconds.
+                let maximum = calls + (seconds == 0 ? 0 : (seconds - 1) / 60)
+                guard billedCallMinutes <= 1_000_000_000_000, billedCallMinutes <= maximum else { return false }
+            }
             let admitted = [outgoing.calls, outgoing.callSeconds + pendingOutgoingCallSeconds,
                             outgoing.messages, outgoing.faxes, outgoing.faxPages]
             return zip(zip(outgoingLimits.values, outgoingRemaining.values), admitted).allSatisfy { entry in

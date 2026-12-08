@@ -1386,9 +1386,9 @@
       "sha256": "a214f1b87614d5d7b1d70c330498add8797ffb70dd7ca9c7e2b3bb15b1c00593"
     },
     "apple/Basstok/Core/AccountUsageModel.swift": {
-      "bytes": 11972,
+      "bytes": 12399,
       "executable": false,
-      "sha256": "9ea212df2a4a7fdd9c6768e4764ffa695f36300313499adca59d59e00abb2a7c"
+      "sha256": "25e2d01ee3f6e414c9900f48d723b9123c34bc85b3ede2f1488510b59dd3fe36"
     },
     "apple/Basstok/Core/CallRuntime.swift": {
       "bytes": 91582,
@@ -2807,6 +2807,6 @@
     }
   },
   "schema": 1,
-  "source_sha256": "980b1c446c7976698e0ee7f585806affbcb62c380901dabd7ccad34abe68d259",
+  "source_sha256": "8d0e16d3abc49e2db29fc925f164e202555ca6eca6538a7e02939a6db6357a74",
   "status": "licensed"
 }
