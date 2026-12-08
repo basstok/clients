@@ -140,6 +140,8 @@ internal class LatestConnectAttemptFence {
         latestGeneration == generation
     }
 
+    fun snapshot(): Long = synchronized(monitor) { latestGeneration }
+
     fun invalidate() {
         synchronized(monitor) {
             check(latestGeneration != Long.MAX_VALUE) {

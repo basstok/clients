@@ -38,6 +38,8 @@ import com.basstok.app.secure.XmppKnownHistory
 import com.basstok.app.secure.XmppLocalLogin
 import com.basstok.app.secure.XmppPrivateChat
 import com.basstok.app.secure.XmppRemoteBundle
+import com.basstok.app.secure.XmppRoomChat
+import com.basstok.app.secure.XmppRoomSelection
 import com.basstok.app.secure.XmppStream
 import com.basstok.app.secure.XmppWire
 import com.basstok.app.session.ClientSettings
@@ -57,6 +59,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
@@ -745,6 +748,9 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     val state: StateFlow<AppState> = _state.asStateFlow()
     private val _secureChat = MutableStateFlow<XmppChatSelection?>(null)
     internal val secureChat = _secureChat.asStateFlow()
+    private val _secureRoom = MutableStateFlow<XmppRoomSelection?>(null)
+    internal val secureRoom = _secureRoom.asStateFlow()
+    private var encryptedGroupOwner: Pair<PresentationAuthorityFence, MemberIdentity>? = null
     internal var secureChatConnect: (XmppAccountEndpoint, CharArray) -> XmppStream = { endpoint, password ->
         XmppStream.connect(endpoint, password)
     }
@@ -766,6 +772,8 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     private fun closeSecureChat() {
         _secureChat.value?.chat?.close()
         _secureChat.value = null
+        _secureRoom.value?.chat?.close()
+        _secureRoom.value = null
     }
     private val _initialAccess = MutableStateFlow(InitialAccessState.Restoring)
     internal val initialAccess = _initialAccess.asStateFlow()
@@ -869,6 +877,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     internal val pendingCreationHostname: String? get() = pendingAccountCreation?.hostname
     private val sessionEntryOperation = kotlinx.coroutines.sync.Mutex()
     private var pendingEmailSignIn: PendingEmailSignIn? = null
+    private var custodyEmailSignIn: CustodyEmailSignIn? = null
 
     init {
         viewModelScope.launch {
@@ -1043,7 +1052,13 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     }
 
     fun connect(input: String, silent: Boolean = false, joinWhenUnsigned: Boolean = false,
-        notificationNavigation: Long? = null, onConnected: (Boolean) -> Unit = {}): Job {
+        notificationNavigation: Long? = null, onConnected: (Boolean) -> Unit = {}): Job =
+        connectAccount(input, silent, joinWhenUnsigned, notificationNavigation, onConnected = onConnected)
+
+    private fun connectAccount(input: String, silent: Boolean = false, joinWhenUnsigned: Boolean = false,
+        notificationNavigation: Long? = null, custodyReview: CustodyReview? = null,
+        onConnected: (Boolean) -> Unit = {}): Job {
+        cancelCustodyEmailSignIn()
         if (notificationNavigation == null) advancePushNavigation()
         val connectAttempt = latestConnectAttemptFence.begin()
         notificationConnectAttempt = connectAttempt.takeIf { notificationNavigation != null }
@@ -1055,6 +1070,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         val origin = BasstokEndpoint.normalizeBaseUrl(input.trim().removeSuffix("/account"), BuildConfig.DEBUG)
         val connectionFence = presentationAuthorityFence()
         val authoritySession = activeSession
+        val destination = custodyReview?.destination
         fun acceptsConnectionAuthority(): Boolean =
             latestConnectAttemptFence.accepts(connectAttempt) &&
                 (notificationNavigation == null || notificationNavigation == pushNavigationGeneration) &&
@@ -1062,6 +1078,8 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
                 presentationGeneration,
                 sessionAuthorizationGeneration,
             ) && activeSession == authoritySession
+        custodyReview?.requireCurrent()
+        if (!acceptsConnectionAuthority()) return@launch
         val accountId = BasstokApi(origin).context()
         if (!acceptsConnectionAuthority()) return@launch
         val requestSession = withContext(Dispatchers.IO) { settings.session(origin, accountId) }
@@ -1072,6 +1090,9 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
             onUnauthorized = ::expireSessionIfCurrent,
         )
         if (!acceptsConnectionAuthority()) return@launch
+        // A custody review can open only the session it showed before confirmation.
+        if (destination != null && (destination.owner.accountId != accountId ||
+                !client.sameNewsAuthority(destination.api))) throw CustodySessionChanged()
         val sessionState = if (requestSession != null) try {
             nativeAppAdmission.admit(client, requestSession, client.sessionState(), ::acceptsConnectionAuthority)
         } catch (failure: ApiFailure) {
@@ -1079,6 +1100,8 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
             null
         } else null
         if (!acceptsConnectionAuthority()) return@launch
+        if (destination != null && (sessionState?.admitted != true ||
+                sessionState.memberId != destination.owner.memberId)) throw CustodySessionChanged()
         val needsPhone = sessionState?.admitted == false
         var accountAccessRevoked = false
         val account = if (needsPhone) null else try {
@@ -1097,6 +1120,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         if (!acceptsConnectionAuthority()) return@launch
         val safety = member?.takeUnless { needsPhone }?.let { runCatching { client.accountSafety() }.getOrNull() }
         if (!acceptsConnectionAuthority()) return@launch
+        if (destination != null && safety == null) throw CustodySessionChanged()
         check(client.context() == accountId) {
             localized("The community changed Accounts while connecting.")
         }
@@ -1126,6 +1150,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
             withContext(NonCancellable) { purgeAllPendingMutations() }
         }
         if (!acceptsConnectionAuthority()) return@launch
+        custodyReview?.requireCurrent()
         val selected = withContext(Dispatchers.IO) {
             latestConnectAttemptFence.runIfCurrent(connectAttempt) {
                 settings.selectServerIfSessionMatches(
@@ -1355,7 +1380,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
                 )
                 restartEventObservation(); true
             }
-            _secureChat.value != null || value.selectedChat != null ||
+            _secureChat.value != null || _secureRoom.value != null || value.selectedChat != null ||
                 detailLoadTarget == Destination.Messages -> {
                 closeSecureChat()
                 invalidateDetailLoad()
@@ -1840,7 +1865,8 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         val state = _state.value
         val chat = state.selectedChat ?: return false
         if (communicationOwner() != author || !isSelectedChat(target) ||
-            !chat.canComposeRestTextAs(author) || body.isBlank()) return false
+            !chat.canComposeRestTextAs(author) || chat.isFormerPersonalGroupFor(author, encryptedGroupsSelected(author)) ||
+            body.isBlank()) return false
         val fence = presentationAuthorityFence()
         val supportsStaging = target.ownerAccountId == author.accountId && !chat.hasForeignMembers()
         val scopedAttachments = if (supportsStaging) attachmentScope else null
@@ -1873,7 +1899,8 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     internal fun chatComposerChanged(target: ChatLocator, author: MemberIdentity, text: String) {
         val chat = _state.value.selectedChat ?: return
         if (!foreground || api == null || communicationOwner() != author ||
-            !isSelectedChat(target) || !chat.canComposeRestTextAs(author)) return
+            !isSelectedChat(target) || !chat.canComposeRestTextAs(author) ||
+            chat.isFormerPersonalGroupFor(author, encryptedGroupsSelected(author))) return
         val shouldPulse = typingPulseThrottle.onTextChanged(target.chatId, text)
         if (!shouldPulse || typingPulse?.isActive == true) return
         typingPulse = viewModelScope.launch {
@@ -2048,9 +2075,71 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
 
     internal suspend fun prepareEncryptedInbox(owner: MemberIdentity): XmppAccountEndpoint? {
         if (!XmppStream.supported()) return null
-        return communication(owner) {
+        val fence = presentationAuthorityFence()
+        val endpoint = communication(owner) {
             xmppAccountEndpoint()?.takeIf { it.archiveInbox && it.sentArchive && it.guardedDeviceEnrollment }
         }
+        if (fence == presentationAuthorityFence() && owner == communicationOwner() && endpoint?.encryptedRooms == true)
+            encryptedGroupOwner = fence to owner
+        return endpoint
+    }
+
+    internal suspend fun prepareEncryptedRoom(owner: MemberIdentity): XmppAccountEndpoint? {
+        if (!XmppStream.supported()) return null
+        val fence = presentationAuthorityFence()
+        val endpoint = communication(owner) { xmppAccountEndpoint()?.takeIf { it.encryptedRooms } }
+        if (fence == presentationAuthorityFence() && owner == communicationOwner() && endpoint != null)
+            encryptedGroupOwner = fence to owner
+        return endpoint
+    }
+
+    internal fun encryptedGroupsSelected(owner: MemberIdentity?) =
+        owner != null && encryptedGroupOwner == (presentationAuthorityFence() to owner)
+
+    internal suspend fun createEncryptedRoom(endpoint: XmppAccountEndpoint, matches: List<DirectRecipientMatch>,
+                                             title: String) {
+        val owner = requireNotNull(communicationOwner())
+        val fence = presentationAuthorityFence()
+        val navigation = pushNavigationGeneration
+        fun current() = fence == presentationAuthorityFence() && owner == communicationOwner() &&
+            navigation == pushNavigationGeneration && _state.value.destination == Destination.Messages
+        require(matches.size in 2 until MaximumXmppRoomMembers && matches.map { it.member }.toSet().size == matches.size &&
+            matches.none { it.member.accountId == owner.accountId })
+        val room = communication(owner) {
+            if (xmppAccountEndpoint() != endpoint || !current()) throw XmppAccessUnavailable()
+            for (match in matches) {
+                val recipient = xmppRecipient(match.input)
+                if (recipient.owner != match.member || recipient.jid.substringAfter('@') != endpoint.host ||
+                    recipient.jid == endpoint.jid) throw XmppAccessUnavailable()
+            }
+            val installation = secureMessagingInstallation(this, owner, endpoint)
+            try {
+                installation.createRoom(title, matches.map { it.member }) {
+                    withContext(Dispatchers.Main.immediate) {
+                        if (!current()) throw CancellationException()
+                    }
+                }
+            } finally {
+                installation.close()
+            }
+        }
+        if (!current()) throw CancellationException()
+        openEncryptedRoom(owner, endpoint, room, matches.associate { it.member to it.displayName })
+    }
+
+    internal fun openEncryptedRoom(owner: MemberIdentity, endpoint: XmppAccountEndpoint, room: XmppRoom,
+                                   names: Map<MemberIdentity, String> = emptyMap()) {
+        if (owner != communicationOwner() || _state.value.destination != Destination.Messages ||
+            !endpoint.encryptedRooms || !XmppStream.supported()) return
+        closeSecureChat()
+        advancePushNavigation()
+        invalidateDetailLoad()
+        _state.value = _state.value.enterChatDetail(null, null)
+        val client = requireApi()
+        val installation = secureMessagingInstallation(client, owner, endpoint)
+        _secureRoom.value = XmppRoomSelection(room, owner, presentationAuthorityFence(),
+            XmppRoomChat(client, installation, owner, room.locator), names)
+        restartEventObservation()
     }
 
     internal suspend fun publishEncryptedInboxDevice(owner: MemberIdentity, endpoint: XmppAccountEndpoint) =
@@ -2104,6 +2193,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         pendingPasskey = null
         pendingJoin = null
         pendingEmailSignIn = null
+        cancelCustodyEmailSignIn()
         founderActivation?.cancel()
         dismissCall()
         invalidateDetailLoad()
@@ -2132,6 +2222,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         pendingPasskey = null
         pendingJoin = null
         pendingEmailSignIn = null
+        cancelCustodyEmailSignIn()
         founderActivation?.cancel()
         dismissCall()
         invalidateDetailLoad()
@@ -2194,6 +2285,219 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         val account = current.resolvedAccountId ?: return null
         val member = current.memberId ?: return null
         return MemberIdentity(account, member)
+    }
+
+    internal fun custodyScope(): CustodyScope? {
+        val owner = communicationOwner() ?: return null
+        val origin = httpsAuthenticationOrigin(_state.value.serverUrl) ?: return null
+        if (activeSession?.origin != origin) return null
+        return CustodyScope(owner, origin, presentationAuthorityFence())
+    }
+
+    internal fun savedCustodySessionChanges() = settings.savedSessionChanges()
+
+    internal suspend fun custodyOutlet(scope: CustodyScope): CustodyAccount {
+        if (custodyScope() != scope) throw CancellationException()
+        val session = requireNotNull(activeSession)
+        val client = requireApi()
+        val account = client.account(scope.owner.accountId)
+        return CustodyAccount(scope.owner, account.name, client) {
+            val stored = withContext(Dispatchers.IO) { settings.session(scope.origin, scope.owner.accountId) }
+            stored == session && activeSession == session && custodyScope() == scope
+        }.also { it.verify() }
+    }
+
+    internal suspend fun custodyDestinations(outlet: CustodyAccount, receive: (CustodyAccount) -> Unit) {
+        val saved = withContext(Dispatchers.IO) { settings.savedNewsSessions() }
+        for ((id, session) in saved) {
+            if (id == outlet.owner.accountId || session.origin == outlet.origin ||
+                httpsAuthenticationOrigin(session.origin) != session.origin) continue
+            outlet.requireCurrent()
+            val candidate = try {
+                val destination = BasstokApi(session.origin, session, ::expireSessionIfCurrent)
+                val (member, name) = checkCustodyDestination(destination, id)
+                savedCustodyDestination(session, member, name).also { it.requireCurrent() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                continue
+            }
+            outlet.requireCurrent()
+            receive(candidate)
+        }
+    }
+
+    private suspend fun checkCustodyDestination(
+        client: BasstokApi, accountId: String,
+    ): Pair<MemberIdentity, String> {
+        require(client.custodyContextAccount() == accountId)
+        val principal = client.sessionState()
+        check(principal.admitted) { localized("Sign in to your personal Account to continue.") }
+        // The archive listing requires the current founder, even when it is empty.
+        client.contributionArchives()
+        val account = client.account(accountId)
+        return MemberIdentity(accountId, principal.memberId) to account.name
+    }
+
+    private fun savedCustodyDestination(session: OriginSession, member: MemberIdentity, name: String): CustodyAccount =
+        CustodyAccount(member, name, BasstokApi(session.origin, session, ::expireSessionIfCurrent)) {
+            withContext(Dispatchers.IO) { settings.session(session.origin, member.accountId) } == session
+        }
+
+    internal suspend fun requestCustodyEmailSignIn(
+        scope: CustodyScope, outlet: CustodyAccount, address: String, email: String,
+    ): CustodyEmailSignIn {
+        outlet.verify()
+        val origin = BasstokEndpoint.normalizeBaseUrl(address, allowLocalHttp = false)
+        require(origin != outlet.origin && httpsAuthenticationOrigin(origin) == origin)
+        val client = BasstokApi(origin)
+        val destination = client.custodyContextAccount()
+        require(destination != scope.owner.accountId)
+        val expected = withContext(Dispatchers.IO) {
+            val saved = settings.session(origin)
+            check(saved == settings.session(origin, destination))
+            saved
+        }
+        outlet.requireCurrent()
+        val sourceSession = activeSession?.takeIf { custodyScope() == scope } ?: throw CancellationException()
+        val pending = PendingEmailSignIn(origin, newSessionToken(), scope.fence.sessionGeneration)
+        cancelCustodyEmailSignIn()
+        val attempt = CustodyEmailSignIn(scope, outlet, sourceSession, destination, expected,
+            latestConnectAttemptFence.snapshot(), pending)
+        custodyEmailSignIn = attempt
+        try {
+            client.requestEmailSignIn(email.trim(), pending.completion)
+            outlet.requireCurrent()
+            return attempt
+        } catch (failure: Exception) {
+            cancelCustodyEmailSignIn(attempt)
+            throw failure
+        }
+    }
+
+    internal suspend fun awaitCustodySignIn(attempt: CustodyEmailSignIn): CustodyAccount? = try {
+        withTimeoutOrNull(attempt.email.activeWithinMillis()) { attempt.result.await() }
+    } finally {
+        cancelCustodyEmailSignIn(attempt)
+    }
+
+    internal fun cancelCustodyEmailSignIn(attempt: CustodyEmailSignIn? = custodyEmailSignIn) {
+        if (attempt != null && custodyEmailSignIn === attempt) {
+            custodyEmailSignIn = null
+            attempt.result.cancel()
+        }
+    }
+
+    internal fun handlesCustodyEmailSignIn(link: EmailSignInLink): Boolean =
+        custodyEmailSignIn?.appliesTo(link, custodyScope()) == true
+
+    internal fun custodyEmailSignInDenial(link: EmailSignInLink): String? =
+        if (custodyEmailSignIn?.accepts(link, custodyScope()) == true) null
+        else localized("Return to the copy to request a fresh sign-in link.")
+
+    private suspend fun completeCustodyEmailSignIn(link: EmailSignInLink, attempt: CustodyEmailSignIn): Boolean {
+        fun current() = custodyEmailSignIn === attempt && attempt.accepts(link, custodyScope()) &&
+            latestConnectAttemptFence.accepts(attempt.connectionGeneration)
+        if (!current()) throw CancellationException()
+        attempt.outlet.verify()
+        val unsigned = BasstokApi(link.origin)
+        require(unsigned.custodyContextAccount() == attempt.destinationAccount)
+        if (!current()) throw CancellationException()
+        check(sessionEntryOperation.tryLock()) { localized("Finish the current sign-in first.") }
+        val token = OriginSession(link.origin, attempt.email.completion)
+        val client = BasstokApi(link.origin, token)
+        var stored = false
+        var accepted = false
+        try {
+            val issueFailure = try {
+                check(unsigned.completeEmailSignIn(link.token, attempt.email.completion) == token)
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                failure
+            }
+            if (!current()) throw CancellationException()
+            val session = try { client.sessionState() } catch (failure: Exception) {
+                if (failure is CancellationException) throw failure
+                throw issueFailure ?: failure
+            }
+            val principal = nativeAppAdmission.admit(client, token, session, ::current)
+            check(principal.admitted) { localized("Sign in to your personal Account to continue.") }
+            val (member, name) = checkCustodyDestination(client, attempt.destinationAccount)
+            require(member.memberId == principal.memberId)
+            attempt.outlet.verify()
+            if (!current()) throw CancellationException()
+            stored = withContext(NonCancellable) {
+                withContext(Dispatchers.IO) {
+                    latestConnectAttemptFence.runIfCurrent(attempt.connectionGeneration) {
+                        if (!attempt.result.isActive) false
+                        else settings.saveBackgroundSessionIfCurrent(attempt.sourceSession, attempt.previousSession, token,
+                            attempt.destinationAccount)
+                    } == true
+                }
+            }
+            if (!stored) throw CancellationException()
+            attempt.outlet.requireCurrent()
+            if (!current()) throw CancellationException()
+            accepted = attempt.result.complete(savedCustodyDestination(token, member, name))
+            return accepted
+        } finally {
+            try {
+                if (!accepted) withContext(NonCancellable) {
+                    try {
+                        if (stored) withContext(Dispatchers.IO) {
+                            settings.restoreBackgroundSession(attempt.previousSession, token, attempt.destinationAccount)
+                        }
+                    } finally {
+                        runCatching { client.signOut() }
+                    }
+                }
+            } finally {
+                sessionEntryOperation.unlock()
+            }
+        }
+    }
+
+    internal suspend fun acceptCustodyEmailSignIn(link: EmailSignInLink): Boolean {
+        val attempt = custodyEmailSignIn ?: return false
+        if (!attempt.accepts(link, custodyScope())) return false
+        return try {
+            withTimeoutOrNull(attempt.email.activeWithinMillis()) {
+                completeCustodyEmailSignIn(link, attempt)
+            } ?: false
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            attempt.result.completeExceptionally(failure)
+            false
+        }
+    }
+
+    internal suspend fun custodyContribution(outlet: CustodyAccount, storyId: String, replyId: String?): CustodySource.Contribution {
+        val story = outlet.api.content(storyId)
+        require(story.id == storyId)
+        val body = if (replyId == null) {
+            require(story.author.memberId == outlet.owner.memberId)
+            story.body
+        } else {
+            val reply = outlet.api.comment(storyId, replyId)
+            require(reply.id == replyId && reply.author.memberId == outlet.owner.memberId)
+            reply.body
+        }
+        val selection = withContext(Dispatchers.Default) {
+            CustodySource.Contribution(storyId, replyId, story.title, contributionExcerpt(body), custodyBodyDigest(body))
+        }
+        outlet.requireCurrent()
+        return selection
+    }
+
+    internal fun openCustodyChat(review: CustodyReview, id: String): Job {
+        val destination = review.destination
+        return connectAccount(destination.origin, custodyReview = review) { signedIn ->
+            if (signedIn && communicationOwner() == destination.owner && requireApi().sameNewsAuthority(destination.api))
+                openChat(id, ownerAccountId = destination.owner.accountId)
+        }
     }
 
     internal suspend fun <T> communication(owner: MemberIdentity, perform: suspend BasstokApi.() -> T): T {
@@ -2842,6 +3146,9 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     }
 
     fun createChat(participants: List<String>, title: String?, done: (Chat) -> Unit) = launch {
+        require(participants.size < 2 || !encryptedGroupsSelected(communicationOwner())) {
+            localized("This group needs Basstok phone numbers or addresses from New message.")
+        }
         val fence = requireNotNull(currentPendingChatCreateFence()) {
             localized("Chat creation requires an authenticated community.")
         }

@@ -9,6 +9,7 @@ import com.basstok.app.model.strictString
 import com.basstok.app.secure.XmppEncrypted
 import com.basstok.app.secure.XmppKey
 import com.basstok.app.secure.XmppMaximumDevices
+import com.basstok.app.secure.XmppMaximumRoomDevices
 import com.basstok.app.secure.historyUnsigned
 import com.basstok.app.secure.isXmppArchiveId
 import org.json.JSONObject
@@ -74,19 +75,24 @@ internal suspend fun BasstokApi.xmppAccepted(to: String, origin: String, expecte
 
 internal fun verifiedXmppAcceptance(receipt: JSONObject, to: String, origin: String, expected: XmppEncrypted): XmppAccepted {
     require(receipt.strictString("origin_id") == origin && receipt.strictString("to") == to)
-    val content = receipt.getJSONObject("content")
-    val keyList = content.getJSONArray("keys")
-    require(keyList.length() in 1..2 * XmppMaximumDevices)
-    val received = XmppEncrypted(content.xmppDevice("sender_device"), content.strictString("initialization_vector"),
-        List(keyList.length()) { index ->
-            val key = keyList.getJSONObject(index)
-            XmppKey(key.xmppDevice("device"), key.get("prekey") as Boolean, key.strictString("ciphertext"))
-        }, if (content.get("ciphertext") == JSONObject.NULL) null else content.strictString("ciphertext"))
+    val received = decodeXmppEncrypted(receipt.getJSONObject("content"))
     require(received == expected)
     val id = receipt.strictString("archive_id").also { require(isXmppArchiveId(it)) }
     val recordedAt = if (receipt.has("recorded_at_ms")) historyUnsigned(receipt.strictString("recorded_at_ms"))
         .also { require(it <= Long.MAX_VALUE.toULong()) }.toLong() else null
     return XmppAccepted(id, recordedAt)
+}
+
+internal fun decodeXmppEncrypted(content: JSONObject, room: Boolean = false): XmppEncrypted {
+    val keyList = content.getJSONArray("keys")
+    val maximum = if (room) XmppMaximumRoomDevices else 2 * XmppMaximumDevices
+    require(keyList.length() in 1..maximum)
+    return XmppEncrypted(content.xmppDevice("sender_device"), content.strictString("initialization_vector"),
+        List(keyList.length()) { index ->
+            val key = keyList.getJSONObject(index)
+            XmppKey(key.xmppDevice("device"), key.get("prekey") as Boolean, key.strictString("ciphertext"))
+        }, if (content.get("ciphertext") == JSONObject.NULL) null else content.strictString("ciphertext"))
+        .also { require(!room || it.isRoomEnvelope()) }
 }
 
 private fun JSONObject.xmppDevice(field: String): UInt =

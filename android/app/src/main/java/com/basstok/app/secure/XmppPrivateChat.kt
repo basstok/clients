@@ -5,18 +5,23 @@ import com.basstok.app.PresentationAuthorityFence
 import com.basstok.app.api.ApiFailure
 import com.basstok.app.api.BasstokApi
 import com.basstok.app.api.MaximumXmppAppPasswords
+import com.basstok.app.api.MaximumXmppRoomMembers
 import com.basstok.app.api.XmppAccountEndpoint
 import com.basstok.app.api.XmppAccepted
 import com.basstok.app.api.XmppCredentialStatus
 import com.basstok.app.api.XmppInstallationIdentity
 import com.basstok.app.api.XmppInstallationProposal
 import com.basstok.app.api.XmppRecipient
+import com.basstok.app.api.XmppRoom
+import com.basstok.app.api.changeXmppRoomMember
 import com.basstok.app.api.createXmppAppPassword
 import com.basstok.app.api.revokeXmppAppPassword
+import com.basstok.app.api.validXmppRoomTitle
 import com.basstok.app.api.xmppAccountEndpoint
 import com.basstok.app.api.xmppAppPasswords
 import com.basstok.app.api.xmppCredentialStatuses
 import com.basstok.app.api.xmppRecipient
+import com.basstok.app.api.xmppRooms
 import com.basstok.app.model.DirectRecipientInput
 import com.basstok.app.model.MemberIdentity
 import java.security.SecureRandom
@@ -110,6 +115,43 @@ internal class XmppInstallation(
     suspend fun requireCurrent() {
         currentCoroutineContext().ensureActive()
         if (closed) throw CancellationException()
+    }
+
+
+    suspend fun createRoom(title: String, members: List<MemberIdentity>, authorize: suspend () -> Unit): XmppRoom {
+        require(endpoint.encryptedRooms && validXmppRoomTitle(title) &&
+            title.none { it == '\ufffe' || it == '\uffff' } && title.encodeToByteArray().decodeToString() == title &&
+            members.size in 2 until MaximumXmppRoomMembers && members.toSet().size == members.size &&
+            members.none { it.accountId == owner.accountId })
+        val ordered = members.sortedWith(compareBy(MemberIdentity::accountId, MemberIdentity::memberId))
+        val intent = omemoScopeKey(title, *ordered.flatMap { listOf(it.accountId, it.memberId) }.toTypedArray())
+        val (store, address, attempt) = operate { store, wire, _ ->
+            authorize()
+            // Persist before the first room stanza so a fresh stream can resume.
+            val selected = store.prepareRoomCreation(intent)
+            val address = wire.createRoom(endpoint.host, selected.requestId, title, authorize)
+            Triple(store, address, selected)
+        }
+        var cursor: String? = null
+        do {
+            authorize()
+            val page = api.xmppRooms(owner, endpoint, cursor)
+            val matches = page.items.filter { it.jid == address }
+            if (matches.isNotEmpty()) {
+                var room = matches.singleOrNull()?.takeIf { it.joined && it.title == title && it.founder == owner }
+                    ?: throw XmppAccessUnavailable()
+                for (member in members) {
+                    authorize()
+                    if (room.members.none { it.member == member } && room.pending.none { it.member == member })
+                        room = api.changeXmppRoomMember(owner, endpoint, room, member, remove = false)
+                }
+                authorize()
+                withContext(Dispatchers.IO) { store.finishRoomCreation(attempt) }
+                return room
+            }
+            cursor = page.cursor
+        } while (cursor != null)
+        throw XmppAccessUnavailable()
     }
 
     suspend fun <T> operate(
@@ -597,12 +639,9 @@ internal class XmppPrivateChat(
     private suspend fun transmit(wire: XmppWire, local: OmemoLocalDevice, peer: OmemoVerifiedPeer,
                                  origin: String, message: OmemoMessage): XmppAccepted? {
         val expected = XmppEncrypted.single(local.device, peer.device, message)
-        api.readAcceptance(recipient.jid, origin, expected)?.let { return it }
-        requireCurrent()
-        wire.send(recipient.jid, origin, expected)
-        // The following IQ is ordered after the server's append on the same stream.
-        wire.barrier(endpoint.host, origin)
-        return api.readAcceptance(recipient.jid, origin, expected)
+        return transmitXmppDirect(wire, endpoint.host, recipient.jid, origin, expected, ::requireCurrent) { id, content ->
+            api.readAcceptance(recipient.jid, id, content)
+        }
     }
 
     private suspend fun reconcileEarlierDevice(store: OmemoDeviceStore, peer: OmemoVerifiedPeer,
@@ -625,14 +664,8 @@ internal class XmppPrivateChat(
     }
 
     private suspend fun flushHeartbeat(store: OmemoDeviceStore, wire: XmppWire, local: OmemoLocalDevice,
-                                       peer: OmemoVerifiedPeer): Boolean {
-        val paired = store.stagedHeartbeat(peer) ?: return true
-        // A received archive ID is stable in this owner's own archive.
-        val origin = "omemo-heartbeat-${paired.id}"
-        if (transmit(wire, local, peer, origin, paired.value) == null) return false
-        store.confirmHeartbeat(peer, paired.id)
-        return true
-    }
+                                       peer: OmemoVerifiedPeer): Boolean =
+        flushXmppHeartbeat(store, peer) { origin, message -> transmit(wire, local, peer, origin, message) }
 
     private suspend fun flushReceivedHeartbeat(store: OmemoDeviceStore, wire: XmppWire, local: OmemoLocalDevice,
                                                peer: OmemoVerifiedPeer): Boolean =
@@ -766,17 +799,34 @@ internal class XmppPrivateChat(
     private fun presentTrust(store: OmemoDeviceStore, peer: OmemoVerifiedPeer, previous: OmemoPeerTrust?) =
         XmppTrustPresentation(store.bundle().identity.fingerprint(), peer.identity.fingerprint(), previous?.identity?.fingerprint())
 
-    private fun OmemoVerifiedPeer.binding() = omemoScopeKey(owner.accountId, owner.memberId, jid,
-        device.toString(), xmppBase64(identity.bytes()))
-
     companion object { private val random = SecureRandom() }
 
 }
 
-private fun OmemoPublicKey.fingerprint() = bytes().drop(1).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+internal fun OmemoPublicKey.fingerprint() = bytes().drop(1).joinToString("") { "%02x".format(it.toInt() and 0xff) }
     .chunked(8).joinToString(" ")
 
 private fun OmemoBundle.installationIdentity() = XmppInstallationIdentity(device.toUInt(), xmppBase64(identity.bytes()))
 
-private fun OmemoPeerTrust.matches(peer: OmemoVerifiedPeer) = device == peer.device && identity == peer.identity
+internal fun OmemoPeerTrust.matches(peer: OmemoVerifiedPeer) = device == peer.device && identity == peer.identity
 private fun OmemoPeerTrust.level() = if (verified) XmppTrustLevel.Verified else XmppTrustLevel.Remembered
+
+internal suspend fun flushXmppHeartbeat(store: OmemoDeviceStore, peer: OmemoVerifiedPeer,
+                                        send: suspend (String, OmemoMessage) -> XmppAccepted?): Boolean {
+    val paired = store.stagedHeartbeat(peer) ?: return true
+    val origin = "omemo-heartbeat-${paired.id}"
+    if (send(origin, paired.value) == null) return false
+    store.confirmHeartbeat(peer, paired.id)
+    return true
+}
+
+internal suspend fun transmitXmppDirect(wire: XmppWire, host: String, to: String, origin: String,
+                                        envelope: XmppEncrypted, authorize: suspend () -> Unit,
+                                        receipt: suspend (String, XmppEncrypted) -> XmppAccepted?): XmppAccepted? {
+    receipt(origin, envelope)?.let { return it }
+    authorize()
+    wire.send(to, origin, envelope)
+    // The following IQ is ordered after the server's append on the same stream.
+    wire.barrier(host, origin)
+    return receipt(origin, envelope)
+}

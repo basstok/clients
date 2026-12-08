@@ -10,6 +10,9 @@ internal object OmemoNative {
     external fun snapshot(handle: Long, peer: Boolean): ByteArray?
     external fun bundle(handle: Long): ByteArray?
     external fun encrypt(handle: Long, identity: ByteArray, first: ByteArray?, body: ByteArray): ByteArray?
+    external fun createPayload(body: ByteArray, encrypted: ByteArray): Long
+    external fun closePayload(handle: Long)
+    external fun wrapPayload(handle: Long, identity: ByteArray, first: ByteArray?, payload: Long): ByteArray?
     external fun decrypt(handle: Long, identity: ByteArray, prekey: Boolean, key: ByteArray,
                          iv: ByteArray, payload: ByteArray): ByteArray?
 }
@@ -19,6 +22,30 @@ internal const val OmemoSignatureSize = 64
 internal const val OmemoMaxState = 128 * 1024
 internal const val OmemoMaxBody = 64 * 1024
 internal const val OmemoMaxKey = 2048
+private const val OmemoGroupIvBytes = 12
+
+/** One in-memory OMEMO payload, shared only by the selected device wraps. */
+internal class OmemoGroupPayload(body: ByteArray) : AutoCloseable {
+    private val wire = ByteArray(OmemoGroupIvBytes + body.size.also { require(it in 1..OmemoMaxBody) })
+    private var handle = OmemoNative.createPayload(body, wire).also { check(it != 0L) }
+
+    fun iv() = wire.copyOfRange(0, OmemoGroupIvBytes)
+    fun ciphertext() = wire.copyOfRange(OmemoGroupIvBytes, wire.size)
+
+    fun wrap(device: Long, identity: OmemoPublicKey, first: OmemoInitialKey?): OmemoEnvelope {
+        check(handle != 0L)
+        val encoded = checkNotNull(OmemoNative.wrapPayload(device, identity.bytes(), first?.encoded(), handle))
+        val input = ByteBuffer.wrap(encoded)
+        val envelope = checkNotNull(OmemoEnvelope.read(input))
+        check(!input.hasRemaining())
+        return envelope
+    }
+
+    override fun close() {
+        OmemoNative.closePayload(handle)
+        handle = 0
+    }
+}
 
 internal fun ByteBuffer.bytes(size: Int): ByteArray {
     require(size in 0..remaining())

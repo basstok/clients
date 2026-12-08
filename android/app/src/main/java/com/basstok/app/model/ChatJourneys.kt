@@ -61,6 +61,11 @@ internal fun Chat.isFormerPersonalDirectFor(member: MemberIdentity?): Boolean {
 internal fun Chat.canComposeRestTextAs(member: MemberIdentity?): Boolean =
     canSendTextAs(member) && !isFormerPersonalDirectFor(member)
 
+
+internal fun Chat.isFormerPersonalGroupFor(member: MemberIdentity?, roomsEligible: Boolean): Boolean =
+    roomsEligible && member != null && ownerAccountId == member.accountId && participantIdentities.size > 2 &&
+        !importedHistory && phoneNumber == null && callingAddress == null
+
 internal enum class ChatFolder(val wire: String) { Inbox("inbox"), Archive("archive"), Trash("trash") }
 
 internal data class FiledChat(val chat: Chat, val accountId: String, val folder: ChatFolder, val revision: ULong) {

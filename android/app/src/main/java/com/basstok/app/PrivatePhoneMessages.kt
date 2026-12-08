@@ -38,8 +38,9 @@ internal class PrivatePhoneDraft(val kind: PrivatePhoneHistory, number: String?)
     var tried by mutableStateOf(false)
     var failure by mutableStateOf(false)
     var attempt by mutableStateOf(UUID.randomUUID())
+    var attemptedFaxSender by mutableStateOf<PrivatePhoneSender?>(null)
     fun revoke() {
-        address = ""; content = ""; pages = emptyList(); pageIndex = 0
+        address = ""; content = ""; pages = emptyList(); pageIndex = 0; attemptedFaxSender = null
     }
 }
 
@@ -52,7 +53,7 @@ internal fun PrivatePhoneComposer(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val fence = model.presentationAuthorityFence()
-    var sender by remember(draft) { mutableStateOf<PrivatePhoneSender?>(null) }
+    var sender by remember(draft, fence) { mutableStateOf<PrivatePhoneSender?>(null) }
     var preview by remember(draft) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var refresh by remember(draft) { mutableIntStateOf(0) }
     fun closeIfIdle() { if (!draft.sending) close() }
@@ -66,10 +67,12 @@ internal fun PrivatePhoneComposer(
         }
         draft.failure = true
     }
-    LaunchedEffect(draft, refresh) {
+    LaunchedEffect(draft, fence, refresh) {
         sender = null // A retained draft is not current service availability.
         try {
-            sender = model.communication(owner) { privatePhoneSender(kind) }
+            val selected = model.communication(owner) { privatePhoneSender(kind) }
+            if (!current()) return@LaunchedEffect
+            sender = selected
             if (!draft.tried) draft.failure = false
         }
         catch (error: Exception) { fail(error) }
@@ -105,7 +108,8 @@ internal fun PrivatePhoneComposer(
         CommunicationTitle(if (kind == PrivatePhoneHistory.Texts) R.string.comm_new_text else R.string.comm_send_fax, ::closeIfIdle)
         Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(sender?.address ?: stringResource(R.string.comm_no_phone_sender))
+            val displayedSender = if (kind == PrivatePhoneHistory.Faxes && draft.tried) draft.attemptedFaxSender else sender
+            Text(displayedSender?.address ?: stringResource(R.string.comm_no_phone_sender))
             OutlinedTextField(draft.address, { draft.address = it.take(32) }, Modifier.fillMaxWidth().testTag("private-phone-address"),
                 enabled = !draft.sending && !draft.tried, singleLine = true,
                 label = { Text(stringResource(R.string.comm_to)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
@@ -132,10 +136,12 @@ internal fun PrivatePhoneComposer(
                 (if (kind == PrivatePhoneHistory.Texts) draft.content.isNotBlank() else draft.pages.isNotEmpty()),
                 modifier = Modifier.testTag("private-phone-send"), onClick = {
                     val target = number ?: return@Button
+                    val confirmedSender = displayedSender ?: return@Button
                     if (!current()) return@Button
                     val body = draft.content
                     val document = draft.pages
                     val request = draft.attempt
+                    if (kind == PrivatePhoneHistory.Faxes) draft.attemptedFaxSender = confirmedSender
                     draft.sending = true
                     draft.tried = true
                     draft.failure = false
@@ -144,13 +150,15 @@ internal fun PrivatePhoneComposer(
                             val result = model.communication(owner) {
                                 when (kind) {
                                     PrivatePhoneHistory.Texts -> sendOwnedText(owner, request, target, body)
-                                    PrivatePhoneHistory.Faxes -> sendOwnedFax(owner, request, FaxSendInput(null, target, document))
+                                    PrivatePhoneHistory.Faxes -> sendOwnedFax(owner, request,
+                                        FaxSendInput(null, target, document, confirmedSender.assignedFaxNumber))
                                 }
                             }
                             if (current()) completed(result)
                         } catch (error: Exception) {
                             fail(error)
                             if (error is ApiFailure && error.status in setOf(400, 422)) {
+                                draft.attemptedFaxSender = null
                                 draft.tried = false; draft.attempt = UUID.randomUUID()
                             }
                         } finally { draft.sending = false }

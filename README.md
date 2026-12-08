@@ -2,6 +2,13 @@
 
 This source archive contains Basstok for iPhone, iPad and Android, along with the [Basstok API contract for this source revision](docs/openapi.json). The live service publishes its own current [Basstok API contract](https://basstok.com/openapi.json). `SOURCE-MANIFEST.json` records the SHA-256 and size of each exported file.
 
+## Store build source
+
+The default branch combines the iPhone, iPad and Android client source for the builds listed below. Each tag preserves the source snapshot for its platform’s build.
+
+- [iPhone and iPad 1.0.6 (200), Internal TestFlight](https://github.com/basstok/clients/tree/ios-1.0.6-200-source)
+- [Android 1.0.15 (19), Google Play Internal](https://github.com/basstok/clients/tree/android-1.0.15-19-source)
+
 ## License
 
 Basstok's first-party client code and build documentation are available under the [MIT License](LICENSE). Keep the copyright and license notice when redistributing substantial portions, including in closed-source forks. Third-party dependencies and distributor-supplied artwork retain their own terms. The project and service names, logos, icons and trademarks remain subject to their applicable rights. See the [artwork notices](ASSET-NOTICES.md).

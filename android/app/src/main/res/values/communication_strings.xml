@@ -85,4 +85,9 @@
     <string name="comm_phone">Phone</string>
     <string name="comm_account">Account</string>
     <string name="comm_phone_plan_summary">Basstok-funded calls also require a verified phone number.</string>
+    <string name="comm_phone_fax_detection">Automatic fax detection</string>
+    <string name="comm_phone_fax_detection_confirm">Turn on fax detection?</string>
+    <string name="comm_phone_fax_detection_disclosure">Basstok can answer calls to %1$s before your device rings and briefly listen for a fax tone. The caller’s carrier may start charging when Basstok answers. Calls without a fax tone still ring your device.</string>
+    <string name="comm_phone_fax_detection_enable">Turn on</string>
+    <string name="comm_phone_fax_detection_unconfirmed">Couldn’t confirm the fax setting. Refresh status before making changes.</string>
 </resources>

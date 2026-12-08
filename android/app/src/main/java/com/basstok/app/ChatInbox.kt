@@ -41,6 +41,8 @@ internal class ChatInboxController {
     var inbox by mutableStateOf<FiledChats?>(null)
     var encrypted by mutableStateOf<XmppInboxPage?>(null)
     var encryptedEndpoint by mutableStateOf<XmppAccountEndpoint?>(null)
+    var rooms by mutableStateOf<XmppRoomPage?>(null)
+    var roomsEndpoint by mutableStateOf<XmppAccountEndpoint?>(null)
     var publishedInboxDevice = false
     var dismissedAutomaticBackupOffer by mutableStateOf(false)
 }
@@ -50,7 +52,7 @@ internal fun ChatInbox(
     model: BasstokViewModel, owner: MemberIdentity, controller: ChatInboxController,
     openChat: (FiledChat) -> Unit, compose: () -> Unit,
     selectedChat: ChatLocator?, detailSelected: Boolean, onActivity: () -> Unit,
-    selectedEncrypted: String?,
+    selectedEncrypted: String?, selectedRoom: XmppRoomLocator?,
     folderState: MutableState<ChatFolder?>, searchField: TextFieldState,
     search: SearchBarState, searchScope: CoroutineScope,
     pageSelection: Pair<ChatFolder?, String>,
@@ -68,6 +70,8 @@ internal fun ChatInbox(
     var encryptedLoading by remember(controller) { mutableStateOf(false) }
     var checkedEncryptedInbox by remember(controller) { mutableStateOf(controller.encrypted != null) }
     var restartEncryptedPaging by remember(controller) { mutableStateOf(false) }
+    var roomLoading by remember(controller) { mutableStateOf(false) }
+    var roomError by remember(controller) { mutableStateOf(false) }
     var offerAutomaticBackup by remember(controller) { mutableStateOf(false) }
     var confirmAutomaticBackup by remember(controller) { mutableStateOf(false) }
     var automaticBackupFeedback by remember(controller) { mutableStateOf<Int?>(null) }
@@ -175,6 +179,30 @@ internal fun ChatInbox(
             encryptedLoading = false
         }
     }
+    suspend fun loadRooms(endpoint: XmppAccountEndpoint? = controller.roomsEndpoint, cursor: String? = null) {
+        roomLoading = true
+        roomError = false
+        try {
+            if (endpoint == null || !endpoint.encryptedRooms) {
+                controller.rooms = null
+                controller.roomsEndpoint = null
+                return
+            }
+            val previous = controller.rooms?.takeIf { controller.roomsEndpoint == endpoint }
+            val fresh = model.communication(owner) { xmppRooms(owner, endpoint, cursor.takeIf { previous != null }) }
+            val prior = previous?.items.orEmpty().takeIf { cursor != null && it.size < 128 }.orEmpty()
+            controller.roomsEndpoint = endpoint
+            controller.rooms = fresh.copy(items = (prior + fresh.items).associateBy(XmppRoom::locator).values.toList())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (error is ApiFailure && error.isDefinitivePresentationClosure) {
+                controller.roomsEndpoint = null
+                controller.rooms = null
+            }
+            roomError = true
+        } finally { roomLoading = false }
+    }
     LaunchedEffect(controller, folder, query, pageState, refresh) {
         if (folder == null || pageSelection != (folder to query)) return@LaunchedEffect
         if (query.isNotBlank()) delay(300)
@@ -186,6 +214,10 @@ internal fun ChatInbox(
     }
     LaunchedEffect(controller, folder, query, foreground, refresh) {
         if (foreground && folder == ChatFolder.Inbox && query.isBlank()) loadEncrypted()
+    }
+    val roomEndpoint = controller.encryptedEndpoint
+    LaunchedEffect(controller, folder, query, foreground, refresh, selectedRoom, roomEndpoint) {
+        if (foreground && folder == ChatFolder.Inbox && query.isBlank() && selectedRoom == null) loadRooms(roomEndpoint)
     }
     val recoveryEndpoint = controller.encryptedEndpoint?.takeIf { it.readableHistoryRecovery }
     LaunchedEffect(controller, recoveryEndpoint, folder, foreground) {
@@ -265,6 +297,9 @@ internal fun ChatInbox(
             NativeSearch(searchField, "communication-search", search = search, scope = searchScope) { dismissSearch ->
                 val showEncrypted = folder == ChatFolder.Inbox && query.isBlank()
                 val securePage = controller.encrypted.takeIf { showEncrypted }
+                val roomPage = controller.rooms.takeIf {
+                    showEncrypted && roomEndpoint?.encryptedRooms == true && controller.roomsEndpoint == roomEndpoint
+                }
                 LaunchedEffect(restartEncryptedPaging, securePage?.items?.size) {
                     if (restartEncryptedPaging && !securePage?.items.isNullOrEmpty()) {
                         listState.scrollToItem(0)
@@ -292,7 +327,9 @@ internal fun ChatInbox(
                     }
                     if (shownPage?.items?.isEmpty() == true && shownPage?.cursor == null &&
                         securePage?.items.isNullOrEmpty() && securePage?.cursor == null &&
-                        (!showEncrypted || checkedEncryptedInbox && !encryptedLoading && !encryptedError)) item {
+                        roomPage?.items.isNullOrEmpty() && roomPage?.cursor == null &&
+                        (!showEncrypted || checkedEncryptedInbox && !encryptedLoading && !encryptedError &&
+                            !roomLoading && !roomError)) item {
                         Column(Modifier.padding(16.dp)) {
                             Text(stringResource(R.string.comm_no_messages))
                             Button(onClick = compose, modifier = Modifier.testTag("empty-new-message")) {
@@ -355,6 +392,36 @@ internal fun ChatInbox(
                         }) { Text(stringResource(R.string.comm_more)) }
                     }
                     if (showEncrypted) {
+                        itemsIndexed(roomPage?.items.orEmpty(), key = { _, row ->
+                            "room/${row.locator.accountId}/${row.locator.id}"
+                        }) { _, row ->
+                            val endpoint = controller.roomsEndpoint
+                            ListItem(
+                                selected = selectedRoom == row.locator,
+                                onClick = {
+                                    if (endpoint != null) {
+                                        dismissSearch()
+                                        model.openEncryptedRoom(owner, endpoint, row)
+                                    }
+                                },
+                                leadingContent = { Icon(painterResource(R.drawable.ms_lock), null) },
+                                supportingContent = {
+                                    Text(localized(if (row.joined) "Encrypted group" else "Group invitation"))
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("encrypted-room-${row.locator.id}"),
+                            ) { Text(row.title) }
+                        }
+                        val roomCursor = roomPage?.cursor
+                        if (roomCursor != null) item("more-encrypted-rooms") {
+                            TextButton(enabled = !roomLoading, onClick = { scope.launch { loadRooms(cursor = roomCursor) } }) {
+                                Text(localized("More groups"))
+                            }
+                        }
+                        if (roomError) item("retry-encrypted-rooms") {
+                            TextButton(enabled = !roomLoading, onClick = { scope.launch { loadRooms(roomEndpoint) } }) {
+                                Text(localized("Retry loading groups"))
+                            }
+                        }
                         itemsIndexed(securePage?.items.orEmpty(), key = { _, row -> "encrypted/${row.conversationId}" }) { _, row ->
                             val endpoint = controller.encryptedEndpoint
                             ListItem(

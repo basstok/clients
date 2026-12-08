@@ -151,11 +151,17 @@ internal fun FounderLinkDialog(link: FounderLink, state: AppState, model: Bassto
 }
 
 @Composable
-internal fun EmailSignInLinkDialog(link: EmailSignInLink, state: AppState, model: BasstokViewModel, close: () -> Unit) {
-    EmailSignInLinkContent(link, state, model.emailSignInDenial(link), exchange = {
-        var completed = false
-        model.completeEmailSignIn(link) { completed = true }.join()
-        completed
+internal fun EmailSignInLinkDialog(
+    link: EmailSignInLink, state: AppState, model: BasstokViewModel, forCopy: Boolean = false, close: () -> Unit,
+) {
+    val denial = if (forCopy) model.custodyEmailSignInDenial(link) else model.emailSignInDenial(link)
+    EmailSignInLinkContent(link, state, denial, exchange = {
+        if (forCopy) model.acceptCustodyEmailSignIn(link)
+        else {
+            var completed = false
+            model.completeEmailSignIn(link) { completed = true }.join()
+            completed
+        }
     }, close = close)
 }
 

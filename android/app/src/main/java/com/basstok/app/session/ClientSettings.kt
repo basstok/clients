@@ -17,6 +17,9 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -156,6 +159,15 @@ class ClientSettings(context: Context) {
         }
     }
 
+    internal fun savedSessionChanges() = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == SESSION_CIPHERTEXT || key == null) trySend(Unit)
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        trySend(Unit)
+        awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.conflate()
+
     private fun readSessions(): MutableMap<String, SavedSession> {
         if (unsafeRetryStateQuarantined()) {
             // A Keystore-backed marker is independent of the preference file
@@ -215,6 +227,32 @@ class ClientSettings(context: Context) {
     }
 
     fun saveSession(origin: String, token: String, accountId: String) = synchronized(sessionLock) {
+        saveSessionToVault(OriginSession(origin, token), accountId, preferences.edit().putString(SERVER_URL, origin))
+    }
+
+    internal fun saveBackgroundSessionIfCurrent(
+        source: OriginSession, expectedDestination: OriginSession?, admitted: OriginSession, accountId: String,
+    ): Boolean = synchronized(sessionLock) {
+        require(source.origin != admitted.origin)
+        if (session() != source || session(admitted.origin) != expectedDestination ||
+            session(admitted.origin, accountId) != expectedDestination) return@synchronized false
+        saveSessionToVault(admitted, accountId, preferences.edit())
+        true
+    }
+
+    internal fun restoreBackgroundSession(
+        previous: OriginSession?, candidate: OriginSession, accountId: String,
+    ) {
+        require(previous == null || previous.origin == candidate.origin)
+        synchronized(sessionLock) {
+            if (session(candidate.origin, accountId) != candidate) return@synchronized
+            if (previous == null) clearSessionIfMatches(candidate.origin, candidate.token)
+            else saveSessionToVault(previous, accountId, preferences.edit())
+        }
+    }
+
+    private fun saveSessionToVault(session: OriginSession, accountId: String, edit: SharedPreferences.Editor) {
+        val (origin, token) = session
         require(origin.isNotBlank() && origin.length <= MAX_ORIGIN_LENGTH)
         require(accountId.isNotBlank() && accountId.length <= 128)
         require(token.isNotBlank() && token.length <= MAX_TOKEN_LENGTH)
@@ -226,7 +264,7 @@ class ClientSettings(context: Context) {
             localized("Too many saved Accounts. Sign out of an Account before adding another.")
         }
         sessions[origin] = SavedSession(accountId, token)
-        storeSessions(sessions, preferences.edit().putString(SERVER_URL, origin))
+        storeSessions(sessions, edit)
     }
 
     private fun storeSessions(sessions: Map<String, SavedSession>, edit: SharedPreferences.Editor = preferences.edit()) {

@@ -25,6 +25,7 @@ internal data class XmppAccountEndpoint(
     val guardedDeviceEnrollment: Boolean = false,
     val boundDeviceCredentials: Boolean = false,
     val readableHistoryRecovery: Boolean = false,
+    val encryptedRooms: Boolean = false,
 )
 
 // Preserve the one-time value in the caller's current presentation only.
@@ -96,15 +97,18 @@ internal suspend fun BasstokApi.xmppAccountEndpoint(): XmppAccountEndpoint? {
     require(!profile.has("guarded_device_enrollment") || profile.get("guarded_device_enrollment") is Boolean)
     require(!profile.has("bound_device_credentials") || profile.get("bound_device_credentials") is Boolean)
     require(!profile.has("readable_history_recovery") || profile.get("readable_history_recovery") is Boolean)
+    require(!profile.has("encrypted_rooms") || profile.get("encrypted_rooms") is Boolean)
     val sent = profile.optBoolean("sent_archive", false)
     val inbox = profile.optBoolean("archive_inbox", false)
     val guarded = profile.optBoolean("guarded_device_enrollment", false)
     val bound = profile.optBoolean("bound_device_credentials", false)
     val recovery = profile.optBoolean("readable_history_recovery", false)
+    val rooms = profile.optBoolean("encrypted_rooms", false)
     require(!(sent || inbox || guarded) || jid.substringAfter('@') == host)
     require(!bound || guarded)
     require(!recovery || bound)
-    return XmppAccountEndpoint(jid, host, port, sent, inbox, guarded, bound, recovery)
+    require(!rooms || sent && inbox && bound)
+    return XmppAccountEndpoint(jid, host, port, sent, inbox, guarded, bound, recovery, rooms)
 }
 
 internal suspend fun BasstokApi.xmppAppPasswords(): List<String> =

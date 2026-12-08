@@ -85,4 +85,9 @@
     <string name="comm_phone">Teléfono</string>
     <string name="comm_account">Cuenta</string>
     <string name="comm_phone_plan_summary">Las llamadas financiadas por Basstok también requieren un número de teléfono verificado.</string>
+    <string name="comm_phone_fax_detection">Detección automática de fax</string>
+    <string name="comm_phone_fax_detection_confirm">¿Activar la detección de fax?</string>
+    <string name="comm_phone_fax_detection_disclosure">Basstok puede contestar las llamadas al %1$s antes de que suene tu dispositivo y escuchar brevemente si hay un tono de fax. El operador de quien llama puede empezar a cobrar cuando Basstok contesta. Si no hay tono de fax, tu dispositivo sonará.</string>
+    <string name="comm_phone_fax_detection_enable">Activar</string>
+    <string name="comm_phone_fax_detection_unconfirmed">No se pudo confirmar el ajuste de fax. Actualiza el estado antes de hacer cambios.</string>
 </resources>

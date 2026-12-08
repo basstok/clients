@@ -32,6 +32,7 @@ import com.basstok.app.model.SubscriptionTier
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
+import kotlinx.coroutines.CancellationException
 
 @Composable
 internal fun AccountPlanScreen(model: BasstokViewModel, close: () -> Unit) {
@@ -50,6 +51,7 @@ internal fun AccountPlanScreen(model: BasstokViewModel, close: () -> Unit) {
     val current = epoch == currentEpoch && (currentState.signedIn || currentState.phoneVerificationRequired)
     LaunchedEffect(current) { if (!current) close() }
     if (!current) return
+    val authority = model.presentationAuthorityFence()
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         val window = (view.parent as? DialogWindowProvider)?.window
@@ -64,9 +66,15 @@ internal fun AccountPlanScreen(model: BasstokViewModel, close: () -> Unit) {
         }
         Surface(Modifier.fillMaxSize()) {
             val owner = model.communicationOwner()
-            AccountPlanContent(controller, numberAction = owner?.let { admitted ->
-                { action -> model.communication(admitted) { accountPhoneNumber(action) } }
-            }, close = close)
+            key(owner, authority) {
+                AccountPlanContent(controller, numberAction = owner?.let { admitted ->
+                    { action ->
+                        if (model.sessionEpoch.value != epoch || model.presentationAuthorityFence() != authority)
+                            throw CancellationException()
+                        model.communication(admitted) { accountPhoneNumber(action) }
+                    }
+                }, close = close)
+            }
         }
     }
 }
@@ -142,7 +150,7 @@ internal fun AccountPlanContent(
             Text(stringResource(R.string.comm_phone_plan_summary))
             if (plan != null && numberAction != null) {
                 key(plan.accountBinding, plan.tier, plan.paid, plan.testPurchase, plan.paidUntilMillis) {
-                    AccountPlanNumber(plan, numberAction)
+                    AccountPlanNumber(plan, state.busy, numberAction)
                 }
             }
             HorizontalDivider()

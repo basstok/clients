@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
@@ -93,15 +94,19 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.basstok.app.api.XmppAccountEndpoint
+import com.basstok.app.api.validXmppRoomTitle
 import com.basstok.app.model.Asset
 import com.basstok.app.model.Chat
 import com.basstok.app.model.newMessageEmailAddress
 import com.basstok.app.model.DirectRecipientMatch
+import com.basstok.app.model.MemberIdentity
 import com.basstok.app.model.directRecipientInput
 import com.basstok.app.model.Participant
 import com.basstok.app.model.SystemLabel
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun InitialAccessScreen(state: InitialAccessState, error: String?, retry: () -> Unit, accounts: () -> Unit) {
@@ -643,6 +648,17 @@ internal fun ChatDialog(
     close: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
+    var endpoint by remember(search.context) { mutableStateOf<XmppAccountEndpoint?>(null) }
+    var creatingRoom by remember(search.context) { mutableStateOf(false) }
+    var roomError by remember(search.context) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(search.context, search.directMatch) {
+        val owner = model.communicationOwner() ?: return@LaunchedEffect
+        if (search.directMatch == null) return@LaunchedEffect
+        try { endpoint = model.prepareEncryptedRoom(owner) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { endpoint = null }
+    }
     DisposableEffect(model) {
         onDispose { model.endParticipantSearch() }
     }
@@ -659,11 +675,32 @@ internal fun ChatDialog(
         onCreate = { participants, title ->
             model.createChat(participants, title) { close() }
         },
+        groupAvailable = endpoint != null,
+        groupCreating = creatingRoom,
+        groupError = roomError,
+        onCreateGroup = { matches, title ->
+            val selectedEndpoint = endpoint
+            if (selectedEndpoint != null && !creatingRoom) {
+                val label = encryptedRoomTitle(title, matches)
+                creatingRoom = true
+                roomError = false
+                scope.launch {
+                    try {
+                        model.createEncryptedRoom(selectedEndpoint, matches, label)
+                        close()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        roomError = true
+                    } finally { creatingRoom = false }
+                }
+            }
+        },
         onEmail = { address ->
             close()
             onEmail(address)
         },
-        close = close,
+        close = { if (!creatingRoom) close() },
     )
 }
 
@@ -677,11 +714,16 @@ internal fun ParticipantSearchDialog(
     onCreate: (List<String>, String?) -> Unit,
     onEmail: (String) -> Unit,
     phoneContacts: @Composable () -> Unit = {},
+    groupAvailable: Boolean = false,
+    groupCreating: Boolean = false,
+    groupError: Boolean = false,
+    onCreateGroup: (List<DirectRecipientMatch>, String) -> Unit = { _, _ -> },
     close: () -> Unit,
 ) {
     var selected by remember(search.context) {
         mutableStateOf<Map<String, Participant>>(emptyMap())
     }
+    var group by remember(search.context) { mutableStateOf<Map<MemberIdentity, DirectRecipientMatch>>(emptyMap()) }
     var title by rememberSaveable(search.context) { mutableStateOf("") }
     val toggle: (Participant) -> Unit = { participant ->
         selected = if (participant.id in selected) {
@@ -699,15 +741,22 @@ internal fun ParticipantSearchDialog(
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val resultListMaximumHeight = if (compactHeight || imeVisible) 220.dp else 420.dp
     val exactInput = directRecipientInput(search.query)
-    val directInput = exactInput.takeIf { selected.isEmpty() }
+    val directInput = exactInput.takeIf { selected.isEmpty() && group.isEmpty() }
     val directMatch = search.directMatch?.takeIf { it.input == directInput }
-    val emailRecipient = if (selected.isEmpty() && directInput == null) newMessageEmailAddress(search.query) else null
-    val phoneInput = selected.isEmpty() && isPhoneRecipientInput(search.query)
+    val groupMatch = search.directMatch?.takeIf { selected.isEmpty() && it.input == exactInput }
+    val emailRecipient = if (selected.isEmpty() && group.isEmpty() && directInput == null) newMessageEmailAddress(search.query) else null
+    val phoneInput = selected.isEmpty() && group.isEmpty() && isPhoneRecipientInput(search.query)
+    val groupTitle = encryptedRoomTitle(title.trim(), group.values)
     AlertDialog(
         onDismissRequest = close,
         modifier = Modifier.testTag("participant-search-dialog"),
         title = { Text(localized("New message")) }, confirmButton = {
-        if (directInput != null) Button(
+        if (group.isNotEmpty()) Button(
+            onClick = { onCreateGroup(group.values.toList(), title.trim()) },
+            enabled = groupAvailable && !groupCreating && group.size >= 2 && validXmppRoomTitle(groupTitle),
+            modifier = Modifier.testTag("new-encrypted-group"),
+        ) { Text(localized("Create encrypted group")) }
+        else if (directInput != null) Button(
             onClick = { directMatch?.let(onDirect) },
             enabled = directMatch != null && !search.loading && !search.openingDirect,
             modifier = Modifier.testTag("new-message-direct"),
@@ -734,6 +783,7 @@ internal fun ParticipantSearchDialog(
                 OutlinedTextField(
                     value = search.query,
                     onValueChange = onQueryChange,
+                    enabled = !groupCreating,
                     label = { Text(localized("To")) },
                     placeholder = { Text(localized("Name, email or phone number")) },
                     singleLine = true,
@@ -743,7 +793,7 @@ internal fun ParticipantSearchDialog(
                 )
             }
             if (selected.isEmpty()) item { phoneContacts() }
-            if (selected.isEmpty() && search.query.isEmpty()) item {
+            if (selected.isEmpty() && group.isEmpty() && search.query.isEmpty()) item {
                 TextButton(
                     onClick = { onCreate(emptyList(), null) },
                     modifier = Modifier.testTag("message-yourself"),
@@ -753,6 +803,36 @@ internal fun ParticipantSearchDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (group.isNotEmpty()) item {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    group.values.forEach { added ->
+                        FilterChip(selected = true, onClick = { group = group - added.member },
+                            enabled = !groupCreating, label = { Text(added.displayName) },
+                            modifier = Modifier.testTag("group-recipient-${added.member.accountId}"))
+                    }
+                }
+                if (group.size < 2) Text(localized("Add another person to start a group."),
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            if (groupAvailable && groupMatch != null && groupMatch.member !in group) item {
+                ListItem(headlineContent = { Text(groupMatch.displayName) },
+                    supportingContent = { Text(groupMatch.input.value) },
+                    modifier = Modifier.testTag("direct-recipient-result"),
+                    trailingContent = {
+                        TextButton(enabled = !groupCreating && group.size < MaximumSelectedChatParticipants,
+                            onClick = {
+                                group = group + (groupMatch.member to groupMatch)
+                                onQueryChange("")
+                            }, modifier = Modifier.testTag("add-encrypted-group-recipient")) {
+                            Text(localized("Add to group"))
+                        }
+                    })
+            }
+            if (groupError && group.isNotEmpty()) item {
+                Text(localized("Couldn’t finish creating the group. Try again."),
+                    color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp))
             }
             if (selected.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -776,23 +856,25 @@ internal fun ParticipantSearchDialog(
                     }
                 }
             }
-            if (selected.size > 1) item {
+            if (selected.size > 1 || group.size > 1) item {
                 OutlinedTextField(
                     title,
                     { title = it },
                     label = { Text(localized("Group name (optional)")) },
+                    enabled = !groupCreating,
+                    isError = group.size > 1 && !validXmppRoomTitle(groupTitle),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 )
             }
             when {
-                directMatch != null -> item {
+                directMatch != null && !groupAvailable -> item {
                     ListItem(
                         headlineContent = { Text(directMatch.displayName) },
                         supportingContent = { Text(directMatch.input.value) },
                         modifier = Modifier.testTag("direct-recipient-result"),
                     )
                 }
-                directInput != null && search.directProblem != null -> item {
+                exactInput != null && search.directProblem != null && selected.isEmpty() -> item {
                     val problem = search.directProblem
                     if (problem == DirectRecipientProblem.Retry)
                         ParticipantSearchError(localized("Couldn’t look up this recipient. Try again."), onRetry)
@@ -813,7 +895,7 @@ internal fun ParticipantSearchDialog(
                 emailRecipient != null -> item {
                     Text(localized("Email"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                search.query.isEmpty() -> item {
+                search.query.isEmpty() && group.isEmpty() -> item {
                     Text(
                         localized("Enter a name, email address or international phone number."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -855,7 +937,7 @@ internal fun ParticipantSearchDialog(
                     )
                 }
             }
-            items(search.participants, key = Participant::id) { participant ->
+            items(search.participants.takeIf { group.isEmpty() }.orEmpty(), key = Participant::id) { participant ->
                 val checked = participant.id in selected
                 val enabled = checked || selected.size < MaximumSelectedChatParticipants
                 ListItem(
@@ -895,6 +977,11 @@ internal fun ParticipantSearchDialog(
             }
         }
     })
+}
+
+private fun encryptedRoomTitle(title: String, matches: Collection<DirectRecipientMatch>): String {
+    if (title.isNotBlank()) return title
+    return matches.joinToString(", ") { it.displayName }.takeIf(::validXmppRoomTitle) ?: localized("Encrypted group")
 }
 
 @Composable

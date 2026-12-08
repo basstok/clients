@@ -30,7 +30,7 @@ private const val bind = "urn:ietf:params:xml:ns:xmpp-bind"
 private const val bindings = "urn:xmpp:sasl-cb:0"
 internal const val XmppClient = "jabber:client"
 private const val maximumStreamRead = 192 * 1024
-private const val maximumElements = 256
+private const val maximumElements = 320
 private const val maximumDepth = 10
 private const val scramMechanism = "SCRAM-SHA-256-PLUS"
 private const val exporterLabel = "EXPORTER-Channel-Binding"
@@ -74,6 +74,8 @@ internal class XmppStream private constructor(private val socket: SSLSocket) : A
     private lateinit var parser: XmlPullParser
     private var nodes = 0
     private var serial = 0
+    lateinit var boundAddress: String
+        private set
 
     fun requestId() = "basstok-${++serial}"
 
@@ -188,6 +190,7 @@ internal class XmppStream private constructor(private val socket: SSLSocket) : A
             bound.attribute("id") == id && bound.attribute("from") == endpoint.host)
         val full = bound.one(bind, "bind").one(bind, "jid").text
         xmppRequire(full.substringBefore('/') == endpoint.jid && full.substringAfter('/', "").isNotBlank())
+        boundAddress = full
     }
 
     override fun close() { socket.close() }

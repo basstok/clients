@@ -5,7 +5,11 @@ import com.basstok.app.httpsAuthenticationOrigin
 import com.basstok.app.api.MaximumXmppAppPasswords
 import com.basstok.app.api.XmppInstallationIdentity
 import com.basstok.app.api.XmppInstallationProposal
+import com.basstok.app.api.XmppRoomLocator
+import com.basstok.app.api.XmppRoomMember
+import com.basstok.app.api.decodeXmppEncrypted
 import com.basstok.app.model.MemberIdentity
+import com.basstok.app.model.memberIdentity
 import com.basstok.app.model.strictString
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
@@ -16,6 +20,7 @@ import java.nio.charset.CharacterCodingException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Locale
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -57,7 +62,7 @@ internal class OmemoVerifiedPeer(val owner: MemberIdentity, val jid: String, val
                                  val identity: OmemoPublicKey) {
     init {
         requireJid(jid)
-        require(device > 0)
+        require(device != 0)
     }
 }
 
@@ -78,6 +83,22 @@ internal data class XmppBoundRetirement(
 internal data class OmemoPeerTrust(val device: Int, val identity: OmemoPublicKey, val verified: Boolean)
 internal class XmppEarlierDevicePending : Exception("Earlier secure submission pending")
 
+internal data class XmppRoomDevice(val peer: OmemoVerifiedPeer, val initial: OmemoInitialKey)
+internal data class XmppRoomCreation(val intent: String, val requestId: String) {
+    init { require(isXmppArchiveId(intent) && UUID.fromString(requestId).toString() == requestId) }
+}
+internal fun OmemoVerifiedPeer.binding() =
+    omemoScopeKey(owner.accountId, owner.memberId, jid, device.toUInt().toString(), xmppBase64(identity.bytes()))
+
+internal data class XmppRoomDeviceReview(val member: MemberIdentity, val device: UInt, val binding: String,
+                                        val fingerprint: String, val previousFingerprint: String?)
+internal class XmppRoomReviewRequired(val devices: List<XmppRoomDeviceReview>) :
+    Exception("Review the group member's device")
+internal data class XmppPendingRoomSend(val origin: String, val revision: ULong, val devicesSha256: String,
+                                       val content: XmppEncrypted) {
+    val nick get() = "basstok-${origin.replace("-", "")}"
+}
+
 internal fun ByteArray.omemoText(): String? =
     try { decodeToString(throwOnInvalidSequence = true) }
     catch (_: CharacterCodingException) { null }
@@ -87,7 +108,7 @@ internal fun omemoOwnerScope(origin: String, owner: MemberIdentity, jid: String)
         owner.accountId, owner.memberId, jid)
 }
 
-/** An internal single-peer OMEMO core. Calls do disk and keystore work. */
+/** Keeps this installation's OMEMO sessions and receipts in one private vault. */
 internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalDevice) {
     private val owner = omemoScopeKey(*omemoOwnerScope(local.origin, local.owner, local.jid), local.device.toString())
     private val storage = OmemoStorage(File(context.noBackupFilesDir, "omemo-v1-$owner"), owner)
@@ -195,7 +216,7 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
                             retainReceived(rows, scope, peer, archiveId, received, history)
                             saveTrust(rows, peer, verified = false)
                         }
-                        if (record.session.isEmpty() && message.envelope.prekey) {
+                        if (message.envelope.prekey) {
                             val updated = checkNotNull(OmemoNative.snapshot(handle, peer = false))
                             try { rows.write("device", updated) } finally { updated.fill(0) }
                         }
@@ -273,6 +294,199 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
     fun knownHistoryBatch(after: Long?): XmppHistoryBatch? =
         transact { readKnownHistoryBatch(it, after) }
 
+
+    fun prepareRoomCreation(intent: String): XmppRoomCreation = transact { rows ->
+        require(isXmppArchiveId(intent))
+        roomCreation(rows, intent)?.let { return@transact it }
+        val selected = XmppRoomCreation(intent, UUID.randomUUID().toString())
+        rows.write("room-creation/$intent", selected.requestId.encodeToByteArray())
+        selected
+    }
+
+    fun finishRoomCreation(selected: XmppRoomCreation) = transact { rows ->
+        if (roomCreation(rows, selected.intent) == selected) rows.remove("room-creation/${selected.intent}")
+    }
+
+    private fun roomCreation(rows: OmemoStorage.Rows, intent: String): XmppRoomCreation? =
+        rows.read("room-creation/$intent")?.let { XmppRoomCreation(intent, it.decodeToString(throwOnInvalidSequence = true)) }
+
+    fun stagedRoomSend(room: XmppRoomLocator): XmppPendingRoomSend? =
+        transact { readRoomSend(it, roomScope(room)) }
+
+    fun roomDeviceReviews(devices: List<XmppRoomDevice>, approved: Set<String>): List<XmppRoomDeviceReview> =
+        transact { rows -> devices.mapNotNull { device ->
+            changedRoomTrust(rows, device.peer)?.takeUnless { it.binding in approved }
+        } }
+
+    fun stageRoomSend(room: XmppRoomLocator, revision: ULong, devices: List<XmppRoomDevice>,
+                      approved: Set<String>, body: ByteArray): XmppPendingRoomSend {
+        require(revision > 0uL && devices.size in 1 until XmppMaximumRoomDevices && body.size in 1..OmemoMaxBody)
+        require(devices.all { it.peer.device != local.device && it.peer.jid.substringAfter('@') == local.jid.substringAfter('@') } &&
+            devices.zipWithNext().all { (first, second) -> first.peer.device.toUInt() < second.peer.device.toUInt() })
+        return transact { rows ->
+            val scope = roomScope(room)
+            check(readRoomSend(rows, scope) == null)
+            val review = devices.mapNotNull { device ->
+                changedRoomTrust(rows, device.peer)?.takeUnless { it.binding in approved }
+            }
+            if (review.isNotEmpty()) throw XmppRoomReviewRequired(review)
+            val content = OmemoGroupPayload(body).use { payload ->
+                val wrapped = devices.map { device ->
+                    val peer = device.peer
+                    accessPeer(rows, peer) { peerScope, record ->
+                        if (record.outgoing != null || rows.read("$peerScope/heartbeat") != null)
+                            throw XmppEarlierDevicePending()
+                        withNative(deviceState(rows), record.session) { handle ->
+                            val key = payload.wrap(handle, peer.identity, device.initial)
+                            commit(rows, peerScope, record, handle, record.outgoing, record.incoming)
+                            saveRoomTrust(rows, peer, peer.binding() in approved)
+                            XmppKey(peer.device.toUInt(), key.prekey, xmppBase64(key.bytes()))
+                        }
+                    }
+                }
+                XmppEncrypted(local.device.toUInt(), xmppBase64(payload.iv()), wrapped,
+                    xmppBase64(payload.ciphertext()))
+            }
+            check(content.isRoomEnvelope())
+            val identity = withNative(deviceState(rows), empty) { handle ->
+                OmemoBundle(local.device, checkNotNull(OmemoNative.bundle(handle))).identity
+            }
+            val selected = roomDeviceSelection(local, identity, devices)
+            val pending = XmppPendingRoomSend(UUID.randomUUID().toString(), revision, selected, content)
+            rows.write("$scope/pending", pending.encoded())
+            rows.write("$scope/draft", body)
+            pending
+        }
+    }
+
+    fun finishRoomSend(room: XmppRoomLocator, selected: XmppPendingRoomSend, archiveId: String?) = transact { rows ->
+        val scope = roomScope(room)
+        check(readRoomSend(rows, scope) == selected)
+        if (archiveId != null) {
+            require(isXmppArchiveId(archiveId))
+            val draft = checkNotNull(rows.read("$scope/draft"))
+            try { retainRoomBody(rows, scope, archiveId, local.jid, selected.content, draft) }
+            finally { draft.fill(0) }
+            rows.remove("$scope/draft")
+        }
+        rows.remove("$scope/pending")
+    }
+
+    fun roomDraft(room: XmppRoomLocator): String? = transact { rows ->
+        val draft = rows.read("${roomScope(room)}/draft") ?: return@transact null
+        try { checkNotNull(draft.omemoText()) } finally { draft.fill(0) }
+    }
+
+    fun roomReadCursor(room: XmppRoomLocator): String? = transact { rows ->
+        rows.read("${roomScope(room)}/after")?.decodeToString()?.also { check(isXmppArchiveId(it)) }
+    }
+
+    fun saveRoomReadCursor(room: XmppRoomLocator, archive: String) = transact { rows ->
+        require(isXmppArchiveId(archive))
+        rows.write("${roomScope(room)}/after", archive.encodeToByteArray())
+    }
+
+    fun markRoomMembers(room: XmppRoomLocator, members: List<XmppRoomMember>) = transact { rows ->
+        val scope = roomScope(room)
+        for (member in members) {
+            val address = "$scope/member/${omemoScopeKey(member.jid)}"
+            val value = rows.read(address)
+            if (value == null) rows.write(address, member.member.json().toString().encodeToByteArray())
+            else check(memberIdentity(JSONObject(value.decodeToString())) == member.member)
+        }
+    }
+
+    fun knownRoomPeer(room: XmppRoomLocator, jid: String, device: UInt): OmemoVerifiedPeer? = transact { rows ->
+        val binding = rows.read("${roomScope(room)}/member/${omemoScopeKey(jid)}") ?: return@transact null
+        val person = memberIdentity(JSONObject(binding.decodeToString()))
+        val scope = contactScope(person, jid)
+        val trust = decodeTrust(rows.read("$scope/trust/$device")) ?:
+            decodeTrust(rows.read("$scope/trust"))?.takeIf { it.device.toUInt() == device } ?: return@transact null
+        check(trust.device.toUInt() == device)
+        OmemoVerifiedPeer(person, jid, trust.device, trust.identity)
+    }
+
+    fun receiveRoom(room: XmppRoomLocator, row: XmppArchivedMessage, peer: OmemoVerifiedPeer,
+                    approved: Set<String>): String? {
+        require(isXmppArchiveId(row.id) && row.from == peer.jid && row.content.senderDevice == peer.device.toUInt())
+        val message = row.content.forDevice(local.device) ?: return null
+        return transact { rows ->
+            val review = changedRoomTrust(rows, peer)
+            if (review != null && review.binding !in approved) throw XmppRoomReviewRequired(listOf(review))
+            accessPeer(rows, peer) { scope, record ->
+                if (record.incoming != null || rows.read("$scope/heartbeat") != null ||
+                    record.session.isEmpty() && !message.envelope.prekey) return@accessPeer null
+                withNative(deviceState(rows), record.session) { handle ->
+                    val clear = OmemoNative.decrypt(handle, peer.identity.bytes(), message.envelope.prekey,
+                        message.envelope.bytes(), message.iv(), message.payload()) ?: return@withNative null
+                    try {
+                        val received = readReceived(clear)
+                        try {
+                            val text = received.body.omemoText()?.takeIf(String::isNotEmpty) ?: return@withNative null
+                            retainRoomBody(rows, roomScope(room), row.id, row.from, row.content, received.body)
+                            received.heartbeat?.let { heartbeat ->
+                                val iv = ByteArray(12).also(random::nextBytes)
+                                rows.write("$scope/heartbeat", row.id.encodeToByteArray() +
+                                    OmemoMessage(heartbeat, iv, empty).encoded())
+                            }
+                            if (message.envelope.prekey) {
+                                val updated = checkNotNull(OmemoNative.snapshot(handle, peer = false))
+                                try { rows.write("device", updated) } finally { updated.fill(0) }
+                            }
+                            commit(rows, scope, record, handle, record.outgoing, null)
+                            saveRoomTrust(rows, peer, peer.binding() in approved)
+                            text
+                        } finally { received.body.fill(0) }
+                    } finally { clear.fill(0) }
+                }
+            }
+        }
+    }
+
+    private fun changedRoomTrust(rows: OmemoStorage.Rows, peer: OmemoVerifiedPeer): XmppRoomDeviceReview? {
+        val saved = readTrust(rows, peer) ?: return null
+        return if (saved.matches(peer)) null else XmppRoomDeviceReview(peer.owner, peer.device.toUInt(),
+            peer.binding(), peer.identity.fingerprint(), saved.identity.fingerprint())
+    }
+
+    private fun readRoomSend(rows: OmemoStorage.Rows, scope: String): XmppPendingRoomSend? {
+        val data = rows.read("$scope/pending") ?: return null
+        val encoded = JSONObject(data.decodeToString(throwOnInvalidSequence = true))
+        val origin = encoded.strictString("origin")
+        val revision = historyUnsigned(encoded.strictString("revision"))
+        val selection = encoded.strictString("devices_sha256")
+        val content = decodeXmppEncrypted(encoded.getJSONObject("content"), room = true)
+        check(encoded.getInt("version") == 2 && UUID.fromString(origin).toString() == origin &&
+            revision > 0uL && isXmppArchiveId(selection) && content.senderDevice == local.device.toUInt() &&
+            content.keys.zipWithNext().all { (first, second) -> first.device < second.device })
+        return XmppPendingRoomSend(origin, revision, selection, content)
+    }
+
+    private fun XmppPendingRoomSend.encoded(): ByteArray = JSONObject().put("version", 2)
+        .put("origin", origin).put("revision", revision.toString()).put("devices_sha256", devicesSha256)
+        .put("content", content.roomJson()).toString().encodeToByteArray()
+
+    private fun retainRoomBody(rows: OmemoStorage.Rows, scope: String, archiveId: String,
+                               sender: String, envelope: XmppEncrypted, body: ByteArray) {
+        val coordinate = roomHistoryBinding(sender, envelope).encodeToByteArray()
+        val value = coordinate + body
+        try { rows.write("$scope/history/$archiveId", value) } finally { value.fill(0) }
+    }
+
+    fun archivedRoomBody(room: XmppRoomLocator, row: XmppArchivedMessage): String? = transact { rows ->
+        require(isXmppArchiveId(row.id))
+        val saved = rows.read("${roomScope(room)}/history/${row.id}") ?: return@transact null
+        try {
+            check(saved.size > 64 && saved.decodeToString(0, 64) == roomHistoryBinding(row.from, row.content))
+            saved.decodeToString(64, throwOnInvalidSequence = true)
+        } finally { saved.fill(0) }
+    }
+
+    private fun roomHistoryBinding(sender: String, content: XmppEncrypted): String =
+        omemoScopeKey(sender, knownHistoryDigest(content.roomJson().toString().encodeToByteArray()))
+
+    private fun roomScope(room: XmppRoomLocator) = "room/${omemoScopeKey(room.accountId, room.id)}"
+
     fun historyDeviceId(): String = owner
 
     fun sawControl(peer: OmemoVerifiedPeer, archiveId: String): Boolean {
@@ -319,17 +533,13 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
     }
 
     private fun readTrust(rows: OmemoStorage.Rows, peer: OmemoVerifiedPeer): OmemoPeerTrust? {
-        val path = "${contactScope(peer)}/trust"
-        val trust = rows.read(path)
-        if (trust != null) {
-            val encoded = ByteBuffer.wrap(trust)
-            val id = encoded.int
-            val flags = encoded.get().toInt()
-            check(id > 0 && flags in 0..1)
-            val key = OmemoPublicKey(encoded.bytes(OmemoPublicKeySize))
-            check(!encoded.hasRemaining())
-            return OmemoPeerTrust(id, key, flags == 1)
-        }
+        val primary = readPrimaryTrust(rows, peer)
+        if (primary?.device == peer.device) return primary
+        return decodeTrust(rows.read(deviceTrustScope(peer))) ?: primary
+    }
+
+    private fun readPrimaryTrust(rows: OmemoStorage.Rows, peer: OmemoVerifiedPeer): OmemoPeerTrust? {
+        decodeTrust(rows.read("${contactScope(peer)}/trust"))?.let { return it }
         // Promote the prior build's explicit verification, preserving its stored device.
         val legacy = rows.read("${contactScope(peer)}/manual")
             ?: return null
@@ -342,9 +552,37 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
     }
 
     private fun saveTrust(rows: OmemoStorage.Rows, peer: OmemoVerifiedPeer, verified: Boolean) {
+        writeTrust(rows, "${contactScope(peer)}/trust", peer, verified)
+        writeTrust(rows, deviceTrustScope(peer), peer, verified)
+    }
+
+    private fun saveRoomTrust(rows: OmemoStorage.Rows, peer: OmemoVerifiedPeer, approved: Boolean) {
+        val primary = readPrimaryTrust(rows, peer)
+        if (primary == null || primary.device == peer.device) {
+            saveTrust(rows, peer, approved || primary?.let { it.verified && it.matches(peer) } == true)
+        } else {
+            val saved = decodeTrust(rows.read(deviceTrustScope(peer)))
+            writeTrust(rows, deviceTrustScope(peer), peer, approved || saved?.let { it.verified && it.matches(peer) } == true)
+        }
+    }
+
+    private fun deviceTrustScope(peer: OmemoVerifiedPeer) = "${contactScope(peer)}/trust/${peer.device.toUInt()}"
+
+    private fun decodeTrust(bytes: ByteArray?): OmemoPeerTrust? {
+        if (bytes == null) return null
+        val encoded = ByteBuffer.wrap(bytes)
+        val id = encoded.int
+        val flags = encoded.get().toInt()
+        check(id != 0 && flags in 0..1)
+        val key = OmemoPublicKey(encoded.bytes(OmemoPublicKeySize))
+        check(!encoded.hasRemaining())
+        return OmemoPeerTrust(id, key, flags == 1)
+    }
+
+    private fun writeTrust(rows: OmemoStorage.Rows, scope: String, peer: OmemoVerifiedPeer, verified: Boolean) {
         val encoded = ByteBuffer.allocate(5 + OmemoPublicKeySize).putInt(peer.device)
             .put(if (verified) 1.toByte() else 0.toByte()).put(peer.identity.bytes()).array()
-        rows.write("${contactScope(peer)}/trust", encoded)
+        rows.write(scope, encoded)
     }
 
     private fun contactScope(peer: OmemoVerifiedPeer) =
@@ -353,7 +591,7 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
     private fun contactScope(owner: MemberIdentity, jid: String) =
         "contact/${omemoScopeKey(owner.accountId, owner.memberId, jid)}"
 
-    private fun legacyPeerScope(peer: OmemoVerifiedPeer) = legacyPeerScope(peer.owner, peer.jid, peer.device.toString())
+    private fun legacyPeerScope(peer: OmemoVerifiedPeer) = legacyPeerScope(peer.owner, peer.jid, peer.device.toUInt().toString())
 
     private fun legacyPeerScope(owner: MemberIdentity, jid: String, device: String) =
         omemoScopeKey(owner.accountId, owner.memberId, jid, device)
@@ -555,41 +793,44 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
     }
 
     private fun <T> accessPeer(peer: OmemoVerifiedPeer, action: (OmemoStorage.Rows, String, PeerRecord) -> T): T {
+        return transact { rows -> accessPeer(rows, peer) { scope, record -> action(rows, scope, record) } }
+    }
+
+    private fun <T> accessPeer(rows: OmemoStorage.Rows, peer: OmemoVerifiedPeer, action: (String, PeerRecord) -> T): T {
         require(peer.jid != local.jid || peer.device != local.device)
-        return transact { rows ->
-            val scope = peerStateScope(peer)
-            var data = rows.read(scope)
-            if (data == null) {
-                val legacy = legacyPeerScope(peer)
-                val previous = rows.read(legacy)
-                if (previous != null) {
-                    val stored = PeerRecord.read(previous)
-                    val matches = stored.identity == peer.identity
-                    stored.session.fill(0)
-                    stored.incoming?.content?.fill(0)
-                    if (matches) {
-                        rows.write(scope, previous)
-                        for (suffix in listOf("draft", "heartbeat")) rows.read("$legacy/$suffix")?.let { saved ->
-                            try { rows.write("$scope/$suffix", saved) } finally { saved.fill(0) }
-                        }
-                        rows.remove(legacy)
-                        rows.remove("$legacy/draft")
-                        rows.remove("$legacy/heartbeat")
-                        data = previous
-                    } else previous.fill(0)
-                }
-            }
-            val record = if (data == null) PeerRecord(peer.identity, empty, null, null) else {
-                try { PeerRecord.read(data) } finally { data.fill(0) }
-            }
-            try {
-                check(record.identity == peer.identity)
-                action(rows, scope, record)
-            } finally {
-                record.session.fill(0)
-                record.incoming?.content?.fill(0)
-            }
+        val scope = peerStateScope(peer)
+        val data = rows.read(scope) ?: migratePeer(rows, peer, scope)
+        val record = if (data == null) PeerRecord(peer.identity, empty, null, null) else {
+            try { PeerRecord.read(data) } finally { data.fill(0) }
         }
+        return try {
+            check(record.identity == peer.identity)
+            action(scope, record)
+        } finally {
+            record.session.fill(0)
+            record.incoming?.content?.fill(0)
+        }
+    }
+
+    private fun migratePeer(rows: OmemoStorage.Rows, peer: OmemoVerifiedPeer, scope: String): ByteArray? {
+        val legacy = legacyPeerScope(peer)
+        val previous = rows.read(legacy) ?: return null
+        val stored = PeerRecord.read(previous)
+        val matches = stored.identity == peer.identity
+        stored.session.fill(0)
+        stored.incoming?.content?.fill(0)
+        if (!matches) {
+            previous.fill(0)
+            return null
+        }
+        rows.write(scope, previous)
+        for (suffix in listOf("draft", "heartbeat")) rows.read("$legacy/$suffix")?.let { saved ->
+            try { rows.write("$scope/$suffix", saved) } finally { saved.fill(0) }
+        }
+        rows.remove(legacy)
+        rows.remove("$legacy/draft")
+        rows.remove("$legacy/heartbeat")
+        return previous
     }
 
     private fun <T> transact(create: Boolean = false, action: (OmemoStorage.Rows) -> T): T =
@@ -602,6 +843,15 @@ internal class OmemoDeviceStore(context: Context, private val local: OmemoLocalD
         finally { snapshot.fill(0) }
     }
 }
+
+private fun XmppEncrypted.roomJson(): JSONObject = JSONObject()
+    .put("sender_device", senderDevice.toLong()).put("initialization_vector", initializationVector)
+    .put("ciphertext", checkNotNull(ciphertext)).put("keys", JSONArray().also { entries ->
+        for (key in keys) {
+            entries.put(JSONObject().put("device", key.device.toLong()).put("prekey", key.prekey)
+                .put("ciphertext", key.ciphertext))
+        }
+    })
 
 private class Pending(val id: String, val digest: ByteArray, val content: ByteArray) {
     companion object {

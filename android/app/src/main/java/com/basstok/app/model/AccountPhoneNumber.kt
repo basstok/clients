@@ -7,6 +7,9 @@ internal sealed interface AccountPhoneNumberAction {
     data object Load : AccountPhoneNumberAction
     data class SetUp(val token: String?) : AccountPhoneNumberAction
     data object CheckSetup : AccountPhoneNumberAction
+    data class SetFaxDetection(val number: String, val enabled: Boolean) : AccountPhoneNumberAction {
+        init { require(validCallingNumber(number)) }
+    }
 }
 internal enum class NumberAssignment { not_assigned, pending, assigned, suspended, release_pending, released }
 internal enum class NumberReadiness(val title: String) {
@@ -19,6 +22,7 @@ internal data class AccountPhoneNumber(
     val state: NumberAssignment, val number: String?, val canEnsure: Boolean, val releaseOnExpiry: Boolean, val setupToken: String?,
     val calls: NumberReadiness, val outgoingCalls: NumberReadiness, val sendingTexts: NumberReadiness,
     val receivingTexts: NumberReadiness, val receivingFaxes: NumberReadiness,
+    val automaticFaxDetectionEnabled: Boolean, val automaticFaxDetectionAvailable: Boolean,
 ) {
     val showsReleaseTerms get() = state == NumberAssignment.not_assigned || releaseOnExpiry
     val hasNumberHistory get() = state != NumberAssignment.not_assigned
@@ -27,6 +31,12 @@ internal data class AccountPhoneNumber(
         state == NumberAssignment.not_assigned && paid -> AccountPhoneNumberAction.SetUp(setupToken)
         state == NumberAssignment.pending || state == NumberAssignment.assigned -> AccountPhoneNumberAction.CheckSetup
         else -> null
+    }
+
+    fun faxDetectionAction(paid: Boolean): AccountPhoneNumberAction.SetFaxDetection? {
+        val assignedNumber = number ?: return null
+        if (!automaticFaxDetectionEnabled && !(paid && automaticFaxDetectionAvailable)) return null
+        return AccountPhoneNumberAction.SetFaxDetection(assignedNumber, !automaticFaxDetectionEnabled)
     }
 }
 
@@ -41,12 +51,18 @@ internal fun accountPhoneNumber(value: JSONObject): AccountPhoneNumber {
     fun readiness(field: String) = NumberReadiness.valueOf(value.strictString(field)).also {
         require(it != NumberReadiness.ready || state == NumberAssignment.assigned)
     }
-    val faxes = readiness("receiving_faxes")
-    require(faxes == NumberReadiness.not_supported)
+    val hasFaxDetection = value.has("automatic_fax_detection_enabled")
+    require(hasFaxDetection == value.has("automatic_fax_detection_available"))
+    val faxDetectionEnabled = hasFaxDetection &&
+        value.requiredBoolean("automatic_fax_detection_enabled")
+    val faxDetectionAvailable = hasFaxDetection &&
+        value.requiredBoolean("automatic_fax_detection_available")
+    require(!faxDetectionEnabled || state in setOf(NumberAssignment.assigned, NumberAssignment.suspended))
+    require(!faxDetectionAvailable || state == NumberAssignment.assigned)
     val releaseOnExpiry = value.has("release_on_expiry") && value.requiredBoolean("release_on_expiry")
     val setupToken = if (value.has("setup_token")) value.strictString("setup_token").also {
         require(state == NumberAssignment.not_assigned && canEnsure && communicationDigest.matches(it))
     } else null
     return AccountPhoneNumber(state, number, canEnsure, releaseOnExpiry, setupToken, readiness("calls"), readiness("outgoing_calls"),
-        readiness("text_messages"), readiness("receiving_texts"), faxes)
+        readiness("text_messages"), readiness("receiving_texts"), readiness("receiving_faxes"), faxDetectionEnabled, faxDetectionAvailable)
 }
