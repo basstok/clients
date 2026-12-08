@@ -2,10 +2,15 @@ package com.basstok.app
 
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.basstok.app.api.ApiFailure
 import com.basstok.app.model.*
@@ -38,16 +43,24 @@ private fun NumberReleaseTerms() {
 }
 
 @Composable
-internal fun AccountPlanNumber(plan: AccountPlan, perform: suspend (AccountPhoneNumberAction) -> AccountPhoneNumber) {
+internal fun AccountPlanNumber(
+    plan: AccountPlan,
+    planBusy: Boolean,
+    perform: suspend (AccountPhoneNumberAction) -> AccountPhoneNumber,
+) {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<AccountPhoneNumber?>(null) }
     var busy by remember { mutableStateOf(true) }
-    var failure by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
     var denied by remember { mutableStateOf(false) }
     var hadNumberHistory by remember { mutableStateOf(false) }
+    var faxReview by remember(planBusy) { mutableStateOf<AccountPhoneNumberAction.SetFaxDetection?>(null) }
+    val planRefreshing by rememberUpdatedState(planBusy)
+    val faxFailure = stringResource(R.string.comm_phone_fax_detection_unconfirmed)
+    val canChangeFaxDetection = !busy && !planBusy
     fun paid() = plan.includesPaidPersonalNumber(System.currentTimeMillis())
     suspend fun run(action: AccountPhoneNumberAction) {
-        failure = false
+        failure = null
         denied = false
         try {
             val value = perform(action)
@@ -57,11 +70,19 @@ internal fun AccountPlanNumber(plan: AccountPlan, perform: suspend (AccountPhone
         catch (error: Exception) {
             status = null
             denied = error is ApiFailure && error.status in setOf(401, 403)
-            failure = true
+            failure = if (action is AccountPhoneNumberAction.SetFaxDetection) faxFailure else localized("Couldn’t check")
         } finally { busy = false }
     }
     fun submit(action: AccountPhoneNumberAction) {
-        if (busy || action != AccountPhoneNumberAction.Load && status?.setupAction(paid()) != action) return
+        if (busy) return
+        val allowed = when (action) {
+            AccountPhoneNumberAction.Load -> true
+            is AccountPhoneNumberAction.SetFaxDetection -> !planRefreshing && status?.faxDetectionAction(paid()) == action &&
+                (!action.enabled || faxReview === action)
+            else -> status?.setupAction(paid()) == action
+        }
+        faxReview = null
+        if (!allowed) return
         busy = true
         scope.launch { run(action) }
     }
@@ -99,6 +120,24 @@ internal fun AccountPlanNumber(plan: AccountPlan, perform: suspend (AccountPhone
                         supportingContent = { Text(localized(readiness.title)) })
                 }
             }
+            current.faxDetectionAction(paid())?.let { action ->
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.comm_phone_fax_detection)) },
+                    trailingContent = {
+                        Switch(checked = current.automaticFaxDetectionEnabled, onCheckedChange = null,
+                            enabled = canChangeFaxDetection)
+                    },
+                    modifier = Modifier.toggleable(
+                        value = current.automaticFaxDetectionEnabled, enabled = canChangeFaxDetection, role = Role.Switch,
+                        onValueChange = { enabled ->
+                            if (!busy && !planRefreshing && enabled == action.enabled &&
+                                status?.faxDetectionAction(paid()) == action) {
+                                if (action.enabled) faxReview = action else submit(action)
+                            }
+                        },
+                    ).testTag("phone-number-fax-detection"),
+                )
+            }
             current.setupAction(paid())?.let { action ->
                 Button(onClick = { submit(action) }, enabled = !busy,
                     modifier = Modifier.testTag("phone-number-ensure")) {
@@ -106,11 +145,31 @@ internal fun AccountPlanNumber(plan: AccountPlan, perform: suspend (AccountPhone
                 }
             }
         }
-        if (failure) Text(localized("Couldn’t check"), color = MaterialTheme.colorScheme.error)
-        if (!busy && (failure || current?.setupAction(paid()) == null)) {
+        failure?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("phone-number-failure"))
+        }
+        if (!busy && (failure != null || current?.setupAction(paid()) == null)) {
             TextButton(onClick = { submit(AccountPhoneNumberAction.Load) }, modifier = Modifier.testTag("phone-number-refresh")) {
                 Text(localized("Refresh status"))
             }
         }
+    }
+    faxReview?.let { action ->
+        AlertDialog(
+            onDismissRequest = { faxReview = null },
+            title = { Text(stringResource(R.string.comm_phone_fax_detection_confirm)) },
+            text = {
+                Text(stringResource(R.string.comm_phone_fax_detection_disclosure, action.number),
+                    modifier = Modifier.verticalScroll(rememberScrollState()))
+            },
+            confirmButton = {
+                TextButton(onClick = { submit(action) }, modifier = Modifier.testTag("phone-number-fax-confirm")) {
+                    Text(stringResource(R.string.comm_phone_fax_detection_enable))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { faxReview = null }) { Text(stringResource(R.string.comm_cancel)) }
+            },
+        )
     }
 }

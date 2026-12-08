@@ -68,8 +68,12 @@ internal class PendingEmailSignIn(
     val origin: String, val completion: String, private val generation: Long,
     private val createdAt: Long = System.nanoTime(),
 ) {
+    fun activeWithinMillis(now: Long = System.nanoTime()): Long =
+        (now - createdAt).takeIf { it in 0 until 600_000_000_000L }
+            ?.let { (600_000_000_000L - it + 999_999L) / 1_000_000L } ?: 0
+
     fun accepts(link: EmailSignInLink, currentGeneration: Long, now: Long = System.nanoTime()): Boolean =
-        origin == link.origin && generation == currentGeneration && now - createdAt in 0 until 600_000_000_000L
+        origin == link.origin && generation == currentGeneration && activeWithinMillis(now) > 0
 }
 
 internal class FounderLink private constructor(val origin: String, val completion: String) {

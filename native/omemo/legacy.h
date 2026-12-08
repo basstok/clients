@@ -43,8 +43,9 @@ struct basstok_omemo_key {
 
 struct basstok_omemo;
 
-/* A transaction handles one already-authorized peer device. Use a separate
- * candidate per call and persist its snapshot only after successful checks. */
+/* A transaction handles one already-authorized peer device and its bounded
+ * active/inactive sessions. Persist snapshots only after successful checks.
+ * A successful prekey receive can change the store even when a peer exists. */
 struct basstok_omemo *basstok_omemo_open(const uint8_t *store, size_t store_size,
                                        const uint8_t *state, size_t state_size);
 void basstok_omemo_close(struct basstok_omemo *state);
@@ -54,6 +55,16 @@ int basstok_omemo_bundle(const struct basstok_omemo *state, struct basstok_omemo
 int basstok_omemo_encrypt(struct basstok_omemo *state, const uint8_t identity[BasstokOmemoPublicKey],
                          const struct basstok_omemo_bob *first, const uint8_t *body, size_t body_size,
                          uint8_t *payload, uint8_t iv[BasstokOmemoIv], struct basstok_omemo_key *key);
+
+/* Every selected device wraps the same group payload key in its own ratchet.
+ * Keep this opaque payload in memory only until all wraps have been staged. */
+struct basstok_omemo_payload;
+struct basstok_omemo_payload *basstok_omemo_create_payload(const uint8_t *body, size_t size,
+                                                          uint8_t *ciphertext, uint8_t iv[BasstokOmemoIv]);
+void basstok_omemo_close_payload(struct basstok_omemo_payload *payload);
+int basstok_omemo_wrap_payload(struct basstok_omemo *state, const uint8_t identity[BasstokOmemoPublicKey],
+                              const struct basstok_omemo_bob *first, const struct basstok_omemo_payload *payload,
+                              struct basstok_omemo_key *key);
 int basstok_omemo_decrypt(struct basstok_omemo *state, const uint8_t identity[BasstokOmemoPublicKey],
                          const uint8_t *payload, size_t payload_size, const uint8_t *iv, size_t iv_size,
                          const struct basstok_omemo_key *key, uint8_t *body,

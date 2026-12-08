@@ -45,16 +45,19 @@ class FaxPageInput(val width: Int, val height: Int, val resolution: FaxResolutio
         .put("resolution", resolution.name).put("pixels_base64", Base64.getEncoder().encodeToString(pixels))
 }
 
-class FaxSendInput(val connectionId: String?, val recipient: String, pages: List<FaxPageInput>) {
+class FaxSendInput(val connectionId: String?, val recipient: String, pages: List<FaxPageInput>,
+                   val assignedNumber: String? = null) {
     init {
         require(connectionId == null || connectionId.length == 64 && connectionId.all { it in '0'..'9' || it in 'a'..'f' })
         require(if (connectionId == null) validCallingNumber(recipient) else validSipRecipient(recipient))
+        require(assignedNumber == null || connectionId == null && validCallingNumber(assignedNumber))
         require(pages.size in 1..20)
         require(pages.sumOf { it.byteCount } <= 16 * 1024 * 1024)
     }
     val pages = pages.toList()
 
     fun json() = JSONObject().put("connection_id", connectionId).put("recipient", recipient)
+        .put("assigned_number", assignedNumber)
         .put("pages", JSONArray().apply { pages.forEach { put(it.json()) } })
 
     companion object {

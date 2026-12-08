@@ -19,6 +19,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.io.InputStreamReader
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.security.SecureRandom
@@ -690,8 +691,18 @@ class BasstokApi(
             is AccountPhoneNumberAction.SetUp -> request("$path/ensure", method = "POST", auth = true,
                 body = JSONObject().put("release_on_expiry", true).putOpt("setup_token", action.token))
             AccountPhoneNumberAction.CheckSetup -> request("$path/ensure", method = "POST", auth = true, body = JSONObject())
+            is AccountPhoneNumberAction.SetFaxDetection -> request("$path/fax-detection", method = "PUT", auth = true,
+                body = JSONObject().put("number", action.number).put("enabled", action.enabled),
+                expectedStatus = 200, maximumResponseBytes = 8 * 1024)
         }
-        return com.basstok.app.model.accountPhoneNumber(response)
+        return com.basstok.app.model.accountPhoneNumber(response).also { number ->
+            if (action is AccountPhoneNumberAction.SetFaxDetection) {
+                // A legacy status can be read, but it cannot acknowledge a consent write.
+                require(number.number == action.number &&
+                    response.has("automatic_fax_detection_enabled") &&
+                    number.automaticFaxDetectionEnabled == action.enabled)
+            }
+        }
     }
 
     suspend fun accountPhone(action: AccountPhoneAction = AccountPhoneAction.Load): MemberPhone {
@@ -1406,7 +1417,9 @@ class BasstokApi(
     ): OpenedConnection {
         val connection = URI(BasstokEndpoint.url(baseUrl, path, query)).toURL().openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = false
-        if (path == "/api/v1/account/statistics" || path == XmppAccountPath || path.startsWith("$XmppAccountPath/")) {
+        if (path == "/api/v1/account/statistics" || path == XmppAccountPath || path.startsWith("$XmppAccountPath/") ||
+            path.startsWith("/api/v1/private-chat-histories/") || path == "/api/v1/authored-contributions" ||
+            path.startsWith("/api/v1/authored-contributions/")) {
             connection.useCaches = false
             connection.setRequestProperty("Cache-Control", "no-store")
         }
@@ -1446,10 +1459,12 @@ class BasstokApi(
         maximumBodyBytes: Int = 1_048_576,
         maximumResponseBytes: Int = 4 * 1024 * 1024,
         passkeySigner: String? = null,
+        responseTimeoutMillis: Int = readTimeoutMillis,
     ): JSONObject {
         val payload = requestPayload(
             path, query, method, body, auth, expectBody, idempotencyKey, expectedStatus, maximumBodyBytes,
-            maximumResponseBytes = maximumResponseBytes, passkeySigner = passkeySigner,
+            responseTimeoutMillis = responseTimeoutMillis, maximumResponseBytes = maximumResponseBytes,
+            passkeySigner = passkeySigner,
         )
         return if (payload.isEmpty()) JSONObject() else JSONObject(payload.toString(Charsets.UTF_8))
     }
@@ -1466,6 +1481,40 @@ class BasstokApi(
             path, query, method, body, auth, true, idempotencyKey,
         ).toString(Charsets.UTF_8),
     )
+
+    internal suspend fun copyCustodyAttachment(
+        path: String, query: Map<String, Any?>, attachment: Asset, output: () -> OutputStream,
+    ) = withContext(Dispatchers.IO + NetworkTrafficTag) {
+        val opened = open(path, query, "GET", true, null)
+        val connection = opened.connection
+        val cancellation = CoroutineScope(currentCoroutineContext()).launch(start = CoroutineStart.UNDISPATCHED) {
+            try { awaitCancellation() } finally { connection.disconnect() }
+        }
+        try {
+            val status = connection.responseCode
+            if (status != 200) throw rejected(opened, status)
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(64 * 1024)
+            var size = 0L
+            connection.inputStream.use { input ->
+                output().use { target ->
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        size += count
+                        require(size <= attachment.size)
+                        digest.update(buffer, 0, count)
+                        target.write(buffer, 0, count)
+                    }
+                }
+            }
+            require(size == attachment.size && digest.digest().joinToString("") { "%02x".format(it) } == attachment.sha256)
+        } finally {
+            cancellation.cancel()
+            connection.disconnect()
+        }
+    }
 
     private suspend fun requestPayload(
         path: String,

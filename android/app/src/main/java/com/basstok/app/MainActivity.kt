@@ -74,6 +74,7 @@ import com.basstok.app.model.*
 import com.basstok.app.api.BasstokApi
 import com.basstok.app.api.callingLines
 import com.basstok.app.secure.XmppChatSelection
+import com.basstok.app.secure.XmppRoomSelection
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -150,6 +151,7 @@ internal fun BasstokApp(
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val secureSelection by model.secureChat.collectAsStateWithLifecycle()
+    val roomSelection by model.secureRoom.collectAsStateWithLifecycle()
     val sessionEpoch by model.sessionEpoch.collectAsStateWithLifecycle()
     val callLaunch by model.callLaunch.collectAsStateWithLifecycle()
     val participantSearch by model.participantSearch.collectAsStateWithLifecycle()
@@ -166,15 +168,19 @@ internal fun BasstokApp(
         finally { consumeActivityPush(request.sequence) }
     }
     var recoveryLink by remember { mutableStateOf<RecoveryLink?>(null) }
-    var emailSignInLink by remember { mutableStateOf<EmailSignInLink?>(null) }
+    var emailSignInLink by remember { mutableStateOf<Pair<EmailSignInLink, Boolean>?>(null) }
     var founderLink by remember { mutableStateOf<FounderLink?>(null) }
     LaunchedEffect(deepLink?.sequence) {
         recoveryLink = deepLink?.uri?.toString()?.let(RecoveryLink::parse)
-        emailSignInLink = deepLink?.uri?.toString()?.let(EmailSignInLink::parse)
-            ?.takeIf { managedAuthenticationOrigin(it.origin) != null }
+        emailSignInLink = deepLink?.uri?.toString()?.let(EmailSignInLink::parse)?.let { link ->
+            val forCopy = model.handlesCustodyEmailSignIn(link)
+            (link to forCopy).takeIf { forCopy || managedAuthenticationOrigin(link.origin) != null }
+        }
         founderLink = deepLink?.uri?.toString()?.let(FounderLink::parse)
     }
-    emailSignInLink?.let { EmailSignInLinkDialog(it, state, model) { emailSignInLink = null } }
+    emailSignInLink?.let { (link, forCopy) ->
+        EmailSignInLinkDialog(link, state, model, forCopy = forCopy) { emailSignInLink = null }
+    }
     founderLink?.let { FounderLinkDialog(it, state, model) { founderLink = null } }
     LifecycleStartEffect(model) {
         model.setForeground(true)
@@ -560,13 +566,16 @@ internal fun BasstokApp(
                             }
                             MessagesSurface(state, secureSelection?.takeIf {
                                 it.fence == model.presentationAuthorityFence() && communicationOwner != null
+                            }, roomSelection?.takeIf {
+                                it.fence == model.presentationAuthorityFence() && communicationOwner != null
                             }, model, { accountOpen = true }) {
                                 if (communicationOwner == null) ChatList(state, model, openChat)
                                 else ChatInbox(model, communicationOwner, chatInbox, model::openChatFromInbox,
                                     openChat, state.selectedChat?.locator(state.resolvedAccountId),
-                                    detailSelected = state.selectedChat != null || secureSelection != null,
+                                    detailSelected = state.selectedChat != null || secureSelection != null || roomSelection != null,
                                     onActivity = { model.navigate(Destination.Activity) },
                                     selectedEncrypted = secureSelection?.conversationId,
+                                    selectedRoom = roomSelection?.room?.locator,
                                     folderState = folder, searchField = field, search = search, searchScope = searchScope,
                                     pageSelection = selection, pageState = page)
                             }
@@ -745,6 +754,15 @@ internal fun ContentDetail(
     val content = state.selectedContent ?: return
     val replyAvailability = state.contentReplyAvailability()
     val canModerate = state.contentCapabilities?.canModerate == true
+    val custody = model.custodyScope()?.takeIf { news == null || news.current == NewsSource.Current(it.owner.accountId) }
+    var custodialSelection by remember(custody, content.id) { mutableStateOf<Pair<String, String?>?>(null) }
+    val selectedCopy = custodialSelection
+    if (custody != null && selectedCopy != null &&
+        (selectedCopy.second == null || state.comments.any { it.id == selectedCopy.second })) {
+        key(custody, selectedCopy) {
+            KeepContributionSheet(model, custody, selectedCopy.first, selectedCopy.second) { custodialSelection = null }
+        }
+    }
     var text by remember(content.id) { mutableStateOf("") }
     var parent by remember(content.id) { mutableStateOf<String?>(null) }
     var files by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
@@ -788,6 +806,8 @@ internal fun ContentDetail(
                     onBlock = content.author.memberId
                         ?.takeIf { it != state.memberId }
                         ?.let { id -> { model.blockMember(id) } },
+                    onKeepCopy = if (custody != null && custody.owner.memberId == content.author.memberId)
+                        ({ custodialSelection = content.id to null }) else null,
                 )
             }
         }
@@ -859,6 +879,8 @@ internal fun ContentDetail(
                             onBlock = comment.author.memberId
                                 ?.takeIf { it != state.memberId }
                                 ?.let { id -> { model.blockMember(id) } },
+                            onKeepCopy = if (custody != null && custody.owner.memberId == comment.author.memberId)
+                                ({ custodialSelection = content.id to comment.id }) else null,
                         )
                 }
                 if (item.needsParentContext) Text(
@@ -938,6 +960,7 @@ private fun ContentActionsMenu(
     canModerate: Boolean,
     model: BasstokViewModel,
     onBlock: (() -> Unit)?,
+    onKeepCopy: (() -> Unit)?,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -945,6 +968,10 @@ private fun ContentActionsMenu(
             Icon(painterResource(R.drawable.ms_more_vert), localized("More actions"))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onKeepCopy != null) DropdownMenuItem(
+                text = { Text(localized("Keep a personal copy")) },
+                onClick = { open = false; onKeepCopy() },
+            )
             if (canModerate) {
                 if (SystemLabel.NeedsReview in content.systemLabels ||
                     SystemLabel.Hidden in content.systemLabels)
@@ -1053,6 +1080,7 @@ private fun CommentActionsMenu(
     onHide: () -> Unit,
     onReport: () -> Unit,
     onBlock: (() -> Unit)?,
+    onKeepCopy: (() -> Unit)?,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -1060,6 +1088,10 @@ private fun CommentActionsMenu(
             Icon(painterResource(R.drawable.ms_more_vert), localized("Comment actions"))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onKeepCopy != null) DropdownMenuItem(
+                text = { Text(localized("Keep a personal copy")) },
+                onClick = { open = false; onKeepCopy() },
+            )
             if (canModerate) {
                 if (SystemLabel.NeedsReview in comment.systemLabels ||
                     SystemLabel.Hidden in comment.systemLabels)
@@ -1100,13 +1132,15 @@ private fun CommentActionsMenu(
 private fun MessagesSurface(
     state: AppState,
     secureSelection: XmppChatSelection?,
+    roomSelection: XmppRoomSelection?,
     model: BasstokViewModel,
     onAccount: () -> Unit,
     inbox: @Composable () -> Unit,
 ) {
-    NativeListDetail(secureSelection != null || state.selectedChat != null, list = inbox) { showBack ->
+    NativeListDetail(secureSelection != null || roomSelection != null || state.selectedChat != null, list = inbox) { showBack ->
         val back = if (showBack) ({ model.back(); Unit }) else null
-        if (secureSelection != null) SecureMessageDetail(secureSelection, back)
+        if (roomSelection != null) SecureRoomDetail(roomSelection, back)
+        else if (secureSelection != null) SecureMessageDetail(secureSelection, back)
         else if (state.selectedChat != null) ChatDetail(state, model, onAccount, back)
         else WelcomePane(localized("Choose a chat"), localized("Messages stay private to their participants."))
     }
@@ -1199,8 +1233,9 @@ internal fun ChatDetail(state: AppState, model: BasstokViewModel, onAccount: () 
     val chat = state.selectedChat ?: return
     val currentMember = model.communicationOwner()
     val locationFence = model.presentationAuthorityFence()
-    val localWrite = chat.ownerAccountId == currentMember?.accountId && !chat.hasForeignMembers() && !chat.importedHistory
-    val canCompose = chat.canComposeRestTextAs(currentMember)
+    val formerGroup = chat.isFormerPersonalGroupFor(currentMember, model.encryptedGroupsSelected(currentMember))
+    val localWrite = chat.ownerAccountId == currentMember?.accountId && !chat.hasForeignMembers() && !chat.importedHistory && !formerGroup
+    val canCompose = chat.canComposeRestTextAs(currentMember) && !formerGroup
     val target = chat.locator(currentMember?.accountId)
     var text by remember(target, currentMember) { mutableStateOf("") }
     var files by remember(target, currentMember) { mutableStateOf<List<android.net.Uri>>(emptyList()) }
@@ -1230,19 +1265,22 @@ internal fun ChatDetail(state: AppState, model: BasstokViewModel, onAccount: () 
         TopAppBar(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MemberAvatar(chat.displayTitleFor(currentMember), peer?.id, model, 40.dp)
-                    Text(chat.displayTitleFor(currentMember), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    val title = if (chat.importedHistory) chat.title?.takeIf(String::isNotBlank)
+                        ?: localized("Imported history") else chat.displayTitleFor(currentMember)
+                    MemberAvatar(title, peer?.id, model, 40.dp)
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).testTag("chat-title"))
                 }
             },
             subtitle = {
-                if (peer == null) Text(chat.participants.joinToString { it.displayName },
+                if (chat.importedHistory) Text(localized("Imported history · Read-only"))
+                else if (peer == null) Text(chat.participants.joinToString { it.displayName },
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             navigationIcon = {
                 back?.let { IconButton(onClick = it) { Icon(painterResource(R.drawable.ms_arrow_back), localized("Back")) } }
             },
-            actions = { ChatActions(chat, state, model) },
+            actions = { if (!chat.importedHistory) ChatActions(chat, state, model) },
             windowInsets = WindowInsets(0, 0, 0, 0),
         )
         if (localWrite) DirectConnectionControls(chat, state, model, onAccount)
@@ -1313,6 +1351,8 @@ internal fun ChatDetail(state: AppState, model: BasstokViewModel, onAccount: () 
                             }
                         }
                         if (localWrite) AssetList(message.assetIds, state, model)
+                        else if (chat.importedHistory && currentMember != null)
+                            ImportedMessageAttachments(model, currentMember, chat, message)
                         message.attribution?.let { Text(localized("via {0}", it), style = MaterialTheme.typography.labelSmall) }
                         Text(if (message.pending) localized("Sending…") else if (message.failed && message.sip == null) localized("Not sent") else relative(message.createdAt), style = MaterialTheme.typography.labelSmall)
                         if (message.failed) Row {
@@ -1339,6 +1379,10 @@ internal fun ChatDetail(state: AppState, model: BasstokViewModel, onAccount: () 
         HorizontalDivider()
         if (chat.isFormerPersonalDirectFor(currentMember)) Text(
             stringResource(R.string.secure_chat_former_history), Modifier.padding(12.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (formerGroup) Text(
+            localized("To send an encrypted message, start from New message."), Modifier.padding(12.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (canCompose && target != null && currentMember != null)

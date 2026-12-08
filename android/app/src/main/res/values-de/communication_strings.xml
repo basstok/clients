@@ -85,4 +85,9 @@
     <string name="comm_phone">Telefon</string>
     <string name="comm_account">Konto</string>
     <string name="comm_phone_plan_summary">Für von Basstok finanzierte Anrufe brauchst du außerdem eine bestätigte Telefonnummer.</string>
+    <string name="comm_phone_fax_detection">Automatische Faxerkennung</string>
+    <string name="comm_phone_fax_detection_confirm">Faxerkennung einschalten?</string>
+    <string name="comm_phone_fax_detection_disclosure">Basstok kann Anrufe an %1$s annehmen, bevor dein Gerät klingelt, und kurz auf einen Faxton achten. Der Anbieter der anrufenden Person kann ab diesem Zeitpunkt Gebühren berechnen. Bei Anrufen ohne Faxton klingelt dein Gerät weiterhin.</string>
+    <string name="comm_phone_fax_detection_enable">Einschalten</string>
+    <string name="comm_phone_fax_detection_unconfirmed">Die Faxeinstellung konnte nicht bestätigt werden. Aktualisiere den Status, bevor du Änderungen vornimmst.</string>
 </resources>

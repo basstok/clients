@@ -137,6 +137,9 @@ private fun AccountSettings(
     var submitting by remember { mutableStateOf(false) }
     var deletionError by remember { mutableStateOf<String?>(null) }
     var showAccounts by remember { mutableStateOf(false) }
+    val custody = model.custodyScope()
+    var showImported by remember(custody) { mutableStateOf(false) }
+    var showSavedContributions by remember(custody) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.android_account_continue_error)
@@ -280,6 +283,12 @@ private fun AccountSettings(
                             leading = { Icon(painterResource(R.drawable.ms_settings), null) },
                             action = openAdministration)
                     }
+                    if (custody != null) {
+                        AccountRow(localized("Imported conversations"), tag = "account-imported-conversations") { showImported = true }
+                        if (personal) AccountRow(localized("Saved contributions"), tag = "account-saved-contributions") {
+                            showSavedContributions = true
+                        }
+                    }
                     AccountRow(localized("Privacy"), leading = { Icon(painterResource(R.drawable.ms_shield), null) }) { page = AccountPage.Privacy }
                     AccountRow(localized("About"), leading = { Icon(painterResource(R.drawable.ms_info), null) }) { page = AccountPage.About }
                 }
@@ -368,6 +377,9 @@ private fun AccountSettings(
             },
             confirmButton = { TextButton(onClick = { showAccounts = false }) { Text(localized("Done")) } })
     }
+    if (showImported && custody != null) ImportedConversationsSheet(model, custody) { showImported = false }
+    if (showSavedContributions && custody != null)
+        SavedContributionsSheet(model, custody) { showSavedContributions = false }
     val action = confirmation ?: return
     val destructiveLabel = when (action) {
         AccessAction.RemoveDevice -> stringResource(R.string.android_account_remove_device)

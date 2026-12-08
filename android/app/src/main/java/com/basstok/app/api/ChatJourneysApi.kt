@@ -57,7 +57,7 @@ internal suspend fun BasstokApi.exactPrivatePhoneReceipt(owner: MemberIdentity, 
         .also { require(it.id == id) }
 }
 
-internal data class PrivatePhoneSender(val address: String)
+internal data class PrivatePhoneSender(val address: String, val assignedFaxNumber: String? = null)
 
 internal suspend fun BasstokApi.privatePhoneSender(kind: PrivatePhoneHistory): PrivatePhoneSender? =
     when (kind) {
@@ -66,7 +66,13 @@ internal suspend fun BasstokApi.privatePhoneSender(kind: PrivatePhoneHistory): P
         }
         PrivatePhoneHistory.Faxes -> request("/api/v1/phone-faxes/sending", auth = true).let {
             val senders = it.getJSONArray("sender_numbers")
-            if (it.requiredBoolean("available") && senders.length() == 1) PrivatePhoneSender(senders.getString(0)) else null
+            if (!it.requiredBoolean("available") || senders.length() != 1) null
+            else {
+                val number = senders.getString(0)
+                val assigned = if (it.isNull("assigned_number")) null else it.strictString("assigned_number")
+                require(validPhoneNumber(number) && (assigned == null || assigned == number))
+                PrivatePhoneSender(number, assigned)
+            }
         }
     }
 
@@ -84,7 +90,8 @@ internal suspend fun BasstokApi.sendOwnedFax(owner: MemberIdentity, attempt: UUI
     val json = request(PrivatePhoneHistory.Faxes.path, method = "POST", auth = true,
         idempotencyKey = attempt.toString(), body = input.json(), maximumBodyBytes = FaxSendInput.maximumBodyBytes)
     val fax = messageFax(json.getJSONObject("fax"))
-    require(fax.to == input.recipient && fax.direction == "outgoing" && fax.pages == input.pages.size)
+    require(fax.to == input.recipient && fax.direction == "outgoing" && fax.pages == input.pages.size &&
+        (input.assignedNumber == null || fax.from == input.assignedNumber))
     return privatePhoneReceipt(json, owner, PrivatePhoneHistory.Faxes)
 }
 

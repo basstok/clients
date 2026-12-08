@@ -368,9 +368,10 @@ internal fun SecureMessageDetail(selection: XmppChatSelection, back: (() -> Unit
 }
 
 @Composable
-private fun EncryptedMessageLine(line: XmppChatLine) {
+internal fun EncryptedMessageLine(line: XmppChatLine, sender: String? = null) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalAlignment = if (line.mine) Alignment.End else Alignment.Start) {
+        sender?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
         Surface(
             shape = MaterialTheme.shapes.medium,
             color = if (line.mine) MaterialTheme.colorScheme.primaryContainer

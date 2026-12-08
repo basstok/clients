@@ -198,3 +198,57 @@ done:
     discard(&encoded);
     return result;
 }
+
+JNIEXPORT jlong JNICALL Java_com_basstok_app_secure_OmemoNative_createPayload(
+    JNIEnv *env, jobject self, jbyteArray cleartext, jbyteArray encrypted) {
+    (void)self;
+    struct input body = {0}, output = {0};
+    struct basstok_omemo_payload *payload = NULL;
+    if (!encrypted || !read_bytes(env, cleartext, 1, BasstokOmemoMaxBody, &body)) goto done;
+    output.size = BasstokOmemoIv + body.size;
+    if ((*env)->GetArrayLength(env, encrypted) != (jsize)output.size) goto done;
+    output.data = OPENSSL_malloc(output.size);
+    if (!output.data) goto done;
+    payload = basstok_omemo_create_payload(body.data, body.size, output.data + BasstokOmemoIv, output.data);
+    if (!payload) goto done;
+    (*env)->SetByteArrayRegion(env, encrypted, 0, (jsize)output.size, (const jbyte *)output.data);
+    if ((*env)->ExceptionCheck(env)) {
+        basstok_omemo_close_payload(payload);
+        payload = NULL;
+    }
+done:
+    discard(&body);
+    discard(&output);
+    return (jlong)(intptr_t)payload;
+}
+
+JNIEXPORT void JNICALL Java_com_basstok_app_secure_OmemoNative_closePayload(
+    JNIEnv *env, jobject self, jlong payload) {
+    (void)env;
+    (void)self;
+    basstok_omemo_close_payload((struct basstok_omemo_payload *)(intptr_t)payload);
+}
+
+JNIEXPORT jbyteArray JNICALL Java_com_basstok_app_secure_OmemoNative_wrapPayload(
+    JNIEnv *env, jobject self, jlong value, jbyteArray identity_bytes,
+    jbyteArray bundle_bytes, jlong payload) {
+    (void)self;
+    struct input identity = {0}, bundle = {0};
+    struct basstok_omemo_bob initial;
+    struct basstok_omemo_key key = {0};
+    uint8_t encoded[5 + BasstokOmemoMaxKey];
+    jbyteArray result = NULL;
+    if (!value || !payload ||
+        !read_bytes(env, identity_bytes, BasstokOmemoPublicKey, BasstokOmemoPublicKey, &identity) ||
+        !read_bytes(env, bundle_bytes, 0, 8 + 2 * BasstokOmemoPublicKey + BasstokOmemoSignature, &bundle) ||
+        (bundle.size && !parse_initial_key(&bundle, &initial))) goto done;
+    if (basstok_omemo_wrap_payload(handle(value), identity.data, bundle.size ? &initial : NULL,
+                                  (const struct basstok_omemo_payload *)(intptr_t)payload, &key)) goto done;
+    uint8_t *out = encoded;
+    put_envelope(&out, &key);
+    result = make_bytes(env, encoded, (size_t)(out - encoded));
+done:
+    discard(&identity);
+    discard(&bundle);
+    return result;
+}

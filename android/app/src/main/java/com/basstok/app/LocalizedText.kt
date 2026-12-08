@@ -37,6 +37,7 @@ private object DEMessages {
         "A certificate check is pending. DNS changes are paused. Refresh to check progress." to "Eine Zertifikatsprüfung steht aus. DNS-Änderungen sind pausiert. Aktualisiere die Ansicht, um den Fortschritt zu prüfen.",
         "A connected provider does not confirm incoming calls will reach this device while the app is closed." to "Auch bei verbundenem Anbieter ist nicht bestätigt, dass Anrufe bei geschlossener App auf diesem Gerät ankommen.",
         "A fax delivers a copy of your document to a fax machine or fax service. Nothing is sent until you tap Send Fax." to "Ein Fax übermittelt eine Kopie deines Dokuments an ein Faxgerät oder einen Faxdienst. Erst wenn du auf „Fax senden“ tippst, wird das Fax gesendet.",
+        "A group device changed. Refresh to check the earlier send." to "Ein Gerät in der Gruppe hat sich geändert. Aktualisiere die Ansicht, um die vorherige Nachricht zu prüfen.",
         "A link is shown only when created. If you lose it, revoke its entry and create another. Revocation stops new joins, not existing members." to "Der Link wird nur beim Erstellen angezeigt. Wenn du ihn verlierst, widerrufe ihn und erstelle einen neuen. Der Widerruf verhindert neue Beitritte. Bestehende Mitgliedschaften bleiben bestehen.",
         "A member" to "Ein Mitglied",
         "A moderator can now review it." to "Ein Moderator kann das jetzt prüfen.",
@@ -142,6 +143,7 @@ private object DEMessages {
         "Add address" to "Adresse hinzufügen",
         "Add an email so you can get back in on another device." to "Hinterlege eine E-Mail-Adresse, damit du dich auf einem anderen Gerät wieder anmelden kannst.",
         "Add another passkey" to "Weiteren Passkey hinzufügen",
+        "Add another person to start a group." to "Füge eine weitere Person hinzu, um eine Gruppe zu erstellen.",
         "Add attachment" to "Anhang hinzufügen",
         "Add attachments" to "Anhänge hinzufügen",
         "Add character string" to "Zeichenfolge hinzufügen",
@@ -158,6 +160,7 @@ private object DEMessages {
         "Add this exact TXT record at your current DNS provider, then check ownership." to "Füge genau diesen TXT-Eintrag bei deinem aktuellen DNS-Anbieter hinzu und prüfe dann die Inhaberschaft.",
         "Add this exact TXT record at your current DNS provider." to "Füge genau diesen TXT-Eintrag bei deinem aktuellen DNS-Anbieter hinzu.",
         "Add to Basstok" to "Zu Basstok hinzufügen",
+        "Add to group" to "Zur Gruppe hinzufügen",
         "Add useful automation to your community. Review permissions, then install the ones you need." to "Ergänze deine Community um nützliche Automatisierung. Prüfe die Berechtigungen und installiere, was du brauchst.",
         "Add your comment" to "Deinen Kommentar hinzufügen",
         "Add your comment…" to "Deinen Kommentar hinzufügen…",
@@ -167,12 +170,12 @@ private object DEMessages {
         "Address" to "Adresse",
         "Address connected. Receiving starts when your domain sends mail here." to "Adresse verbunden. Du empfängst E-Mails, sobald sie von deiner Domain hierher geleitet werden.",
         "Address unavailable" to "Adresse nicht verfügbar",
-        "Addresses" to "Adressen",
-        "Admin" to "Admin",
-        "Administration" to "Verwaltung",
-        "Administration is a read-only preview until you verify a recovery email." to "Die Verwaltung ist eine schreibgeschützte Vorschau, bis du eine Wiederherstellungs-E-Mail bestätigst."
+        "Addresses" to "Adressen"
     )
     private fun part1() = mapOf(
+        "Admin" to "Admin",
+        "Administration" to "Verwaltung",
+        "Administration is a read-only preview until you verify a recovery email." to "Die Verwaltung ist eine schreibgeschützte Vorschau, bis du eine Wiederherstellungs-E-Mail bestätigst.",
         "Administration is unavailable. Check your access and try again." to "Die Verwaltung ist nicht verfügbar. Prüfe deinen Zugriff und versuche es erneut.",
         "Advanced" to "Erweitert",
         "Advanced connection settings" to "Erweiterte Verbindungseinstellungen",
@@ -295,10 +298,12 @@ private object DEMessages {
         "Attachment unavailable. Try again or open the website." to "Anhang nicht verfügbar. Versuche es erneut oder öffne die Website.",
         "Attachments" to "Anhänge",
         "Attachments and original files are copied. Basstok keeps checking for new email. Email files up to 10 MiB are supported, including attachments. Larger or unsupported email pauses copying; nothing is skipped." to "Anhänge und Originaldateien werden kopiert. Basstok prüft weiter auf neue E-Mails. Unterstützt werden E-Mail-Dateien bis 10 MiB einschließlich Anhängen. Bei größeren oder nicht unterstützten E-Mails wird das Kopieren angehalten. Es wird nichts übersprungen.",
+        "Attachments are copied when the outlet can verify your upload for this contribution." to "Anhänge werden kopiert, wenn der Kanal deinen Upload für diesen Beitrag bestätigen kann.",
         "Attachments are no longer available in this reply form. Your selected files are still here." to "In diesem Antwortformular sind keine Anhänge mehr möglich. Deine ausgewählten Dateien sind weiterhin hier.",
         "Attachments are not included." to "Anhänge sind nicht enthalten.",
         "Attachments aren’t available in Web yet." to "Anhänge sind im Web noch nicht verfügbar.",
         "Attachments changed before this item could be saved. Try again." to "Anhänge wurden vor dem Speichern geändert. Versuche es erneut.",
+        "Attachments copied: {0}" to "Kopierte Anhänge: {0}",
         "Attachments must be 8 MiB or smaller." to "Anhänge dürfen höchstens 8 MiB groß sein.",
         "Attachments: {0}" to "Anhänge: {0}",
         "Audience" to "Zielgruppe",
@@ -317,14 +322,14 @@ private object DEMessages {
         "Audio stopped. Review it before sending." to "Audioaufnahme gestoppt. Hör sie vor dem Senden an.",
         "Audio unavailable" to "Audio nicht verfügbar",
         "Aug" to "Aug.",
-        "August" to "August",
+        "August" to "August"
+    )
+    private fun part2() = mapOf(
         "Authentication" to "Authentifizierung",
         "Authentication realm" to "Authentifizierungsbereich",
         "Authentication request is invalid or expired." to "Die Authentifizierungsanfrage ist ungültig oder abgelaufen.",
         "Authentication unavailable." to "Authentifizierung nicht verfügbar.",
-        "Authenticator code" to "Code aus der Authenticator-App"
-    )
-    private fun part2() = mapOf(
+        "Authenticator code" to "Code aus der Authenticator-App",
         "Authorization code with PKCE S256 is required" to "Autorisierungscode mit PKCE S256 ist erforderlich",
         "Authorization is temporarily busy." to "Autorisierung ist vorübergehend ausgelastet.",
         "Authorization storage is unavailable." to "Autorisierungsspeicher ist nicht verfügbar.",
@@ -469,14 +474,14 @@ private object DEMessages {
         "Calling is unavailable" to "Telefonie nicht verfügbar",
         "Calling is unavailable. Reconnect your account." to "Anrufe sind nicht verfügbar. Verbinde dein Telefonkonto erneut.",
         "Calling isn’t available for this number." to "Für diese Nummer sind keine Anrufe möglich.",
-        "Calling line" to "Telefonleitung",
+        "Calling line" to "Telefonleitung"
+    )
+    private fun part3() = mapOf(
         "Calling number not confirmed" to "Abgehende Rufnummer nicht bestätigt",
         "Calling unavailable" to "Telefonie nicht verfügbar",
         "Calling…" to "Anruf läuft…",
         "Calls" to "Anrufe",
-        "Calls and fax" to "Anrufe und Fax"
-    )
-    private fun part3() = mapOf(
+        "Calls and fax" to "Anrufe und Fax",
         "Calls and texts to this number will stop. You may not be able to get the same number again." to "Anrufe und SMS an diese Nummer kommen nicht mehr an. Möglicherweise kannst du dieselbe Nummer später nicht erneut erhalten.",
         "Calls are available." to "Anrufe sind verfügbar.",
         "Calls can still connect. Basstok can’t confirm which number others see; it isn’t necessarily your sign-in number." to "Anrufe sind weiterhin möglich. Basstok kann nicht bestätigen, welche Rufnummer andere sehen. Es ist möglicherweise eine andere als die Nummer für deine Anmeldung.",
@@ -555,6 +560,7 @@ private object DEMessages {
         "Check deletion status" to "Löschstatus prüfen",
         "Check direct messages" to "Direktnachrichten prüfen",
         "Check email DNS" to "DNS-Einträge für E-Mail prüfen",
+        "Check for the copy" to "Nach der Kopie suchen",
         "Check messages" to "Nachrichten prüfen",
         "Check nameservers" to "Nameserver prüfen",
         "Check now" to "Jetzt prüfen",
@@ -620,15 +626,16 @@ private object DEMessages {
         "Choose a topic" to "Thema auswählen",
         "Choose address" to "Adresse auswählen",
         "Choose an account" to "Konto auswählen",
-        "Choose an account or open its link from your other device." to "Wähle ein Konto oder öffne den zugehörigen Link auf deinem anderen Gerät.",
+        "Choose an account or open its link from your other device." to "Wähle ein Konto oder öffne den zugehörigen Link auf deinem anderen Gerät."
+    )
+    private fun part4() = mapOf(
         "Choose an email address or add an email account. Your draft stays here." to "Wähle eine E-Mail-Adresse oder füge ein E-Mail-Konto hinzu. Dein Entwurf bleibt hier.",
         "Choose an image smaller than 8 MiB." to "Wähle ein Bild mit weniger als 8 MiB.",
         "Choose an update" to "Aktualisierung auswählen",
+        "Choose another Account" to "Anderes Konto wählen",
         "Choose another label or view all posts." to "Wähle ein anderes Label oder zeige alle Beiträge an.",
         "Choose at least one other Member" to "Wähle mindestens ein weiteres Mitglied",
-        "Choose between 1 and 31 valid people." to "Wähle 1 bis 31 verfügbare Personen."
-    )
-    private fun part4() = mapOf(
+        "Choose between 1 and 31 valid people." to "Wähle 1 bis 31 verfügbare Personen.",
         "Choose date and time" to "Datum und Uhrzeit auswählen",
         "Choose from contacts" to "Aus Kontakten auswählen",
         "Choose how to reach this number." to "Wähle, wie du diese Nummer erreichen möchtest.",
@@ -771,16 +778,16 @@ private object DEMessages {
         "Content access · {0}" to "Inhaltszugriff · {0}",
         "Content actions" to "Inhaltsaktionen",
         "Content composer received an inapplicable audience." to "Der Inhaltseditor hat eine unzulässige Zielgruppe erhalten.",
-        "Content cover line must be single-line text of at most 120 characters" to "Der Text auf dem Titelbild darf nur eine Zeile mit höchstens 120 Zeichen enthalten.",
+        "Content cover line must be single-line text of at most 120 characters" to "Der Text auf dem Titelbild darf nur eine Zeile mit höchstens 120 Zeichen enthalten."
+    )
+    private fun part5() = mapOf(
         "Content is now featured." to "Inhalt ist jetzt hervorgehoben.",
         "Content is unavailable" to "Inhalt nicht verfügbar",
         "Content moderation" to "Inhaltsmoderation",
         "Content moderation action is invalid" to "Inhaltsmoderationsaktion ist ungültig",
         "Content order must be oldest or newest" to "Inhaltsreihenfolge muss älteste oder neueste zuerst sein",
         "Content pagination" to "Inhaltsseiten",
-        "Content published." to "Inhalt veröffentlicht."
-    )
-    private fun part5() = mapOf(
+        "Content published." to "Inhalt veröffentlicht.",
         "Content replies are paused" to "Antworten sind pausiert",
         "Content saved on this iPhone" to "Inhalt auf diesem iPhone gespeichert",
         "Content state" to "Inhaltsstatus",
@@ -806,6 +813,7 @@ private object DEMessages {
         "Continue with your passkey…" to "Mit deinem Passkey fortfahren…",
         "Contributions on this page: {0}" to "Beiträge auf dieser Seite: {0}",
         "Controlled Member state changed; retry the request." to "Der Zustand des gesteuerten Mitglieds hat sich geändert; wiederhole die Anfrage.",
+        "Conversation" to "Unterhaltung",
         "Copy" to "Kopieren",
         "Copy Address" to "Adresse kopieren",
         "Copy DNS to Basstok" to "DNS zu Basstok kopieren",
@@ -816,6 +824,7 @@ private object DEMessages {
         "Copy existing email" to "Vorhandene E-Mails kopieren",
         "Copy existing records before changing nameservers." to "Kopiere bestehende Einträge, bevor du Nameserver änderst.",
         "Copy only the exact records supplied by your email provider. SMTP authentication does not verify DNS or delivery. Preserve existing senders, DKIM selectors, DMARC and inbox routing." to "Kopiere nur die genauen Einträge deines E-Mail-Anbieters. SMTP-Authentifizierung bestätigt weder DNS noch Zustellung. Behalte bestehende Absender, DKIM-Selektoren, DMARC und die Posteingangsrouten bei.",
+        "Copy saved" to "Kopie gespeichert",
         "Copying doesn’t set up or confirm forwarding. Keep Proton active while you check new arrivals and copied mail in Basstok. Some messages may appear twice." to "Das Kopieren richtet keine Weiterleitung ein und bestätigt sie nicht. Lass Proton aktiv, während du neue und kopierte E-Mails in Basstok prüfst. Manche E-Mails können doppelt erscheinen.",
         "Copying mail…" to "E-Mails werden kopiert…",
         "Copying needs attention" to "Kopiervorgang prüfen",
@@ -884,6 +893,7 @@ private object DEMessages {
         "Couldn’t find this channel." to "Dieser Kanal wurde nicht gefunden.",
         "Couldn’t finish closing the call. Retry to restore call audio." to "Der Anruf konnte nicht vollständig beendet werden. Versuche es erneut, um die Audiofunktion für Anrufe wiederherzustellen.",
         "Couldn’t finish closing the recording. Try again." to "Die Aufnahme konnte nicht vollständig abgeschlossen werden. Versuche es erneut.",
+        "Couldn’t finish creating the group. Try again." to "Die Gruppe konnte nicht vollständig erstellt werden. Versuche es erneut.",
         "Couldn’t finish local audio cleanup." to "Lokale Audiodaten konnten nicht vollständig bereinigt werden.",
         "Couldn’t finish setting up your account. Try again to continue." to "Dein Konto konnte nicht fertig eingerichtet werden. Versuche es erneut, um fortzufahren.",
         "Couldn’t finish setting up your community. Try again to continue." to "Deine Community konnte nicht fertig eingerichtet werden. Versuche es erneut, um fortzufahren.",
@@ -913,13 +923,16 @@ private object DEMessages {
         "Couldn’t load the community" to "Community konnte nicht geladen werden",
         "Couldn’t load the community photo. Try again." to "Das Community-Foto konnte nicht geladen werden. Versuche es erneut.",
         "Couldn’t load the original message." to "Die ursprüngliche Nachricht konnte nicht geladen werden.",
+        "Couldn’t load this encrypted group. Try again." to "Diese verschlüsselte Gruppe konnte nicht geladen werden. Versuche es erneut.",
         "Couldn’t load this message and its recipients." to "Diese Nachricht und ihre Empfänger konnten nicht geladen werden.",
         "Couldn’t load this page" to "Diese Seite konnte nicht geladen werden",
         "Couldn’t load usage" to "Nutzungsdaten konnten nicht geladen werden",
         "Couldn’t load your email addresses." to "Deine E-Mail-Adressen konnten nicht geladen werden.",
         "Couldn’t look up this recipient. Try again." to "Dieser Kontakt konnte nicht geprüft werden. Versuche es erneut.",
         "Couldn’t mark activity as read" to "Aktivität konnte nicht als gelesen markiert werden",
-        "Couldn’t mark messages as read. Try again." to "Nachrichten konnten nicht als gelesen markiert werden. Versuche es erneut.",
+        "Couldn’t mark messages as read. Try again." to "Nachrichten konnten nicht als gelesen markiert werden. Versuche es erneut."
+    )
+    private fun part6() = mapOf(
         "Couldn’t open Basstok" to "Basstok konnte nicht geöffnet werden",
         "Couldn’t open email" to "E-Mail konnte nicht geöffnet werden",
         "Couldn’t open recordings. Check your access and try again." to "Aufzeichnungen konnten nicht geöffnet werden. Prüfe deinen Zugriff und versuche es erneut.",
@@ -930,9 +943,7 @@ private object DEMessages {
         "Couldn’t open the original message. Try again." to "Die ursprüngliche Nachricht konnte nicht geöffnet werden. Versuche es erneut.",
         "Couldn’t open this PDF for fax. Try again." to "Dieses PDF konnte nicht für den Faxversand geöffnet werden. Versuche es erneut.",
         "Couldn’t open this account. Check its address and try again." to "Dieses Konto konnte nicht geöffnet werden. Prüfe seine Adresse und versuche es erneut.",
-        "Couldn’t open this channel. Try again." to "Dieser Kanal konnte nicht geöffnet werden. Versuche es erneut."
-    )
-    private fun part6() = mapOf(
+        "Couldn’t open this channel. Try again." to "Dieser Kanal konnte nicht geöffnet werden. Versuche es erneut.",
         "Couldn’t open this chat. Try again." to "Chat konnte nicht geöffnet werden. Versuche es erneut.",
         "Couldn’t open this contact" to "Dieser Kontakt konnte nicht geöffnet werden",
         "Couldn’t open this document. Try again." to "Dieses Dokument konnte nicht geöffnet werden. Versuche es erneut.",
@@ -1001,6 +1012,7 @@ private object DEMessages {
         "Couldn’t share contact" to "Kontakt konnte nicht geteilt werden",
         "Couldn’t share the file" to "Datei konnte nicht geteilt werden",
         "Couldn’t sign in" to "Anmeldung fehlgeschlagen",
+        "Couldn’t sign in to that personal Account. Try again." to "Die Anmeldung beim persönlichen Konto ist fehlgeschlagen. Versuche es erneut.",
         "Couldn’t sign in. Request a new code." to "Die Anmeldung ist fehlgeschlagen. Fordere einen neuen Code an.",
         "Couldn’t sign in. Retry the link or request a new email." to "Anmeldung fehlgeschlagen. Versuche den Link erneut oder fordere eine neue E-Mail an.",
         "Couldn’t start sign-in. Check the account before trying again." to "Die Anmeldung konnte nicht gestartet werden. Prüfe das Konto, bevor du es erneut versuchst.",
@@ -1051,6 +1063,7 @@ private object DEMessages {
         "Create an audience report for agencies and advertisers." to "Publikumsbericht für Agenturen und Werbetreibende erstellen.",
         "Create community" to "Community erstellen",
         "Create email address" to "E-Mail-Adresse erstellen",
+        "Create encrypted group" to "Verschlüsselte Gruppe erstellen",
         "Create invitation" to "Einladung erstellen",
         "Create or edit Content and Comments with selected Labels, including files." to "Inhalte und Kommentare mit ausgewählten Labels erstellen oder bearbeiten, einschließlich Dateien.",
         "Create or edit stories and replies with selected topics, including files." to "Beiträge und Antworten zu ausgewählten Themen erstellen oder bearbeiten, einschließlich Dateien.",
@@ -1069,7 +1082,9 @@ private object DEMessages {
         "Cropped from {0}" to "Ausschnitt aus {0}",
         "Current Terms could not be loaded. Try again." to "Die aktuellen Nutzungsbedingungen konnten nicht geladen werden. Versuche es erneut.",
         "Current plan" to "Aktueller Tarif",
-        "Current storage" to "Aktueller Speicher",
+        "Current storage" to "Aktueller Speicher"
+    )
+    private fun part7() = mapOf(
         "Custom label" to "Eigenes Label",
         "Cyan" to "Cyan",
         "DNS administration access is no longer available." to "Der Zugriff auf die DNS-Verwaltung ist nicht mehr verfügbar.",
@@ -1082,9 +1097,7 @@ private object DEMessages {
         "DNS hosting active" to "DNS-Hosting aktiv",
         "DNS hosting does not attach a website hostname or activate HTTPS. SMTP authentication is separate from DNS and delivery." to "DNS-Hosting verbindet keinen Website-Hostnamen und aktiviert kein HTTPS. SMTP-Authentifizierung ist von DNS und Zustellung getrennt.",
         "DNS hosting does not connect a website or activate HTTPS." to "DNS-Hosting verbindet keine Website und aktiviert kein HTTPS.",
-        "DNS is being updated. Review your draft and try again." to "DNS wird aktualisiert. Prüfe deinen Entwurf und versuche es erneut."
-    )
-    private fun part7() = mapOf(
+        "DNS is being updated. Review your draft and try again." to "DNS wird aktualisiert. Prüfe deinen Entwurf und versuche es erneut.",
         "DNS is managed by Basstok." to "DNS wird von Basstok verwaltet.",
         "DNS is unavailable. Reload saved state to check your access." to "DNS ist nicht verfügbar. Lade den gespeicherten Stand neu, um deinen Zugriff zu prüfen.",
         "DNS is unavailable. Reload to check your current access and saved records." to "DNS ist nicht verfügbar. Lade neu, um deinen aktuellen Zugriff und gespeicherte Einträge zu prüfen.",
@@ -1221,7 +1234,9 @@ private object DEMessages {
         "Edit photo" to "Foto bearbeiten",
         "Edit post" to "Beitrag bearbeiten",
         "Edit record" to "Eintrag bearbeiten",
-        "Edit reply" to "Antwort bearbeiten",
+        "Edit reply" to "Antwort bearbeiten"
+    )
+    private fun part8() = mapOf(
         "Edit story" to "Beitrag bearbeiten",
         "Edit this post on the website to preserve its formatting and attachments." to "Bearbeite diesen Beitrag auf der Website, damit Formatierung und Anhänge erhalten bleiben.",
         "Edit what people see at your address." to "Bearbeite, was unter deiner Adresse angezeigt wird.",
@@ -1234,9 +1249,7 @@ private object DEMessages {
         "Email address" to "E-Mail-Adresse",
         "Email address: {0}" to "E-Mail-Adresse: {0}",
         "Email addresses" to "E-Mail-Adressen",
-        "Email copying finished" to "E-Mails wurden kopiert"
-    )
-    private fun part8() = mapOf(
+        "Email copying finished" to "E-Mails wurden kopiert",
         "Email delivery" to "E-Mail-Zustellung",
         "Email is temporarily unavailable." to "E-Mail ist vorübergehend nicht verfügbar.",
         "Email is temporarily unavailable. Your draft stays here." to "E-Mail ist vorübergehend nicht verfügbar. Dein Entwurf bleibt hier.",
@@ -1268,6 +1281,7 @@ private object DEMessages {
         "Enable device notifications" to "Gerätebenachrichtigungen aktivieren",
         "Enable notifications" to "Benachrichtigungen aktivieren",
         "Enable phone setup" to "Telefoneinrichtung aktivieren",
+        "Encrypted group" to "Verschlüsselte Gruppe",
         "End call" to "Anruf beenden",
         "End the current call before answering or starting another." to "Beende den aktuellen Anruf, bevor du einen weiteren annimmst oder startest.",
         "End-to-end encrypted" to "Ende-zu-Ende-verschlüsselt",
@@ -1372,7 +1386,9 @@ private object DEMessages {
         "Find or create your Basstok." to "Finde oder erstelle dein Basstok.",
         "Find people" to "Personen finden",
         "Find someone" to "Person finden",
-        "Find what matters" to "Wichtiges finden",
+        "Find what matters" to "Wichtiges finden"
+    )
+    private fun part9() = mapOf(
         "Find your Basstok" to "Dein Basstok finden",
         "Find your community" to "Deine Community finden",
         "Find your domain" to "Domain finden",
@@ -1386,9 +1402,7 @@ private object DEMessages {
         "Finish disconnecting" to "Trennung abschließen",
         "Finish or cancel the current recording first." to "Beende oder verwirf zuerst die laufende Aufnahme.",
         "Finish or discard an unsent reply before starting another. You can still read this conversation." to "Schließe eine ungesendete Antwort ab oder verwirf sie, bevor du eine neue beginnst. Du kannst diese Unterhaltung weiterhin lesen.",
-        "Finish publishing the saved Content before creating another." to "Veröffentliche den gespeicherten Inhalt, bevor du einen weiteren erstellst."
-    )
-    private fun part9() = mapOf(
+        "Finish publishing the saved Content before creating another." to "Veröffentliche den gespeicherten Inhalt, bevor du einen weiteren erstellst.",
         "Finish sending saved attachments before adding more." to "Sende die gespeicherten Anhänge, bevor du weitere hinzufügst.",
         "Finish sending saved work before creating more." to "Sende die gespeicherte Arbeit, bevor du weitere erstellst.",
         "Finish the current passkey request first." to "Schließe zuerst die aktuelle Passkey-Anfrage ab.",
@@ -1396,6 +1410,7 @@ private object DEMessages {
         "Finish the pending administration change first." to "Schließe zuerst die ausstehende Verwaltungsänderung ab.",
         "Finish with your email provider, then refresh this page. You can also cancel and start again." to "Schließe die Einrichtung bei deinem E-Mail-Anbieter ab und aktualisiere diese Seite. Du kannst auch abbrechen und neu beginnen.",
         "Finishing…" to "Wird abgeschlossen…",
+        "First page" to "Erste Seite",
         "First post" to "Erster Beitrag",
         "Flags" to "Flags",
         "Flags (0 or 128)" to "Flags (0 oder 128)",
@@ -1429,6 +1444,7 @@ private object DEMessages {
         "Fresh from your community" to "Neues aus deiner Community",
         "From" to "Von",
         "From earlier months" to "Aus früheren Monaten",
+        "From {0}" to "Von {0}",
         "From:" to "Von:",
         "From: {0}" to "Von: {0}",
         "From: {0}\nAccount: {1}" to "Von: {0}\nKonto: {1}",
@@ -1444,6 +1460,12 @@ private object DEMessages {
         "Gray" to "Grau",
         "Green" to "Grün",
         "Group" to "Gruppe",
+        "Group creator" to "Gruppe erstellt von",
+        "Group invitation" to "Gruppeneinladung",
+        "Group member" to "Gruppenmitglied",
+        "Group members" to "Gruppenmitglieder",
+        "Group membership changed. Refresh and review the current members." to "Die Gruppenmitglieder haben sich geändert. Aktualisiere die Ansicht und überprüfe die Mitglieder.",
+        "Group membership changed. Review the current members before sending again." to "Die Gruppenmitglieder haben sich geändert. Überprüfe vor dem erneuten Senden, wer jetzt zur Gruppe gehört.",
         "Group name" to "Gruppenname",
         "Group name (optional)" to "Gruppenname (optional)",
         "Group name is too long" to "Gruppenname ist zu lang",
@@ -1509,12 +1531,16 @@ private object DEMessages {
         "Import storage error" to "Importspeicherfehler",
         "Import storage error\n" to "Importspeicherfehler\n",
         "Import update in progress" to "Import wird aktualisiert",
+        "Imported conversations" to "Importierte Unterhaltungen",
+        "Imported conversations are unavailable." to "Importierte Unterhaltungen sind nicht verfügbar.",
         "Imported email · Source status is not a Basstok delivery" to "Importierte E-Mail · Der Status stammt aus der Quelle und bestätigt keine Zustellung durch Basstok",
         "Imported history" to "Importierter Verlauf",
         "Imported history · Read-only" to "Importierter Verlauf · Schreibgeschützt",
         "Imported message" to "Importierte Nachricht",
         "Imported · Source draft, not scheduled to send" to "Importiert · Entwurf aus der Quelle ohne geplanten Versand",
-        "Imported · Source received email" to "Importiert · In der Quelle empfangen",
+        "Imported · Source received email" to "Importiert · In der Quelle empfangen"
+    )
+    private fun part10() = mapOf(
         "Imported · Source schedule is inactive" to "Importiert · Geplanter Versand aus der Quelle ist inaktiv",
         "Imported · Source sent email" to "Importiert · In der Quelle gesendet",
         "Importing chat…" to "Chat wird importiert…",
@@ -1538,9 +1564,7 @@ private object DEMessages {
         "Indicative prices only. Nothing is reserved or purchased." to "Unverbindliche Preise. Es wird nichts reserviert oder gekauft.",
         "Indigo" to "Indigo",
         "Info" to "Info",
-        "Information" to "Informationen"
-    )
-    private fun part10() = mapOf(
+        "Information" to "Informationen",
         "Insightful" to "Aufschlussreich",
         "Inspect DNS records" to "DNS-Einträge ansehen",
         "Inspect counts: " to "Inspect counts: ",
@@ -1572,6 +1596,7 @@ private object DEMessages {
         "Join" to "Beitreten",
         "Join a community" to "Einer Community beitreten",
         "Join community" to "Community beitreten",
+        "Join group" to "Gruppe beitreten",
         "Join now" to "Jetzt beitreten",
         "Join this community" to "Dieser Community beitreten",
         "Join this community with a new membership. You can save a way to sign in later." to "Tritt dieser Community als neues Mitglied bei. Du kannst später eine Anmeldemethode hinterlegen.",
@@ -1586,9 +1611,11 @@ private object DEMessages {
         "Junk" to "Spam",
         "Keep Draft" to "Entwurf behalten",
         "Keep Editing" to "Weiter bearbeiten",
+        "Keep a personal copy" to "Persönliche Kopie behalten",
         "Keep a private, read-only copy of one WhatsApp chat in Basstok." to "Speichere eine private, schreibgeschützte Kopie eines WhatsApp-Chats in Basstok.",
         "Keep connected" to "Verbunden lassen",
         "Keep connection" to "Verbindung behalten",
+        "Keep copy" to "Kopie behalten",
         "Keep draft" to "Entwurf behalten",
         "Keep exploring" to "Weiter erkunden",
         "Keep exploring this topic" to "Dieses Thema weiter erkunden",
@@ -1663,7 +1690,9 @@ private object DEMessages {
         "Loading email accounts" to "E-Mail-Konten werden geladen",
         "Loading email settings…" to "E-Mail-Einstellungen werden geladen…",
         "Loading message…" to "Nachricht wird geladen…",
-        "Loading phone status" to "Telefonstatus wird geladen",
+        "Loading phone status" to "Telefonstatus wird geladen"
+    )
+    private fun part11() = mapOf(
         "Loading profile…" to "Profil wird geladen…",
         "Loading storage…" to "Speicher wird geladen…",
         "Loading usage" to "Nutzungsdaten werden geladen",
@@ -1690,9 +1719,7 @@ private object DEMessages {
         "Manage members, control access to discussions and choose who helps run your community. Retrieve your stored data through Administration → Data and storage." to "Verwalte Mitglieder und den Zugriff auf Diskussionen und entscheide, wer deine Community mitverwaltet. Deine gespeicherten Daten findest du unter Verwaltung → Daten und Speicher.",
         "Manage optional activity email from your account. Email delivery tests are sent only when explicitly requested." to "Verwalte optionale Aktivitäts-E-Mails in deinem Konto. Test-E-Mails werden nur auf ausdrückliche Anfrage gesendet.",
         "Manage optional activity email." to "Optionale Aktivitäts-E-Mails verwalten.",
-        "Manage passkeys at your permanent address" to "Passkeys an deiner dauerhaften Adresse verwalten"
-    )
-    private fun part11() = mapOf(
+        "Manage passkeys at your permanent address" to "Passkeys an deiner dauerhaften Adresse verwalten",
         "Manage plan" to "Tarif verwalten",
         "Manage storage" to "Speicher verwalten",
         "Manage story" to "Beitrag verwalten",
@@ -1756,12 +1783,14 @@ private object DEMessages {
         "Messages and faxes appear in {0}." to "Nachrichten und Faxe erscheinen in {0}.",
         "Messages and faxes stay in the selected chat." to "Nachrichten und Faxe bleiben im ausgewählten Chat.",
         "Messages and posts" to "Nachrichten und Beiträge",
+        "Messages can be sent when the invited members have joined." to "Sobald die eingeladenen Personen beigetreten sind, kannst du Nachrichten senden.",
         "Messages copied" to "Kopierte Nachrichten",
         "Messages stay here. Restore your previous mail routing before disconnecting." to "Die Nachrichten bleiben hier. Stelle deine bisherige E-Mail-Zustellung wieder her, bevor du die Verbindung trennst.",
         "Messages stay private to their participants." to "Nachrichten bleiben den Teilnehmern vorbehalten.",
         "Messages unavailable" to "Nachrichten nicht verfügbar",
         "Messages, calls and documents." to "Nachrichten, Anrufe und Dokumente.",
         "Messages, email and a little credit for your first calls and faxes." to "Nachrichten, E-Mail und etwas Guthaben für deine ersten Anrufe und Faxe.",
+        "Messages: {0}" to "Nachrichten: {0}",
         "Message…" to "Nachricht…",
         "Microphone" to "Mikrofon",
         "Microsoft" to "Microsoft",
@@ -1797,6 +1826,7 @@ private object DEMessages {
         "More calls may be available." to "Möglicherweise sind weitere Anrufe verfügbar.",
         "More chats" to "Weitere Chats",
         "More contacts" to "Weitere Kontakte",
+        "More groups" to "Weitere Gruppen",
         "More matches" to "Weitere Treffer",
         "More members" to "Weitere Mitglieder",
         "More messages" to "Weitere Nachrichten",
@@ -1812,7 +1842,9 @@ private object DEMessages {
         "Move community…" to "Community verschieben…",
         "Move incoming texts" to "Eingehende SMS umleiten",
         "Move incoming texts to this Chat? This replaces the current receiving integration, including backup delivery." to "Eingehende SMS an diesen Chat umleiten? Dies ersetzt die bisherige Empfangsanbindung einschließlich der Ersatzzustellung.",
-        "Move these messages to a new mailbox." to "Bewege diese Nachrichten in ein neues Postfach.",
+        "Move these messages to a new mailbox." to "Bewege diese Nachrichten in ein neues Postfach."
+    )
+    private fun part12() = mapOf(
         "Move to Junk" to "In „Spam“ bewegen",
         "Move to {0}" to "Nach {0} bewegen",
         "Move your community to this bucket" to "Deine Community in diesen Bucket verschieben",
@@ -1842,9 +1874,7 @@ private object DEMessages {
         "New Member reports will appear here." to "Neue Mitgliedsmeldungen erscheinen hier.",
         "New Message" to "Neue Nachricht",
         "New Messages may be available." to "Neue Nachrichten sind möglicherweise verfügbar.",
-        "New calling line" to "Neue Telefonleitung"
-    )
-    private fun part12() = mapOf(
+        "New calling line" to "Neue Telefonleitung",
         "New community" to "Neue Community",
         "New discussion" to "Neue Diskussion",
         "New email" to "Neue E-Mail",
@@ -1892,6 +1922,7 @@ private object DEMessages {
         "No comments yet. Be the first to join the discussion." to "Noch keine Kommentare. Eröffne die Diskussion.",
         "No communities yet" to "Noch keine Communitys",
         "No confirmed send result is recorded yet. Checking does not send email." to "Für den Versand liegt noch keine Bestätigung vor. Beim Prüfen wird keine E-Mail gesendet.",
+        "No copy was found. Review before trying again." to "Es wurde keine Kopie gefunden. Prüfe die Auswahl vor einem neuen Versuch.",
         "No direct messages" to "Keine Direktnachrichten",
         "No domains added yet." to "Noch keine Domains hinzugefügt.",
         "No drafts" to "Keine Entwürfe",
@@ -1902,6 +1933,7 @@ private object DEMessages {
         "No faxes yet" to "Noch keine Faxe",
         "No hosted DNS zones yet." to "Noch keine gehosteten DNS-Zonen.",
         "No image selected" to "Kein Bild ausgewählt",
+        "No imported conversations" to "Keine importierten Unterhaltungen",
         "No matches in loaded activity" to "Keine Treffer in den geladenen Aktivitäten",
         "No matches in this part of the community." to "Keine Treffer in diesem Bereich der Community.",
         "No matches in this part of the search." to "In diesem Teil der Suche gibt es keine Treffer.",
@@ -1938,6 +1970,7 @@ private object DEMessages {
         "No results yet" to "Noch keine Ergebnisse",
         "No saved account for this number." to "Für diese Nummer ist kein Konto gespeichert.",
         "No saved communities" to "Keine gespeicherten Communitys",
+        "No saved contributions" to "Keine gespeicherten Beiträge",
         "No saved zone." to "Keine gespeicherte Zone.",
         "No scheduled email" to "Keine geplanten E-Mails",
         "No scheduled messages" to "Keine geplanten Nachrichten",
@@ -1961,7 +1994,9 @@ private object DEMessages {
         "Not enough calling credit. Check your plan in Settings." to "Dein Guthaben für Anrufe reicht nicht aus. Prüfe deinen Tarif in den Einstellungen.",
         "Not now" to "Nicht jetzt",
         "Not ready" to "Nicht bereit",
-        "Not reported" to "Nicht gemeldet",
+        "Not reported" to "Nicht gemeldet"
+    )
+    private fun part13() = mapOf(
         "Not selected" to "Nicht ausgewählt",
         "Not sent" to "Nicht gesendet",
         "Not set" to "Nicht festgelegt",
@@ -1994,9 +2029,7 @@ private object DEMessages {
         "Object Storage returned an aborted upload admission." to "Object Storage hat eine abgebrochene Upload-Zulassung zurückgegeben.",
         "Object Storage returned an invalid recording upload." to "Object Storage hat einen ungültigen Aufnahmeupload zurückgegeben.",
         "Object Storage returned an invalid upload admission." to "Object Storage hat eine ungültige Upload-Zulassung zurückgegeben.",
-        "Object Storage returned an invalid upload part size." to "Object Storage hat eine ungültige Upload-Teilgröße zurückgegeben."
-    )
-    private fun part13() = mapOf(
+        "Object Storage returned an invalid upload part size." to "Object Storage hat eine ungültige Upload-Teilgröße zurückgegeben.",
         "Object Storage returned an invalid upload." to "Object Storage hat einen ungültigen Upload zurückgegeben.",
         "Object Storage returned an out-of-range upload part." to "Object Storage hat einen Upload-Teil außerhalb des Bereichs zurückgegeben.",
         "Oct" to "Okt.",
@@ -2041,11 +2074,13 @@ private object DEMessages {
         "Open activity" to "Aktivität öffnen",
         "Open another Basstok" to "Ein anderes Basstok öffnen",
         "Open community" to "Community öffnen",
+        "Open conversation" to "Unterhaltung öffnen",
         "Open in Maps" to "In „Karten“ öffnen",
         "Open link" to "Link öffnen",
         "Open link on website" to "Link auf der Website öffnen",
         "Open message" to "Nachricht öffnen",
         "Open messages" to "Nachrichten öffnen",
+        "Open or paste the sign-in link from your email to return to the copy." to "Öffne den Anmeldelink aus deiner E-Mail oder füge ihn ein, um zur Kopie zurückzukehren.",
         "Open post" to "Beitrag öffnen",
         "Open reports" to "Offene Meldungen",
         "Open safety reports" to "Sicherheitsmeldungen öffnen",
@@ -2111,7 +2146,9 @@ private object DEMessages {
         "Overview" to "Übersicht",
         "Ownership pending" to "Inhaberschaft ausstehend",
         "Ownership verified; DNS hosting is separate" to "Inhaberschaft bestätigt; DNS-Hosting ist separat",
-        "Ownership verified; hosting not published" to "Inhaberschaft bestätigt; Hosting nicht veröffentlicht",
+        "Ownership verified; hosting not published" to "Inhaberschaft bestätigt; Hosting nicht veröffentlicht"
+    )
+    private fun part14() = mapOf(
         "PDF document" to "PDF-Dokument",
         "Page not found" to "Seite nicht gefunden",
         "Page unavailable" to "Seite nicht verfügbar",
@@ -2146,9 +2183,7 @@ private object DEMessages {
         "Paste the recovery link" to "Wiederherstellungslink einfügen",
         "Paste the sign-in link" to "Den Anmeldelink einfügen",
         "Paste your sign-in link to continue." to "Füge deinen Anmeldelink ein, um fortzufahren.",
-        "Pause" to "Pause"
-    )
-    private fun part14() = mapOf(
+        "Pause" to "Pause",
         "Pause activity notifications and email while importing or testing. Sign-in and recovery email remain available. Paused activity will not be sent later." to "Pausiere Aktivitätsbenachrichtigungen und E-Mails beim Importieren oder Testen. Anmelde- und Wiederherstellungs-E-Mails bleiben verfügbar. Pausierte Aktivitäten werden nicht nachträglich versendet.",
         "Pause audio" to "Audio pausieren",
         "Pause notifications" to "Benachrichtigungen pausieren",
@@ -2263,7 +2298,9 @@ private object DEMessages {
         "Profile image" to "Profilbild",
         "Profile photo" to "Profilfoto",
         "Profile unavailable" to "Profil nicht verfügbar",
-        "Profile unavailable. Check your access and try again." to "Profil nicht verfügbar. Prüfe deinen Zugriff und versuche es erneut.",
+        "Profile unavailable. Check your access and try again." to "Profil nicht verfügbar. Prüfe deinen Zugriff und versuche es erneut."
+    )
+    private fun part15() = mapOf(
         "Proposed DNS records" to "Vorgeschlagene DNS-Einträge",
         "Protects your account. It is not your outgoing number." to "Diese Nummer schützt dein Konto. Sie dient nicht als Absendernummer.",
         "Proton Mail" to "Proton Mail",
@@ -2298,9 +2335,7 @@ private object DEMessages {
         "Publishing imported data…" to "Importierte Daten werden veröffentlicht…",
         "Publishing is temporarily unavailable. Try again in a moment." to "Veröffentlichen ist gerade nicht möglich. Versuche es gleich noch einmal.",
         "Publishing wasn’t permitted" to "Veröffentlichung nicht erlaubt",
-        "Pull to refresh and try again." to "Zum Aktualisieren ziehen und erneut versuchen."
-    )
-    private fun part15() = mapOf(
+        "Pull to refresh and try again." to "Zum Aktualisieren ziehen und erneut versuchen.",
         "Purchase cancelled." to "Kauf abgebrochen.",
         "Purchase checked." to "Kauf geprüft.",
         "Purple" to "Purpur",
@@ -2415,7 +2450,9 @@ private object DEMessages {
         "Recordings waiting to save" to "Aufnahmen zum Speichern",
         "Recording…" to "Aufnahme läuft…",
         "Records are served by Basstok. Set these nameservers at your registrar, then check them here. HTTPS and email setup are separate." to "Basstok stellt die Einträge bereit. Trage diese Nameserver bei deinem Registrar ein und prüfe sie dann hier. HTTPS und E-Mail werden separat eingerichtet.",
-        "Records this device’s microphone and visible call screen. Other participants’ audio may be absent. Recording stops when you leave this screen; your call continues." to "Zeichnet das Mikrofon dieses Geräts und den sichtbaren Anrufbildschirm auf. Der Ton anderer Teilnehmer fehlt möglicherweise. Wenn du diesen Bildschirm verlässt, endet die Aufnahme. Dein Anruf läuft weiter.",
+        "Records this device’s microphone and visible call screen. Other participants’ audio may be absent. Recording stops when you leave this screen; your call continues." to "Zeichnet das Mikrofon dieses Geräts und den sichtbaren Anrufbildschirm auf. Der Ton anderer Teilnehmer fehlt möglicherweise. Wenn du diesen Bildschirm verlässt, endet die Aufnahme. Dein Anruf läuft weiter."
+    )
+    private fun part16() = mapOf(
         "Records were found, but their values differ." to "Einträge wurden gefunden, ihre Werte weichen aber ab.",
         "Recover account" to "Konto wiederherstellen",
         "Recover account to reply" to "Zum Antworten Konto wiederherstellen",
@@ -2450,9 +2487,7 @@ private object DEMessages {
         "Release number" to "Rufnummer freigeben",
         "Release your number?" to "Deine Rufnummer freigeben?",
         "Reload" to "Neu laden",
-        "Reload Draft?" to "Entwurf neu laden?"
-    )
-    private fun part16() = mapOf(
+        "Reload Draft?" to "Entwurf neu laden?",
         "Reload contacts" to "Kontakte neu laden",
         "Reload current records" to "Aktuelle Einträge neu laden",
         "Reload current status" to "Aktuellen Status neu laden",
@@ -2493,6 +2528,7 @@ private object DEMessages {
         "Remove this recording from this device?" to "Diese Aufnahme von diesem Gerät entfernen?",
         "Remove website" to "Website entfernen",
         "Remove {0}" to "{0} entfernen",
+        "Remove {0}?" to "{0} entfernen?",
         "Removing access stops future automation. Previous contributions stay." to "Wenn du den Zugriff entfernst, enden künftige automatische Aktionen. Bisherige Beiträge bleiben erhalten.",
         "Rename" to "Umbenennen",
         "Renewal" to "Verlängerung",
@@ -2566,7 +2602,9 @@ private object DEMessages {
         "Required response field is not an integer: {0}" to "Erforderliches Antwortfeld ist keine Ganzzahl: {0}",
         "Required response field is outside its valid range: {0}" to "Erforderliches Antwortfeld liegt außerhalb des gültigen Bereichs: {0}",
         "Required sign-in, security and account emails are always separate." to "Erforderliche E-Mails zur Anmeldung, zur Sicherheit und zum Konto werden immer separat behandelt.",
-        "Resolution note" to "Abschlussnotiz",
+        "Resolution note" to "Abschlussnotiz"
+    )
+    private fun part17() = mapOf(
         "Resolution note (Optional)" to "Notiz zur Entscheidung (optional)",
         "Resolve Report" to "Meldung abschließen",
         "Resolve report" to "Meldung abschließen",
@@ -2589,6 +2627,7 @@ private object DEMessages {
         "Retry Saving" to "Speichern erneut versuchen",
         "Retry call" to "Anruf erneut versuchen",
         "Retry change" to "Änderung erneut versuchen",
+        "Retry loading groups" to "Gruppen erneut laden",
         "Retry recording cleanup" to "Bereinigung der Aufnahme erneut versuchen",
         "Retry same text" to "Dieselbe SMS erneut versuchen",
         "Retry saving" to "Speichern erneut versuchen",
@@ -2602,11 +2641,10 @@ private object DEMessages {
         "Return to call" to "Zum Anruf zurückkehren",
         "Return to discovery" to "Zur Übersicht",
         "Return to its community to finish or discard it." to "Kehre zur zugehörigen Community zurück, um den Entwurf fertigzustellen oder zu verwerfen.",
-        "Return to the browser or app that requested this email and paste the link there, or request a fresh sign-in here." to "Kehre zu dem Browser oder der App zurück, in dem bzw. der du diese E-Mail angefordert hast, und füge den Link dort ein, oder fordere hier eine neue Anmeldung an."
-    )
-    private fun part17() = mapOf(
+        "Return to the browser or app that requested this email and paste the link there, or request a fresh sign-in here." to "Kehre zu dem Browser oder der App zurück, in dem bzw. der du diese E-Mail angefordert hast, und füge den Link dort ein, oder fordere hier eine neue Anmeldung an.",
         "Return to the browser or app that requested this email and paste the link there, or request a new email here." to "Kehre zu dem Browser oder der App zurück, in der du diese E-Mail angefordert hast, und füge den Link dort ein. Du kannst hier auch eine neue E-Mail anfordern.",
         "Return to the browser or app where you requested sign-in and paste the link there. To use this browser instead, request a fresh link here." to "Kehre zu dem Browser oder der App zurück, in dem bzw. der du die Anmeldung angefordert hast, und füge den Link dort ein. Um stattdessen diesen Browser zu verwenden, fordere hier einen neuen Link an.",
+        "Return to the copy to request a fresh sign-in link." to "Fordere einen neuen Anmeldelink bei der Kopie an.",
         "Return to the device that requested this email and paste the link there, or request a fresh sign-in here." to "Kehre zu dem Gerät zurück, auf dem du diese E-Mail angefordert hast, und füge den Link dort ein, oder fordere hier eine neue Anmeldung an.",
         "Return to the device where you started to finish connecting Cloudflare." to "Kehre zu dem Gerät zurück, auf dem du begonnen hast, um die Verbindung mit Cloudflare abzuschließen.",
         "Return to the device where you started. You can continue your saved action there." to "Kehre zu dem Gerät zurück, auf dem du begonnen hast. Dort kannst du deine gespeicherte Aktion fortsetzen.",
@@ -2682,6 +2720,9 @@ private object DEMessages {
         "Saved Content wasn’t permitted" to "Gespeicherter Inhalt nicht erlaubt",
         "Saved action wasn’t permitted" to "Gespeicherte Aktion nicht erlaubt",
         "Saved communities" to "Gespeicherte Communitys",
+        "Saved contribution" to "Gespeicherter Beitrag",
+        "Saved contributions" to "Gespeicherte Beiträge",
+        "Saved contributions are unavailable." to "Gespeicherte Beiträge sind nicht verfügbar.",
         "Saved history is unavailable. Figures use live traffic only." to "Gespeicherte Verlaufsdaten sind vorübergehend nicht verfügbar. Die Zahlen beruhen auf aktuell erfassten Zugriffen.",
         "Saved messages" to "Gespeicherte Nachrichten",
         "Saved native DNS records" to "Gespeicherte native DNS-Einträge",
@@ -2713,7 +2754,9 @@ private object DEMessages {
         "Schedule email" to "E-Mail planen",
         "Schedule storage is unavailable" to "Zeitplanspeicher ist nicht verfügbar",
         "Schedule storage is unavailable\n" to "Zeitplanspeicher ist nicht verfügbar\n",
-        "Scheduled" to "Geplant",
+        "Scheduled" to "Geplant"
+    )
+    private fun part18() = mapOf(
         "Scheduled message" to "Geplante Nachricht",
         "Scheduled messages" to "Geplante Nachrichten",
         "Search" to "Suchen",
@@ -2754,9 +2797,7 @@ private object DEMessages {
         "Select an update to return to the exact Content or Message." to "Wähle eine Aktualisierung, um zum entsprechenden Inhalt oder zur Nachricht zurückzukehren.",
         "Select up to 64 members." to "Wähle bis zu 64 Mitglieder.",
         "Selected" to "Ausgewählt",
-        "Selected ({0}/{1})" to "Ausgewählt ({0}/{1})"
-    )
-    private fun part18() = mapOf(
+        "Selected ({0}/{1})" to "Ausgewählt ({0}/{1})",
         "Selected conversation" to "Ausgewählte Unterhaltung",
         "Selected fax line unavailable" to "Ausgewählte Faxleitung nicht verfügbar",
         "Selected text service unavailable" to "Ausgewählter SMS-Dienst nicht verfügbar",
@@ -2800,6 +2841,7 @@ private object DEMessages {
         "Send to Basstok" to "An Basstok senden",
         "Send to {0} on {1} as {2}" to "Als {2} an {0} auf {1} senden",
         "Send to {0}, {1}, as {2}" to "An {0}, {1}, als {2} senden",
+        "Send unconfirmed" to "Versand nicht bestätigt",
         "Send using" to "Senden über",
         "Send verification code" to "Bestätigungscode senden",
         "Send verification email" to "Bestätigungs-E-Mail senden",
@@ -2864,7 +2906,9 @@ private object DEMessages {
         "Shared location" to "Geteilter Standort",
         "Shared phone lines" to "Gemeinsam genutzte Telefonleitungen",
         "Shared posts and messages" to "Gemeinsame Beiträge und Nachrichten",
-        "Shared posts and messages, separate from your account." to "Gemeinsame Beiträge und Nachrichten, getrennt von deinem Konto.",
+        "Shared posts and messages, separate from your account." to "Gemeinsame Beiträge und Nachrichten, getrennt von deinem Konto."
+    )
+    private fun part19() = mapOf(
         "Shared sending number. Replies do not reach you." to "Gemeinsam genutzte Absendernummer. Antworten erreichen dich nicht.",
         "Shared service" to "Gemeinsam genutzter Dienst",
         "Shares your email address and a link to message or call you in Basstok. Your mobile number is not included." to "Teilt deine E-Mail-Adresse und einen Link, über den dir andere in Basstok schreiben oder dich anrufen können. Deine Mobilnummer wird nicht geteilt.",
@@ -2887,6 +2931,8 @@ private object DEMessages {
         "Sign in again to manage Apps." to "Melde dich erneut an, um Apps zu verwalten.",
         "Sign in on the web" to "Im Web anmelden",
         "Sign in to Basstok" to "Bei Basstok anmelden",
+        "Sign in to another Account" to "Bei einem anderen Konto anmelden",
+        "Sign in to both Accounts and review the copy again." to "Melde dich bei beiden Konten an und prüfe die Kopie erneut.",
         "Sign in to comment" to "Zum Kommentieren anmelden",
         "Sign in to continue." to "Melde dich an, um fortzufahren.",
         "Sign in to find people." to "Melde dich an, um Personen zu finden.",
@@ -2900,15 +2946,14 @@ private object DEMessages {
         "Sign in to see direct and group messages." to "Melde dich an, um Direkt- und Gruppennachrichten zu sehen.",
         "Sign in to see replies and messages that matter to you." to "Melde dich an, um für dich relevante Antworten und Nachrichten zu sehen.",
         "Sign in to that account on this device, then scan a new code." to "Melde dich auf diesem Gerät bei dem Konto an und scanne dann einen neuen Code.",
+        "Sign in to your personal Account to continue." to "Melde dich bei deinem persönlichen Konto an, um fortzufahren.",
         "Sign in to {0}" to "Bei {0} anmelden",
         "Sign in with a passkey" to "Mit einem Passkey anmelden",
         "Sign in with another account" to "Mit einem anderen Konto anmelden",
         "Sign in with email" to "Mit E-Mail anmelden",
         "Sign in with your new passkey to continue." to "Melde dich mit deinem neuen Passkey an, um fortzufahren.",
         "Sign out" to "Abmelden",
-        "Sign out before signing in to another account." to "Melde dich ab, bevor du dich bei einem anderen Konto anmeldest."
-    )
-    private fun part19() = mapOf(
+        "Sign out before signing in to another account." to "Melde dich ab, bevor du dich bei einem anderen Konto anmeldest.",
         "Sign-in could not be confirmed. Check Sign-In to read its current status." to "Die Anmeldung konnte nicht bestätigt werden. Tippe auf „Anmeldung prüfen“, um den aktuellen Status zu sehen.",
         "Sign-in could not be confirmed. Refresh connections before trying again." to "Die Anmeldung konnte nicht bestätigt werden. Aktualisiere die Verbindungen, bevor du es erneut versuchst.",
         "Sign-in could not be verified. Open a post on the website and try Done again, or cancel." to "Die Anmeldung konnte nicht überprüft werden. Öffne einen Beitrag auf der Website und tippe erneut auf „Fertig“ oder brich ab.",
@@ -3013,7 +3058,9 @@ private object DEMessages {
         "Summary" to "Zusammenfassung",
         "Supplied files" to "Bereitgestellte Dateien",
         "Support" to "Support",
-        "Supporter" to "Unterstützer",
+        "Supporter" to "Unterstützer"
+    )
+    private fun part20() = mapOf(
         "Supporter access" to "Unterstützerzugriff",
         "Supporter access updated." to "Unterstützerzugriff aktualisiert.",
         "Supporter selection is invalid" to "Unterstützerauswahl ist ungültig",
@@ -3058,9 +3105,7 @@ private object DEMessages {
         "Terms" to "Nutzungsbedingungen",
         "Terms accepted." to "Bedingungen akzeptiert.",
         "Terms accepted. You can publish, reply, and message." to "Bedingungen akzeptiert. Du kannst veröffentlichen, antworten und Nachrichten senden.",
-        "Terms and privacy" to "Nutzungsbedingungen und Datenschutz"
-    )
-    private fun part20() = mapOf(
+        "Terms and privacy" to "Nutzungsbedingungen und Datenschutz",
         "Terms of Use" to "Nutzungsbedingungen",
         "Terms of Use accepted." to "Nutzungsbedingungen akzeptiert.",
         "Terms of use" to "Nutzungsbedingungen",
@@ -3089,6 +3134,7 @@ private object DEMessages {
         "The Chat is unavailable." to "Der Chat ist nicht verfügbar.",
         "The Organization data could not be loaded. Try again in a moment." to "Die Organisationsdaten konnten nicht geladen werden. Versuche es gleich erneut.",
         "The attachment changed while it was uploading." to "Der Anhang wurde während des Uploads geändert.",
+        "The attachment could not be saved." to "Der Anhang konnte nicht gespeichert werden.",
         "The attachment is empty." to "Der Anhang ist leer.",
         "The authorization grant is invalid, expired, or revoked." to "Die Autorisierung ist ungültig, abgelaufen oder widerrufen.",
         "The call could not be updated." to "Der Anruf konnte nicht aktualisiert werden.",
@@ -3121,6 +3167,7 @@ private object DEMessages {
         "The pending attachment directory is unavailable." to "Das Verzeichnis für ausstehende Anhänge ist nicht verfügbar.",
         "The pending captured attachment is unavailable." to "Der ausstehende aufgenommene Anhang ist nicht verfügbar.",
         "The pending recording directory is unavailable." to "Das Verzeichnis für ausstehende Aufnahmen ist nicht verfügbar.",
+        "The personal copy could not be confirmed." to "Die persönliche Kopie konnte nicht bestätigt werden.",
         "The plan could not be checked. Refresh before trying again; don’t buy again." to "Das Abo konnte nicht geprüft werden. Aktualisiere den Status, bevor du es erneut versuchst. Kaufe kein weiteres Abo.",
         "The preference change is not confirmed. Read the current preference before trying again." to "Die Änderung der Einstellung ist nicht bestätigt. Rufe die aktuelle Einstellung ab, bevor du es erneut versuchst.",
         "The recording changed while uploading." to "Die Aufnahme wurde während des Uploads geändert.",
@@ -3139,9 +3186,12 @@ private object DEMessages {
         "The saved presentation belongs to a different Organization." to "Die gespeicherte Darstellung gehört zu einer anderen Organisation.",
         "The selected attachment URI is unsupported." to "Die URI des ausgewählten Anhangs wird nicht unterstützt.",
         "The selected caller ID is unavailable for this destination." to "Die ausgewählte abgehende Rufnummer ist für dieses Ziel nicht verfügbar.",
+        "The selected source changed. Open it again to review." to "Die gewählte Quelle hat sich geändert. Öffne sie erneut zur Prüfung.",
+        "The selected source could not be opened." to "Die gewählte Quelle konnte nicht geöffnet werden.",
         "The selected text service is unavailable. Try again or explicitly choose another sender." to "Der gewählte SMS-Dienst ist nicht verfügbar. Versuche es erneut oder wähle ausdrücklich einen anderen Absender aus.",
         "The sender did not accept the unsubscribe request." to "Der Absender hat die Abmeldeanfrage nicht angenommen.",
         "The sending service still needs to finish enabling text messages." to "Die Einrichtung von SMS beim Versanddienst ist noch nicht abgeschlossen.",
+        "The server can read this imported history." to "Der Server kann diesen importierten Verlauf lesen.",
         "The session could not be revoked remotely." to "Die Sitzung konnte nicht aus der Ferne widerrufen werden.",
         "The signed-in Member changed while Connections loaded." to "Das angemeldete Mitglied hat sich beim Laden der Verbindungen geändert.",
         "The signed-in Member does not participate in this Chat." to "Das angemeldete Mitglied nimmt nicht an diesem Chat teil.",
@@ -3160,7 +3210,9 @@ private object DEMessages {
         "The website could not be added. Check its address again." to "Die Website konnte nicht hinzugefügt werden. Prüfe ihre Adresse erneut.",
         "The website could not be loaded. Cancel and try again, or open it in Safari." to "Die Website konnte nicht geladen werden. Brich ab und versuche es erneut oder öffne sie in Safari.",
         "The website did not accept sign-in. Check your details or use website sign-in." to "Die Website hat die Anmeldung abgelehnt. Prüfe deine Angaben oder melde dich direkt auf der Website an.",
-        "The website did not accept that code. Check your authenticator and try again." to "Die Website hat diesen Code abgelehnt. Prüfe deine Authenticator-App und versuche es erneut.",
+        "The website did not accept that code. Check your authenticator and try again." to "Die Website hat diesen Code abgelehnt. Prüfe deine Authenticator-App und versuche es erneut."
+    )
+    private fun part21() = mapOf(
         "The website didn’t accept this reaction." to "Die Website hat diese Reaktion nicht angenommen.",
         "The website requires a security check or does not allow Basstok’s server to read this page. Basstok cannot bypass this check." to "Die Website verlangt eine Sicherheitsprüfung oder erlaubt dem Basstok-Server nicht, diese Seite zu lesen. Basstok kann diese Prüfung nicht umgehen.",
         "Their content is hidden on this account." to "Ihre Inhalte sind für dieses Konto ausgeblendet.",
@@ -3205,14 +3257,14 @@ private object DEMessages {
         "This email-preference request could not be applied." to "Diese E-Mail-Einstellungsanfrage konnte nicht angewendet werden.",
         "This file exceeds this website’s attachment limits or isn’t an allowed file type." to "Diese Datei überschreitet die Anhangslimits der Website oder hat einen unzulässigen Dateityp.",
         "This file is too large or unavailable. Choose another file." to "Diese Datei ist zu groß oder nicht verfügbar. Wähle eine andere Datei aus.",
+        "This group needs Basstok phone numbers or addresses from New message." to "Verwende für diese Gruppe unter „Neue Nachricht“ Basstok-Telefonnummern oder -Adressen.",
         "This iPhone doesn’t allow access to contacts. You can still choose an individual contact when calling or sending a message." to "Dieses iPhone erlaubt keinen Zugriff auf Kontakte. Für einen Anruf oder eine Nachricht kannst du weiterhin einen einzelnen Kontakt auswählen.",
         "This invitation link isn’t valid." to "Dieser Einladungslink ist ungültig.",
         "This is a private group invitation. Opening the link doesn’t join the group." to "Dies ist eine Einladung zu einer privaten Gruppe. Wenn du den Link öffnest, trittst du der Gruppe noch nicht bei.",
         "This is already your verified number." to "Dies ist bereits deine verifizierte Nummer.",
         "This is being updated" to "Wird aktualisiert",
-        "This is the sender recorded for this fax. The recipient’s device may show a different identifier." to "Dieser Absender wurde für das Fax erfasst. Das Gerät des Empfängers zeigt möglicherweise eine andere Kennung an."
-    )
-    private fun part21() = mapOf(
+        "This is the sender recorded for this fax. The recipient’s device may show a different identifier." to "Dieser Absender wurde für das Fax erfasst. Das Gerät des Empfängers zeigt möglicherweise eine andere Kennung an.",
+        "This is your assigned fax sending number. Your recipient’s device may show a different fax identifier." to "Das ist deine zugeteilte Nummer für den Faxversand. Das Gerät des Empfängers zeigt möglicherweise eine andere Faxkennung an.",
         "This is your email address. Incoming email goes only to you." to "Das ist deine E-Mail-Adresse. Eingehende E-Mails erhältst nur du.",
         "This is your phone service’s sending address. The recipient may see a different fax identifier. Incoming fax setup is separate." to "Das ist die Absenderadresse deines Telefondienstes. Der Empfänger sieht möglicherweise eine andere Faxkennung. Den Faxempfang richtest du separat ein.",
         "This link can only stop optional Content and message notifications. Sign in to turn them on again." to "Dieser Link kann nur optionale Inhalts- und Nachrichtenbenachrichtigungen abstellen. Melde dich an, um sie wieder einzuschalten.",
@@ -3256,6 +3308,7 @@ private object DEMessages {
         "This setup request is invalid or expired. Return to Add account to continue." to "Diese Einrichtungsanfrage ist ungültig oder abgelaufen. Kehre zu „Konto hinzufügen“ zurück, um fortzufahren.",
         "This setup request is invalid or expired. Return to the community name to continue." to "Diese Einrichtungsanfrage ist ungültig oder abgelaufen. Kehre zum Community-Namen zurück, um fortzufahren.",
         "This shared Basstok number is used for outgoing calls and may change. It is not a personal incoming number." to "Diese gemeinsam genutzte Basstok-Nummer wird für ausgehende Anrufe verwendet und kann sich ändern. Sie ist keine persönliche Nummer für eingehende Anrufe.",
+        "This sign-in link has expired. Request a new one." to "Dieser Anmeldelink ist abgelaufen. Fordere einen neuen an.",
         "This sign-in request is no longer available. Show a new QR code in your browser and try again." to "Diese Anmeldeanfrage ist nicht mehr verfügbar. Zeige einen neuen QR-Code in deinem Browser an und versuche es erneut.",
         "This subscription is managed through Google Play." to "Dieses Abonnement wird über Google Play verwaltet.",
         "This subscription is managed through the App Store." to "Dieses Abo wird im App Store verwaltet.",
@@ -3279,6 +3332,7 @@ private object DEMessages {
         "To" to "An",
         "To change this message, uninstall and install again." to "Deinstalliere und installiere erneut, um diese Nachricht zu ändern.",
         "To connect a calling account here, enable JavaScript. You can also connect in the app, then reload this page." to "Aktiviere JavaScript, um hier ein Telefonkonto zu verbinden. Du kannst es auch in der App verbinden und diese Seite anschließend neu laden.",
+        "To {0}" to "An {0}",
         "To:" to "An:",
         "To: Email address required" to "An: E-Mail-Adresse erforderlich",
         "To: {0}" to "An: {0}",
@@ -3308,7 +3362,9 @@ private object DEMessages {
         "Try another email or request a new link" to "Andere E-Mail verwenden oder neuen Link anfordern",
         "Try community management again" to "Community-Verwaltung erneut versuchen",
         "Try saving draft" to "Entwurf erneut sichern",
-        "Try this action again in a moment." to "Versuche diese Aktion gleich erneut.",
+        "Try this action again in a moment." to "Versuche diese Aktion gleich erneut."
+    )
+    private fun part22() = mapOf(
         "Try this request again in a moment." to "Wiederhole diese Anfrage gleich.",
         "Turn off fax receiving" to "Faxempfang ausschalten",
         "Turn off receiving" to "Empfang ausschalten",
@@ -3362,9 +3418,7 @@ private object DEMessages {
         "Updating…" to "Wird aktualisiert…",
         "Upload" to "Hochladen",
         "Upload failed. Try again." to "Upload fehlgeschlagen. Versuche es erneut.",
-        "Upload files" to "Dateien hochladen"
-    )
-    private fun part22() = mapOf(
+        "Upload files" to "Dateien hochladen",
         "Upload incomplete" to "Upload unvollständig",
         "Upload the SQL export. Files from data/ and internal_data/ are optional. You can replace uploads until you start the import." to "Lade den SQL-Export hoch. Dateien aus data/ und internal_data/ sind optional. Du kannst Uploads bis zum Importstart ersetzen.",
         "Uploaded" to "Hochgeladen",
@@ -3460,7 +3514,9 @@ private object DEMessages {
         "Verify this recovery email. If you created this community, this also lets you manage it. This link does not sign you in." to "Bestätige diese Wiederherstellungs-E-Mail. Wenn du diese Community erstellt hast, kannst du sie damit auch verwalten. Dieser Link meldet dich nicht an.",
         "Verify with Cloudflare" to "Mit Cloudflare verifizieren",
         "Verify with Proton" to "Mit Proton verifizieren",
-        "Verify your number" to "Deine Nummer bestätigen",
+        "Verify your number" to "Deine Nummer bestätigen"
+    )
+    private fun part23() = mapOf(
         "Verify your number to make calls." to "Bestätige deine Nummer, um Anrufe zu tätigen.",
         "Verify your number to start using Basstok." to "Bestätige deine Telefonnummer, um Basstok zu nutzen.",
         "Verify your recovery email" to "Deine Wiederherstellungs-E-Mail bestätigen",
@@ -3514,9 +3570,7 @@ private object DEMessages {
         "Website access changed. Cancel and start sign-in again." to "Der Zugriff auf die Website hat sich geändert. Brich ab und starte die Anmeldung erneut.",
         "Website activity" to "Aktivitäten auf der Website",
         "Website address is unavailable" to "Website-Adresse nicht verfügbar",
-        "Website check needed" to "Prüfung auf der Website erforderlich"
-    )
-    private fun part23() = mapOf(
+        "Website check needed" to "Prüfung auf der Website erforderlich",
         "Website connection was cancelled." to "Die Verbindung mit der Website wurde abgebrochen.",
         "Website publication failed" to "Website-Veröffentlichung fehlgeschlagen",
         "Website publication failed\n" to "Website-Veröffentlichung fehlgeschlagen\n",
@@ -3612,7 +3666,9 @@ private object DEMessages {
         "Your calling provider must support texts. Charges may apply. This is separate from cellular SMS." to "Dein Telefonanbieter muss Textnachrichten unterstützen. Es können Gebühren anfallen. Diese Funktion ist unabhängig von Mobilfunk-SMS.",
         "Your calls, messages and fax together." to "Deine Anrufe, Nachrichten und Faxe an einem Ort.",
         "Your change exceeds the 16 KB reply limit. Your previous text was kept." to "Deine Änderung überschreitet das Antwortlimit von 16 KB. Dein bisheriger Text bleibt erhalten.",
-        "Your changes may have been saved. Check the post before making another edit." to "Deine Änderungen wurden möglicherweise gespeichert. Prüfe den Beitrag, bevor du ihn erneut bearbeitest.",
+        "Your changes may have been saved. Check the post before making another edit." to "Deine Änderungen wurden möglicherweise gespeichert. Prüfe den Beitrag, bevor du ihn erneut bearbeitest."
+    )
+    private fun part24() = mapOf(
         "Your channel" to "Dein Kanal",
         "Your comment was added." to "Dein Kommentar wurde hinzugefügt.",
         "Your communities" to "Deine Communitys",
@@ -3666,9 +3722,7 @@ private object DEMessages {
         "Your reply was added." to "Deine Antwort wurde hinzugefügt.",
         "Your report was sent to moderators." to "Deine Meldung wurde an Moderatoren gesendet.",
         "Your services" to "Deine Dienste",
-        "Your session ended." to "Deine Sitzung ist beendet."
-    )
-    private fun part24() = mapOf(
+        "Your session ended." to "Deine Sitzung ist beendet.",
         "Your session ended. Sign in to continue." to "Deine Sitzung ist beendet. Melde dich an, um fortzufahren.",
         "Your session expired or was revoked. Sign in again." to "Deine Sitzung ist abgelaufen oder wurde widerrufen. Melde dich erneut an.",
         "Your session expired. Sign in again to manage DNS." to "Deine Sitzung ist abgelaufen. Melde dich erneut an, um DNS zu verwalten.",
@@ -3693,6 +3747,7 @@ private object DEMessages {
         "You’re viewing saved Content" to "Du siehst gespeicherte Inhalte",
         "You’re viewing saved content" to "Du siehst gespeicherte Inhalte",
         "You’re viewing saved messages" to "Du siehst gespeicherte Nachrichten",
+        "You’ve been invited to this encrypted group." to "Du wurdest in diese verschlüsselte Gruppe eingeladen.",
         "Zinc" to "Zink",
         "[Date, time] Name: message" to "[Datum, Uhrzeit] Name: Nachricht",
         "add address" to "Adresse hinzufügen",
@@ -3763,7 +3818,9 @@ private object DEMessages {
         "Get the Basstok app" to "Basstok-App installieren",
         "Give your group a home for posts and discussions." to "Ein Ort für Beiträge und Diskussionen deiner Gruppe.",
         "Invite link" to "Einladungslink",
-        "Invite links can be shared with multiple people and expire after seven days." to "Einladungslinks sind für mehrere Personen gültig und laufen nach sieben Tagen ab.",
+        "Invite links can be shared with multiple people and expire after seven days." to "Einladungslinks sind für mehrere Personen gültig und laufen nach sieben Tagen ab."
+    )
+    private fun part25() = mapOf(
         "Join the discussion" to "An der Diskussion teilnehmen",
         "Link copied." to "Link kopiert.",
         "Members read and post. Invite people to join." to "Mitglieder können lesen und Beiträge schreiben. Lade weitere Personen ein.",
@@ -3814,19 +3871,22 @@ private object DEMessages {
         "UTC days with recorded traffic" to "UTC-Tage mit erfasstem Traffic",
         "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect." to "Bei eingehenden und ausgehenden Telefonaten wird dasselbe Guthaben belastet, sobald der Anruf angenommen wird. Verpasste Anrufe verbrauchen kein Guthaben. Ohne Guthaben kommen kostenpflichtige Anrufe nicht zustande.",
         "Check setup" to "Einrichtung prüfen",
+        "Each group member needs an active device for encrypted messages." to "Jedes Gruppenmitglied braucht ein aktives Gerät für verschlüsselte Nachrichten.",
         "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments." to "Bei jeder monatlichen Verlängerung erhältst du {0} gemeinsame Gesprächsminuten. Angenommene Anrufe werden mit mindestens {1} Sekunden berechnet und auf {2}-Sekunden-Schritte aufgerundet.",
         "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up." to "Bei jeder monatlichen Verlängerung erhältst du {0} gemeinsame Gesprächsminuten. Für jedes angenommene Telefonat zählt mindestens eine Minute. Angebrochene Minuten werden aufgerundet.",
         "Keep one personal US number where people can reach you while you subscribe." to "Behalte für die Dauer deines Abos eine persönliche US-Rufnummer, unter der du erreichbar bist.",
         "Make calls" to "Anrufe tätigen",
-        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "Für dieses Konto kannst du noch keine Nummer einrichten. Deine bestehenden Dienste bleiben verfügbar."
-    )
-    private fun part25() = mapOf(
+        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "Für dieses Konto kannst du noch keine Nummer einrichten. Deine bestehenden Dienste bleiben verfügbar.",
         "Receive calls" to "Anrufe empfangen",
         "Receive faxes" to "Faxe empfangen",
         "Receive texts" to "SMS empfangen",
         "Send texts" to "SMS senden",
         "Set up my number" to "Meine Nummer einrichten",
-        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "Deine Nummer bleibt dir für den bezahlten Zeitraum und eine mögliche Nachfrist für die Verlängerung erhalten. Danach wird sie freigegeben und kann jemand anderem zugeteilt werden."
+        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "Deine Nummer bleibt dir für den bezahlten Zeitraum und eine mögliche Nachfrist für die Verlängerung erhalten. Danach wird sie freigegeben und kann jemand anderem zugeteilt werden.",
+        "Load more groups" to "Weitere Gruppen laden",
+        "Use each person’s exact phone number or Basstok email to build an encrypted group." to "Verwende die genaue Telefonnummer oder Basstok-E-Mail-Adresse jeder Person, um eine verschlüsselte Gruppe zu erstellen.",
+        "Previous encryption code\n{0}" to "Vorheriger Verschlüsselungscode\n{0}",
+        "Current encryption code\n{0}" to "Aktueller Verschlüsselungscode\n{0}"
     )
 }
 
@@ -3849,6 +3909,7 @@ private object ESMessages {
         "A certificate check is pending. DNS changes are paused. Refresh to check progress." to "Hay una comprobación de certificado pendiente. Los cambios de DNS están en pausa. Actualiza para ver el progreso.",
         "A connected provider does not confirm incoming calls will reach this device while the app is closed." to "Aunque el proveedor esté conectado, no se garantiza que recibas llamadas en este dispositivo con la app cerrada.",
         "A fax delivers a copy of your document to a fax machine or fax service. Nothing is sent until you tap Send Fax." to "Un fax envía una copia de tu documento a una máquina o servicio de fax. El envío solo se hace cuando tocas Enviar fax.",
+        "A group device changed. Refresh to check the earlier send." to "Ha cambiado un dispositivo del grupo. Actualiza la vista para comprobar el envío anterior.",
         "A link is shown only when created. If you lose it, revoke its entry and create another. Revocation stops new joins, not existing members." to "El enlace solo se muestra al crearlo. Si lo pierdes, revócalo y crea otro. Revocarlo impide que se unan más personas y conserva el acceso de los miembros actuales.",
         "A member" to "Un miembro",
         "A moderator can now review it." to "Ya puede revisarlo un moderador.",
@@ -3954,6 +4015,7 @@ private object ESMessages {
         "Add address" to "Agregar dirección",
         "Add an email so you can get back in on another device." to "Agrega un correo para poder iniciar sesión en otro dispositivo.",
         "Add another passkey" to "Añadir otra clave de acceso",
+        "Add another person to start a group." to "Añade a otra persona para crear un grupo.",
         "Add attachment" to "Añadir archivo adjunto",
         "Add attachments" to "Añadir archivos adjuntos",
         "Add character string" to "Añadir cadena de caracteres",
@@ -3970,6 +4032,7 @@ private object ESMessages {
         "Add this exact TXT record at your current DNS provider, then check ownership." to "Añade este registro TXT exacto en tu proveedor DNS actual y comprueba la propiedad.",
         "Add this exact TXT record at your current DNS provider." to "Añade este registro TXT exacto en tu proveedor DNS actual.",
         "Add to Basstok" to "Agregar a Basstok",
+        "Add to group" to "Añadir al grupo",
         "Add useful automation to your community. Review permissions, then install the ones you need." to "Añade automatización útil a tu comunidad. Revisa los permisos e instala lo que necesites.",
         "Add your comment" to "Añade tu comentario",
         "Add your comment…" to "Añade tu comentario…",
@@ -3979,12 +4042,12 @@ private object ESMessages {
         "Address" to "Dirección",
         "Address connected. Receiving starts when your domain sends mail here." to "Dirección conectada. Empezarás a recibir correos cuando tu dominio los envíe aquí.",
         "Address unavailable" to "Dirección no disponible",
-        "Addresses" to "Direcciones",
-        "Admin" to "Administrador",
-        "Administration" to "Administración",
-        "Administration is a read-only preview until you verify a recovery email." to "La administración es una vista previa de solo lectura hasta que verifiques un correo de recuperación."
+        "Addresses" to "Direcciones"
     )
     private fun part1() = mapOf(
+        "Admin" to "Administrador",
+        "Administration" to "Administración",
+        "Administration is a read-only preview until you verify a recovery email." to "La administración es una vista previa de solo lectura hasta que verifiques un correo de recuperación.",
         "Administration is unavailable. Check your access and try again." to "La administración no está disponible. Comprueba tu acceso e inténtalo de nuevo.",
         "Advanced" to "Avanzado",
         "Advanced connection settings" to "Configuración avanzada de conexión",
@@ -4107,10 +4170,12 @@ private object ESMessages {
         "Attachment unavailable. Try again or open the website." to "Archivo adjunto no disponible. Inténtalo de nuevo o abre el sitio web.",
         "Attachments" to "Archivos adjuntos",
         "Attachments and original files are copied. Basstok keeps checking for new email. Email files up to 10 MiB are supported, including attachments. Larger or unsupported email pauses copying; nothing is skipped." to "Se copian los archivos adjuntos y los originales. Basstok sigue buscando correos nuevos. Se admiten archivos de correo de hasta 10 MiB, incluidos los adjuntos. Si un correo supera el límite o no es compatible, la copia se pausa y no se omite ningún correo.",
+        "Attachments are copied when the outlet can verify your upload for this contribution." to "Los archivos adjuntos se copian cuando el canal puede verificar que los subiste para esta contribución.",
         "Attachments are no longer available in this reply form. Your selected files are still here." to "Los adjuntos ya no están disponibles en este formulario de respuesta. Los archivos que seleccionaste siguen aquí.",
         "Attachments are not included." to "No se incluyen los archivos adjuntos.",
         "Attachments aren’t available in Web yet." to "Los archivos adjuntos aún no están disponibles en la web.",
         "Attachments changed before this item could be saved. Try again." to "Los archivos adjuntos cambiaron antes de guardar este elemento. Inténtalo de nuevo.",
+        "Attachments copied: {0}" to "Archivos adjuntos copiados: {0}",
         "Attachments must be 8 MiB or smaller." to "Los archivos adjuntos deben tener un tamaño máximo de 8 MiB.",
         "Attachments: {0}" to "Archivos adjuntos: {0}",
         "Audience" to "Audiencia",
@@ -4129,14 +4194,14 @@ private object ESMessages {
         "Audio stopped. Review it before sending." to "Se detuvo el audio. Revísalo antes de enviarlo.",
         "Audio unavailable" to "Audio no disponible",
         "Aug" to "ago",
-        "August" to "agosto",
+        "August" to "agosto"
+    )
+    private fun part2() = mapOf(
         "Authentication" to "Autenticación",
         "Authentication realm" to "Dominio de autenticación",
         "Authentication request is invalid or expired." to "La solicitud de autenticación no es válida o ha caducado.",
         "Authentication unavailable." to "Autenticación no disponible.",
-        "Authenticator code" to "Código de la app de autenticación"
-    )
-    private fun part2() = mapOf(
+        "Authenticator code" to "Código de la app de autenticación",
         "Authorization code with PKCE S256 is required" to "Se requiere un código de autorización con PKCE S256",
         "Authorization is temporarily busy." to "La autorización está ocupada temporalmente.",
         "Authorization storage is unavailable." to "El almacenamiento de autorización no está disponible.",
@@ -4281,14 +4346,14 @@ private object ESMessages {
         "Calling is unavailable" to "Las llamadas no están disponibles",
         "Calling is unavailable. Reconnect your account." to "Las llamadas no están disponibles. Vuelve a conectar tu cuenta.",
         "Calling isn’t available for this number." to "No se puede llamar a este número.",
-        "Calling line" to "Línea de llamadas",
+        "Calling line" to "Línea de llamadas"
+    )
+    private fun part3() = mapOf(
         "Calling number not confirmed" to "Número saliente sin confirmar",
         "Calling unavailable" to "Llamadas no disponibles",
         "Calling…" to "Llamando…",
         "Calls" to "Llamadas",
-        "Calls and fax" to "Llamadas y fax"
-    )
-    private fun part3() = mapOf(
+        "Calls and fax" to "Llamadas y fax",
         "Calls and texts to this number will stop. You may not be able to get the same number again." to "Dejarás de recibir llamadas y mensajes de texto en este número. Es posible que no puedas recuperarlo.",
         "Calls are available." to "Las llamadas están disponibles.",
         "Calls can still connect. Basstok can’t confirm which number others see; it isn’t necessarily your sign-in number." to "Aún puedes hacer llamadas. Basstok no puede confirmar qué número ven los demás. Puede ser distinto al que usas para iniciar sesión.",
@@ -4367,6 +4432,7 @@ private object ESMessages {
         "Check deletion status" to "Consultar estado de eliminación",
         "Check direct messages" to "Revisar mensajes directos",
         "Check email DNS" to "Comprobar el DNS del correo",
+        "Check for the copy" to "Buscar la copia",
         "Check messages" to "Revisar mensajes",
         "Check nameservers" to "Comprobar servidores de nombres",
         "Check now" to "Comprobar ahora",
@@ -4432,15 +4498,16 @@ private object ESMessages {
         "Choose a topic" to "Elige un tema",
         "Choose address" to "Elegir dirección",
         "Choose an account" to "Selecciona una cuenta",
-        "Choose an account or open its link from your other device." to "Selecciona una cuenta o abre su enlace desde tu otro dispositivo.",
+        "Choose an account or open its link from your other device." to "Selecciona una cuenta o abre su enlace desde tu otro dispositivo."
+    )
+    private fun part4() = mapOf(
         "Choose an email address or add an email account. Your draft stays here." to "Elige una dirección de correo o agrega una cuenta de correo. Tu borrador se queda aquí.",
         "Choose an image smaller than 8 MiB." to "Elige una imagen de menos de 8 MiB.",
         "Choose an update" to "Elige una novedad",
+        "Choose another Account" to "Elegir otra cuenta",
         "Choose another label or view all posts." to "Elige otra etiqueta o mira todas las publicaciones.",
         "Choose at least one other Member" to "Elige al menos otro miembro",
-        "Choose between 1 and 31 valid people." to "Elige entre 1 y 31 personas válidas."
-    )
-    private fun part4() = mapOf(
+        "Choose between 1 and 31 valid people." to "Elige entre 1 y 31 personas válidas.",
         "Choose date and time" to "Seleccionar fecha y hora",
         "Choose from contacts" to "Elegir en Contactos",
         "Choose how to reach this number." to "Elige cómo comunicarte con este número.",
@@ -4583,16 +4650,16 @@ private object ESMessages {
         "Content access · {0}" to "Acceso al contenido · {0}",
         "Content actions" to "Acciones del contenido",
         "Content composer received an inapplicable audience." to "El editor de contenido recibió una audiencia no aplicable.",
-        "Content cover line must be single-line text of at most 120 characters" to "El texto de portada debe tener una sola línea de hasta 120 caracteres.",
+        "Content cover line must be single-line text of at most 120 characters" to "El texto de portada debe tener una sola línea de hasta 120 caracteres."
+    )
+    private fun part5() = mapOf(
         "Content is now featured." to "El contenido está destacado.",
         "Content is unavailable" to "Contenido no disponible",
         "Content moderation" to "Moderación de contenido",
         "Content moderation action is invalid" to "La acción de moderación del contenido no es válida",
         "Content order must be oldest or newest" to "El orden del contenido debe ser del más antiguo o del más reciente",
         "Content pagination" to "Paginación del contenido",
-        "Content published." to "Contenido publicado."
-    )
-    private fun part5() = mapOf(
+        "Content published." to "Contenido publicado.",
         "Content replies are paused" to "Las respuestas están pausadas",
         "Content saved on this iPhone" to "Contenido guardado en este iPhone",
         "Content state" to "Estado del contenido",
@@ -4618,6 +4685,7 @@ private object ESMessages {
         "Continue with your passkey…" to "Continúa con tu clave de acceso…",
         "Contributions on this page: {0}" to "Contribuciones en esta página: {0}",
         "Controlled Member state changed; retry the request." to "El estado del miembro controlado cambió; reintenta la solicitud.",
+        "Conversation" to "Conversación",
         "Copy" to "Copiar",
         "Copy Address" to "Copiar dirección",
         "Copy DNS to Basstok" to "Copiar DNS a Basstok",
@@ -4628,6 +4696,7 @@ private object ESMessages {
         "Copy existing email" to "Copiar correo existente",
         "Copy existing records before changing nameservers." to "Copia los registros existentes antes de cambiar los servidores de nombres.",
         "Copy only the exact records supplied by your email provider. SMTP authentication does not verify DNS or delivery. Preserve existing senders, DKIM selectors, DMARC and inbox routing." to "Copia únicamente los registros exactos de tu proveedor de correo. La autenticación SMTP no verifica el DNS ni la entrega. Conserva los remitentes, selectores DKIM, DMARC y rutas de correo entrante existentes.",
+        "Copy saved" to "Copia guardada",
         "Copying doesn’t set up or confirm forwarding. Keep Proton active while you check new arrivals and copied mail in Basstok. Some messages may appear twice." to "La copia no configura ni confirma el reenvío. Mantén Proton activo mientras compruebas qué correos llegan y cuáles se copiaron en Basstok. Algunos mensajes pueden aparecer dos veces.",
         "Copying mail…" to "Copiando correo…",
         "Copying needs attention" to "La copia requiere atención",
@@ -4696,6 +4765,7 @@ private object ESMessages {
         "Couldn’t find this channel." to "No se encontró el canal.",
         "Couldn’t finish closing the call. Retry to restore call audio." to "No se pudo terminar de cerrar la llamada. Vuelve a intentarlo para restablecer el audio.",
         "Couldn’t finish closing the recording. Try again." to "No se pudo cerrar la grabación por completo. Inténtalo de nuevo.",
+        "Couldn’t finish creating the group. Try again." to "No se pudo terminar de crear el grupo. Inténtalo de nuevo.",
         "Couldn’t finish local audio cleanup." to "No se pudo terminar de cerrar el audio en este dispositivo.",
         "Couldn’t finish setting up your account. Try again to continue." to "No se pudo terminar de configurar tu cuenta. Inténtalo de nuevo para continuar.",
         "Couldn’t finish setting up your community. Try again to continue." to "No se pudo terminar de configurar tu comunidad. Inténtalo de nuevo para continuar.",
@@ -4725,13 +4795,16 @@ private object ESMessages {
         "Couldn’t load the community" to "No se pudo cargar la comunidad",
         "Couldn’t load the community photo. Try again." to "No se pudo cargar la foto de la comunidad. Inténtalo de nuevo.",
         "Couldn’t load the original message." to "No se pudo cargar el mensaje original.",
+        "Couldn’t load this encrypted group. Try again." to "No se pudo cargar este grupo cifrado. Inténtalo de nuevo.",
         "Couldn’t load this message and its recipients." to "No se pudo cargar el mensaje con sus destinatarios.",
         "Couldn’t load this page" to "No se pudo cargar esta página",
         "Couldn’t load usage" to "No se pudieron cargar los datos de uso",
         "Couldn’t load your email addresses." to "No se pudieron cargar tus direcciones de correo.",
         "Couldn’t look up this recipient. Try again." to "No se pudo buscar este destinatario. Inténtalo de nuevo.",
         "Couldn’t mark activity as read" to "No se pudo marcar la actividad como leída",
-        "Couldn’t mark messages as read. Try again." to "No se pudieron marcar los mensajes como leídos. Inténtalo de nuevo.",
+        "Couldn’t mark messages as read. Try again." to "No se pudieron marcar los mensajes como leídos. Inténtalo de nuevo."
+    )
+    private fun part6() = mapOf(
         "Couldn’t open Basstok" to "No se pudo abrir Basstok",
         "Couldn’t open email" to "No se pudo abrir el correo",
         "Couldn’t open recordings. Check your access and try again." to "No se pudieron abrir las grabaciones. Revisa tu acceso e inténtalo de nuevo.",
@@ -4742,9 +4815,7 @@ private object ESMessages {
         "Couldn’t open the original message. Try again." to "No se pudo abrir el mensaje original. Inténtalo de nuevo.",
         "Couldn’t open this PDF for fax. Try again." to "No se pudo abrir el PDF para el fax. Inténtalo de nuevo.",
         "Couldn’t open this account. Check its address and try again." to "No se pudo abrir esta cuenta. Revisa su dirección e inténtalo de nuevo.",
-        "Couldn’t open this channel. Try again." to "No se pudo abrir este canal. Inténtalo de nuevo."
-    )
-    private fun part6() = mapOf(
+        "Couldn’t open this channel. Try again." to "No se pudo abrir este canal. Inténtalo de nuevo.",
         "Couldn’t open this chat. Try again." to "No se pudo abrir este chat. Inténtalo de nuevo.",
         "Couldn’t open this contact" to "No se pudo abrir el contacto",
         "Couldn’t open this document. Try again." to "No se pudo abrir el documento. Inténtalo de nuevo.",
@@ -4813,6 +4884,7 @@ private object ESMessages {
         "Couldn’t share contact" to "No se pudo compartir el contacto",
         "Couldn’t share the file" to "No se pudo compartir el archivo",
         "Couldn’t sign in" to "No se pudo iniciar sesión",
+        "Couldn’t sign in to that personal Account. Try again." to "No se pudo iniciar sesión en esa cuenta personal. Inténtalo de nuevo.",
         "Couldn’t sign in. Request a new code." to "No se pudo iniciar sesión. Solicita un código nuevo.",
         "Couldn’t sign in. Retry the link or request a new email." to "No se pudo iniciar sesión. Vuelve a intentar el enlace o solicita otro correo.",
         "Couldn’t start sign-in. Check the account before trying again." to "No se pudo abrir el inicio de sesión. Revisa la cuenta antes de intentarlo de nuevo.",
@@ -4863,6 +4935,7 @@ private object ESMessages {
         "Create an audience report for agencies and advertisers." to "Crea un informe de audiencia para agencias y anunciantes.",
         "Create community" to "Crear comunidad",
         "Create email address" to "Crear dirección de correo",
+        "Create encrypted group" to "Crear grupo cifrado",
         "Create invitation" to "Crear invitación",
         "Create or edit Content and Comments with selected Labels, including files." to "Crear o editar contenido y comentarios con las etiquetas seleccionadas, incluidos archivos.",
         "Create or edit stories and replies with selected topics, including files." to "Crear o editar artículos y respuestas de los temas seleccionados, incluidos archivos.",
@@ -4881,7 +4954,9 @@ private object ESMessages {
         "Cropped from {0}" to "Recorte de {0}",
         "Current Terms could not be loaded. Try again." to "No se pudieron cargar las condiciones actuales. Inténtalo de nuevo.",
         "Current plan" to "Plan actual",
-        "Current storage" to "Almacenamiento actual",
+        "Current storage" to "Almacenamiento actual"
+    )
+    private fun part7() = mapOf(
         "Custom label" to "Etiqueta personalizada",
         "Cyan" to "Cian",
         "DNS administration access is no longer available." to "Ya no tienes acceso a la administración DNS.",
@@ -4894,9 +4969,7 @@ private object ESMessages {
         "DNS hosting active" to "Alojamiento DNS activo",
         "DNS hosting does not attach a website hostname or activate HTTPS. SMTP authentication is separate from DNS and delivery." to "El alojamiento DNS no vincula un nombre de host web ni activa HTTPS. La autenticación SMTP es independiente del DNS y la entrega.",
         "DNS hosting does not connect a website or activate HTTPS." to "El alojamiento DNS no conecta un sitio web ni activa HTTPS.",
-        "DNS is being updated. Review your draft and try again." to "El DNS se está actualizando. Revisa tu borrador e inténtalo de nuevo."
-    )
-    private fun part7() = mapOf(
+        "DNS is being updated. Review your draft and try again." to "El DNS se está actualizando. Revisa tu borrador e inténtalo de nuevo.",
         "DNS is managed by Basstok." to "Basstok administra el DNS.",
         "DNS is unavailable. Reload saved state to check your access." to "El DNS no está disponible. Recarga el estado guardado para comprobar tu acceso.",
         "DNS is unavailable. Reload to check your current access and saved records." to "El DNS no está disponible. Recarga para comprobar tu acceso actual y los registros guardados.",
@@ -5033,7 +5106,9 @@ private object ESMessages {
         "Edit photo" to "Editar foto",
         "Edit post" to "Editar publicación",
         "Edit record" to "Editar registro",
-        "Edit reply" to "Editar respuesta",
+        "Edit reply" to "Editar respuesta"
+    )
+    private fun part8() = mapOf(
         "Edit story" to "Editar publicación",
         "Edit this post on the website to preserve its formatting and attachments." to "Edita esta publicación en el sitio web para conservar su formato y los archivos adjuntos.",
         "Edit what people see at your address." to "Edita lo que se muestra en tu dirección.",
@@ -5046,9 +5121,7 @@ private object ESMessages {
         "Email address" to "Dirección de correo electrónico",
         "Email address: {0}" to "Dirección de correo: {0}",
         "Email addresses" to "Direcciones de correo",
-        "Email copying finished" to "Terminó la copia del correo"
-    )
-    private fun part8() = mapOf(
+        "Email copying finished" to "Terminó la copia del correo",
         "Email delivery" to "Entrega de correo",
         "Email is temporarily unavailable." to "El correo no está disponible por el momento.",
         "Email is temporarily unavailable. Your draft stays here." to "El correo no está disponible por el momento. Tu borrador se queda aquí.",
@@ -5080,6 +5153,7 @@ private object ESMessages {
         "Enable device notifications" to "Activar notificaciones del dispositivo",
         "Enable notifications" to "Activar notificaciones",
         "Enable phone setup" to "Activar configuración del teléfono",
+        "Encrypted group" to "Grupo cifrado",
         "End call" to "Finalizar llamada",
         "End the current call before answering or starting another." to "Finaliza la llamada actual antes de responder o iniciar otra.",
         "End-to-end encrypted" to "Cifrado de extremo a extremo",
@@ -5184,7 +5258,9 @@ private object ESMessages {
         "Find or create your Basstok." to "Encuentra o crea tu Basstok.",
         "Find people" to "Encontrar personas",
         "Find someone" to "Encontrar a alguien",
-        "Find what matters" to "Encuentra lo importante",
+        "Find what matters" to "Encuentra lo importante"
+    )
+    private fun part9() = mapOf(
         "Find your Basstok" to "Encuentra tu Basstok",
         "Find your community" to "Encuentra tu comunidad",
         "Find your domain" to "Busca tu dominio",
@@ -5198,9 +5274,7 @@ private object ESMessages {
         "Finish disconnecting" to "Finalizar desconexión",
         "Finish or cancel the current recording first." to "Primero termina o cancela la grabación actual.",
         "Finish or discard an unsent reply before starting another. You can still read this conversation." to "Termina o descarta la respuesta sin enviar antes de empezar otra. Aún puedes leer la conversación.",
-        "Finish publishing the saved Content before creating another." to "Termina de publicar el contenido guardado antes de crear otro."
-    )
-    private fun part9() = mapOf(
+        "Finish publishing the saved Content before creating another." to "Termina de publicar el contenido guardado antes de crear otro.",
         "Finish sending saved attachments before adding more." to "Termina de enviar los archivos adjuntos guardados antes de añadir más.",
         "Finish sending saved work before creating more." to "Termina de enviar el trabajo guardado antes de crear más.",
         "Finish the current passkey request first." to "Finaliza primero la solicitud de clave de acceso actual.",
@@ -5208,6 +5282,7 @@ private object ESMessages {
         "Finish the pending administration change first." to "Finaliza primero el cambio de administración pendiente.",
         "Finish with your email provider, then refresh this page. You can also cancel and start again." to "Termina la configuración con tu proveedor de correo y actualiza esta página. También puedes cancelar y volver a empezar.",
         "Finishing…" to "Finalizando…",
+        "First page" to "Primera página",
         "First post" to "Primera publicación",
         "Flags" to "Indicadores",
         "Flags (0 or 128)" to "Indicadores (0 o 128)",
@@ -5241,6 +5316,7 @@ private object ESMessages {
         "Fresh from your community" to "Novedades de tu comunidad",
         "From" to "De",
         "From earlier months" to "De meses anteriores",
+        "From {0}" to "De {0}",
         "From:" to "De:",
         "From: {0}" to "De: {0}",
         "From: {0}\nAccount: {1}" to "De: {0}\nCuenta: {1}",
@@ -5256,6 +5332,12 @@ private object ESMessages {
         "Gray" to "Gris",
         "Green" to "Verde",
         "Group" to "Grupo",
+        "Group creator" to "Creó el grupo",
+        "Group invitation" to "Invitación a un grupo",
+        "Group member" to "Miembro del grupo",
+        "Group members" to "Miembros del grupo",
+        "Group membership changed. Refresh and review the current members." to "Han cambiado los miembros del grupo. Actualiza la vista y comprueba quién pertenece al grupo.",
+        "Group membership changed. Review the current members before sending again." to "Han cambiado los miembros del grupo. Comprueba quién pertenece al grupo antes de volver a enviar.",
         "Group name" to "Nombre del grupo",
         "Group name (optional)" to "Nombre del grupo (opcional)",
         "Group name is too long" to "El nombre del grupo es demasiado largo",
@@ -5321,12 +5403,16 @@ private object ESMessages {
         "Import storage error" to "Error de almacenamiento de importación",
         "Import storage error\n" to "Error de almacenamiento de importación\n",
         "Import update in progress" to "Actualización de importación en curso",
+        "Imported conversations" to "Conversaciones importadas",
+        "Imported conversations are unavailable." to "Las conversaciones importadas no están disponibles.",
         "Imported email · Source status is not a Basstok delivery" to "Correo importado · El estado original no confirma la entrega en Basstok",
         "Imported history" to "Historial importado",
         "Imported history · Read-only" to "Historial importado · Solo lectura",
         "Imported message" to "Mensaje importado",
         "Imported · Source draft, not scheduled to send" to "Importado · Borrador de origen sin envío programado",
-        "Imported · Source received email" to "Importado · Correo recibido en origen",
+        "Imported · Source received email" to "Importado · Correo recibido en origen"
+    )
+    private fun part10() = mapOf(
         "Imported · Source schedule is inactive" to "Importado · Envío programado en origen, inactivo aquí",
         "Imported · Source sent email" to "Importado · Correo enviado desde el servicio original",
         "Importing chat…" to "Importando chat…",
@@ -5350,9 +5436,7 @@ private object ESMessages {
         "Indicative prices only. Nothing is reserved or purchased." to "Precios orientativos. No se reserva ni se compra nada.",
         "Indigo" to "Índigo",
         "Info" to "Información",
-        "Information" to "Información"
-    )
-    private fun part10() = mapOf(
+        "Information" to "Información",
         "Insightful" to "Interesante",
         "Inspect DNS records" to "Consultar registros DNS",
         "Inspect counts: " to "Revisar recuentos: ",
@@ -5384,6 +5468,7 @@ private object ESMessages {
         "Join" to "Unirse",
         "Join a community" to "Unirse a una comunidad",
         "Join community" to "Unirse a la comunidad",
+        "Join group" to "Unirse al grupo",
         "Join now" to "Unirse ahora",
         "Join this community" to "Unirse a esta comunidad",
         "Join this community with a new membership. You can save a way to sign in later." to "Únete a esta comunidad con una nueva membresía. Puedes guardar un método para iniciar sesión más adelante.",
@@ -5398,9 +5483,11 @@ private object ESMessages {
         "Junk" to "Correo no deseado",
         "Keep Draft" to "Conservar borrador",
         "Keep Editing" to "Seguir editando",
+        "Keep a personal copy" to "Conservar una copia personal",
         "Keep a private, read-only copy of one WhatsApp chat in Basstok." to "Guarda en Basstok una copia privada y de solo lectura de un chat de WhatsApp.",
         "Keep connected" to "Mantener conexión",
         "Keep connection" to "Mantener conexión",
+        "Keep copy" to "Conservar copia",
         "Keep draft" to "Conservar borrador",
         "Keep exploring" to "Seguir explorando",
         "Keep exploring this topic" to "Seguir explorando este tema",
@@ -5475,7 +5562,9 @@ private object ESMessages {
         "Loading email accounts" to "Cargando cuentas de correo",
         "Loading email settings…" to "Cargando ajustes de correo…",
         "Loading message…" to "Cargando mensaje…",
-        "Loading phone status" to "Cargando estado del teléfono",
+        "Loading phone status" to "Cargando estado del teléfono"
+    )
+    private fun part11() = mapOf(
         "Loading profile…" to "Cargando perfil…",
         "Loading storage…" to "Cargando almacenamiento…",
         "Loading usage" to "Cargando datos de uso",
@@ -5502,9 +5591,7 @@ private object ESMessages {
         "Manage members, control access to discussions and choose who helps run your community. Retrieve your stored data through Administration → Data and storage." to "Administra a los miembros, decide quién puede leer las conversaciones y elige quién te ayuda a gestionar la comunidad. Recupera tus datos desde Administración → Datos y almacenamiento.",
         "Manage optional activity email from your account. Email delivery tests are sent only when explicitly requested." to "Gestiona el correo opcional de actividad desde tu cuenta. Las pruebas de entrega solo se envían cuando se solicitan expresamente.",
         "Manage optional activity email." to "Gestionar los correos opcionales de actividad.",
-        "Manage passkeys at your permanent address" to "Gestionar claves de acceso en tu dirección permanente"
-    )
-    private fun part11() = mapOf(
+        "Manage passkeys at your permanent address" to "Gestionar claves de acceso en tu dirección permanente",
         "Manage plan" to "Administrar plan",
         "Manage storage" to "Gestionar almacenamiento",
         "Manage story" to "Administrar artículo",
@@ -5568,12 +5655,14 @@ private object ESMessages {
         "Messages and faxes appear in {0}." to "Los mensajes y faxes aparecen en {0}.",
         "Messages and faxes stay in the selected chat." to "Los mensajes y faxes se guardan en el chat seleccionado.",
         "Messages and posts" to "Mensajes y publicaciones",
+        "Messages can be sent when the invited members have joined." to "Podrás enviar mensajes cuando se unan las personas invitadas.",
         "Messages copied" to "Mensajes copiados",
         "Messages stay here. Restore your previous mail routing before disconnecting." to "Los mensajes se quedan aquí. Restablece la configuración anterior de entrega de correo antes de desconectar la dirección.",
         "Messages stay private to their participants." to "Los mensajes son privados para sus participantes.",
         "Messages unavailable" to "Mensajes no disponibles",
         "Messages, calls and documents." to "Mensajes, llamadas y documentos.",
         "Messages, email and a little credit for your first calls and faxes." to "Mensajes, correo y un poco de crédito para tus primeras llamadas y faxes.",
+        "Messages: {0}" to "Mensajes: {0}",
         "Message…" to "Mensaje…",
         "Microphone" to "Micrófono",
         "Microsoft" to "Microsoft",
@@ -5609,6 +5698,7 @@ private object ESMessages {
         "More calls may be available." to "Puede que tengas más llamadas disponibles.",
         "More chats" to "Más chats",
         "More contacts" to "Más contactos",
+        "More groups" to "Más grupos",
         "More matches" to "Más coincidencias",
         "More members" to "Más miembros",
         "More messages" to "Más mensajes",
@@ -5624,7 +5714,9 @@ private object ESMessages {
         "Move community…" to "Trasladar la comunidad…",
         "Move incoming texts" to "Redirigir mensajes entrantes",
         "Move incoming texts to this Chat? This replaces the current receiving integration, including backup delivery." to "¿Redirigir los mensajes entrantes a este Chat? Esto sustituye la integración de recepción actual, incluida la entrega de respaldo.",
-        "Move these messages to a new mailbox." to "Mueve estos mensajes a un buzón distinto.",
+        "Move these messages to a new mailbox." to "Mueve estos mensajes a un buzón distinto."
+    )
+    private fun part12() = mapOf(
         "Move to Junk" to "Mover a Correo no deseado",
         "Move to {0}" to "Mover a {0}",
         "Move your community to this bucket" to "Trasladar tu comunidad a este bucket",
@@ -5654,9 +5746,7 @@ private object ESMessages {
         "New Member reports will appear here." to "Las nuevas denuncias de miembros aparecerán aquí.",
         "New Message" to "Nuevo mensaje",
         "New Messages may be available." to "Puede haber mensajes nuevos.",
-        "New calling line" to "Nueva línea de llamadas"
-    )
-    private fun part12() = mapOf(
+        "New calling line" to "Nueva línea de llamadas",
         "New community" to "Nueva comunidad",
         "New discussion" to "Nueva conversación",
         "New email" to "Nuevo correo",
@@ -5704,6 +5794,7 @@ private object ESMessages {
         "No comments yet. Be the first to join the discussion." to "Aún no hay comentarios. Sé el primero en participar en la discusión.",
         "No communities yet" to "Aún no hay comunidades",
         "No confirmed send result is recorded yet. Checking does not send email." to "Aún no hay un resultado de envío confirmado. Puedes consultarlo sin enviar correo.",
+        "No copy was found. Review before trying again." to "No se encontró ninguna copia. Revisa tu selección antes de volver a intentarlo.",
         "No direct messages" to "No hay mensajes directos",
         "No domains added yet." to "Aún no hay dominios agregados.",
         "No drafts" to "No hay borradores",
@@ -5714,6 +5805,7 @@ private object ESMessages {
         "No faxes yet" to "Aún no hay faxes",
         "No hosted DNS zones yet." to "Aún no hay zonas DNS alojadas.",
         "No image selected" to "No se ha seleccionado ninguna imagen",
+        "No imported conversations" to "Sin conversaciones importadas",
         "No matches in loaded activity" to "No hay coincidencias en la actividad cargada",
         "No matches in this part of the community." to "No hay coincidencias en esta parte de la comunidad.",
         "No matches in this part of the search." to "No hay coincidencias en esta parte de la búsqueda.",
@@ -5750,6 +5842,7 @@ private object ESMessages {
         "No results yet" to "Aún no hay resultados",
         "No saved account for this number." to "No hay ninguna cuenta guardada para este número.",
         "No saved communities" to "No hay comunidades guardadas",
+        "No saved contributions" to "Sin contribuciones guardadas",
         "No saved zone." to "No hay ninguna zona guardada.",
         "No scheduled email" to "No hay correos programados",
         "No scheduled messages" to "No hay mensajes programados",
@@ -5773,7 +5866,9 @@ private object ESMessages {
         "Not enough calling credit. Check your plan in Settings." to "No tienes suficiente crédito para llamar. Revisa tu plan en Ajustes.",
         "Not now" to "Ahora no",
         "Not ready" to "Aún no está listo",
-        "Not reported" to "Sin datos",
+        "Not reported" to "Sin datos"
+    )
+    private fun part13() = mapOf(
         "Not selected" to "No seleccionado",
         "Not sent" to "No enviado",
         "Not set" to "Sin configurar",
@@ -5806,9 +5901,7 @@ private object ESMessages {
         "Object Storage returned an aborted upload admission." to "El almacenamiento de objetos devolvió una admisión de subida cancelada.",
         "Object Storage returned an invalid recording upload." to "El almacenamiento de objetos devolvió una subida de grabación no válida.",
         "Object Storage returned an invalid upload admission." to "El almacenamiento de objetos devolvió una admisión de subida no válida.",
-        "Object Storage returned an invalid upload part size." to "El almacenamiento de objetos devolvió un tamaño de parte de subida no válido."
-    )
-    private fun part13() = mapOf(
+        "Object Storage returned an invalid upload part size." to "El almacenamiento de objetos devolvió un tamaño de parte de subida no válido.",
         "Object Storage returned an invalid upload." to "El almacenamiento de objetos devolvió una subida no válida.",
         "Object Storage returned an out-of-range upload part." to "El almacenamiento de objetos devolvió una parte de subida fuera de rango.",
         "Oct" to "oct",
@@ -5853,11 +5946,13 @@ private object ESMessages {
         "Open activity" to "Abrir actividad",
         "Open another Basstok" to "Abrir otro Basstok",
         "Open community" to "Abrir comunidad",
+        "Open conversation" to "Abrir conversación",
         "Open in Maps" to "Abrir en Mapas",
         "Open link" to "Abrir enlace",
         "Open link on website" to "Abrir enlace en el sitio web",
         "Open message" to "Abrir mensaje",
         "Open messages" to "Abrir mensajes",
+        "Open or paste the sign-in link from your email to return to the copy." to "Abre o pega el enlace de inicio de sesión de tu correo para volver a la copia.",
         "Open post" to "Abrir publicación",
         "Open reports" to "Abrir denuncias",
         "Open safety reports" to "Abrir denuncias de seguridad",
@@ -5923,7 +6018,9 @@ private object ESMessages {
         "Overview" to "Resumen",
         "Ownership pending" to "Propiedad pendiente",
         "Ownership verified; DNS hosting is separate" to "Propiedad verificada; el alojamiento DNS es independiente",
-        "Ownership verified; hosting not published" to "Propiedad verificada; alojamiento sin publicar",
+        "Ownership verified; hosting not published" to "Propiedad verificada; alojamiento sin publicar"
+    )
+    private fun part14() = mapOf(
         "PDF document" to "Documento PDF",
         "Page not found" to "Página no encontrada",
         "Page unavailable" to "Página no disponible",
@@ -5958,9 +6055,7 @@ private object ESMessages {
         "Paste the recovery link" to "Pegar el enlace de recuperación",
         "Paste the sign-in link" to "Pegar el enlace de inicio de sesión",
         "Paste your sign-in link to continue." to "Pega tu enlace de inicio de sesión para continuar.",
-        "Pause" to "Pausar"
-    )
-    private fun part14() = mapOf(
+        "Pause" to "Pausar",
         "Pause activity notifications and email while importing or testing. Sign-in and recovery email remain available. Paused activity will not be sent later." to "Pausa las notificaciones y los correos de actividad al importar o probar. Los correos de acceso y recuperación siguen disponibles. La actividad pausada no se enviará después.",
         "Pause audio" to "Pausar audio",
         "Pause notifications" to "Pausar notificaciones",
@@ -6075,7 +6170,9 @@ private object ESMessages {
         "Profile image" to "Imagen de perfil",
         "Profile photo" to "Foto de perfil",
         "Profile unavailable" to "Perfil no disponible",
-        "Profile unavailable. Check your access and try again." to "Perfil no disponible. Comprueba tu acceso e inténtalo de nuevo.",
+        "Profile unavailable. Check your access and try again." to "Perfil no disponible. Comprueba tu acceso e inténtalo de nuevo."
+    )
+    private fun part15() = mapOf(
         "Proposed DNS records" to "Registros DNS propuestos",
         "Protects your account. It is not your outgoing number." to "Protege tu cuenta. No se muestra como tu número al llamar.",
         "Proton Mail" to "Proton Mail",
@@ -6110,9 +6207,7 @@ private object ESMessages {
         "Publishing imported data…" to "Publicando datos importados…",
         "Publishing is temporarily unavailable. Try again in a moment." to "No puedes publicar en este momento. Vuelve a intentarlo en unos instantes.",
         "Publishing wasn’t permitted" to "No se permitió publicar",
-        "Pull to refresh and try again." to "Desliza para actualizar e inténtalo de nuevo."
-    )
-    private fun part15() = mapOf(
+        "Pull to refresh and try again." to "Desliza para actualizar e inténtalo de nuevo.",
         "Purchase cancelled." to "Compra cancelada.",
         "Purchase checked." to "Compra comprobada.",
         "Purple" to "Púrpura",
@@ -6227,7 +6322,9 @@ private object ESMessages {
         "Recordings waiting to save" to "Grabaciones pendientes de guardar",
         "Recording…" to "Grabando…",
         "Records are served by Basstok. Set these nameservers at your registrar, then check them here. HTTPS and email setup are separate." to "Basstok sirve los registros. Configura estos servidores de nombres en tu registrador y compruébalos aquí. HTTPS y el correo se configuran por separado.",
-        "Records this device’s microphone and visible call screen. Other participants’ audio may be absent. Recording stops when you leave this screen; your call continues." to "Graba el audio del micrófono de este dispositivo y lo que se ve en la pantalla de la llamada. Es posible que no se grabe el audio de los demás participantes. Si sales de esta pantalla, la grabación se detiene y tu llamada continúa.",
+        "Records this device’s microphone and visible call screen. Other participants’ audio may be absent. Recording stops when you leave this screen; your call continues." to "Graba el audio del micrófono de este dispositivo y lo que se ve en la pantalla de la llamada. Es posible que no se grabe el audio de los demás participantes. Si sales de esta pantalla, la grabación se detiene y tu llamada continúa."
+    )
+    private fun part16() = mapOf(
         "Records were found, but their values differ." to "Se encontraron registros, pero sus valores no coinciden.",
         "Recover account" to "Recuperar cuenta",
         "Recover account to reply" to "Recuperar cuenta para responder",
@@ -6262,9 +6359,7 @@ private object ESMessages {
         "Release number" to "Liberar número",
         "Release your number?" to "¿Liberar tu número?",
         "Reload" to "Recargar",
-        "Reload Draft?" to "¿Volver a cargar el borrador?"
-    )
-    private fun part16() = mapOf(
+        "Reload Draft?" to "¿Volver a cargar el borrador?",
         "Reload contacts" to "Volver a cargar los contactos",
         "Reload current records" to "Recargar registros actuales",
         "Reload current status" to "Volver a cargar el estado actual",
@@ -6305,6 +6400,7 @@ private object ESMessages {
         "Remove this recording from this device?" to "¿Quitar esta grabación de este dispositivo?",
         "Remove website" to "Quitar sitio web",
         "Remove {0}" to "Quitar {0}",
+        "Remove {0}?" to "¿Quitar a {0}?",
         "Removing access stops future automation. Previous contributions stay." to "Al quitar el acceso, se detendrá la automatización. Se conservan las contribuciones anteriores.",
         "Rename" to "Cambiar nombre",
         "Renewal" to "Renovación",
@@ -6378,7 +6474,9 @@ private object ESMessages {
         "Required response field is not an integer: {0}" to "El campo obligatorio de respuesta no es un entero: {0}",
         "Required response field is outside its valid range: {0}" to "El campo obligatorio de respuesta está fuera de rango: {0}",
         "Required sign-in, security and account emails are always separate." to "Los correos necesarios de inicio de sesión, seguridad y cuenta siempre se gestionan por separado.",
-        "Resolution note" to "Nota de resolución",
+        "Resolution note" to "Nota de resolución"
+    )
+    private fun part17() = mapOf(
         "Resolution note (Optional)" to "Nota de resolución (opcional)",
         "Resolve Report" to "Resolver denuncia",
         "Resolve report" to "Resolver denuncia",
@@ -6401,6 +6499,7 @@ private object ESMessages {
         "Retry Saving" to "Reintentar guardado",
         "Retry call" to "Volver a llamar",
         "Retry change" to "Reintentar cambio",
+        "Retry loading groups" to "Volver a cargar los grupos",
         "Retry recording cleanup" to "Volver a intentar borrar la grabación",
         "Retry same text" to "Volver a enviar el mismo mensaje de texto",
         "Retry saving" to "Reintentar guardado",
@@ -6414,11 +6513,10 @@ private object ESMessages {
         "Return to call" to "Volver a la llamada",
         "Return to discovery" to "Volver a explorar",
         "Return to its community to finish or discard it." to "Vuelve a su comunidad para terminarlo o descartarlo.",
-        "Return to the browser or app that requested this email and paste the link there, or request a fresh sign-in here." to "Vuelve al navegador o la aplicación donde solicitaste este correo y pega el enlace allí, o solicita un nuevo inicio de sesión aquí."
-    )
-    private fun part17() = mapOf(
+        "Return to the browser or app that requested this email and paste the link there, or request a fresh sign-in here." to "Vuelve al navegador o la aplicación donde solicitaste este correo y pega el enlace allí, o solicita un nuevo inicio de sesión aquí.",
         "Return to the browser or app that requested this email and paste the link there, or request a new email here." to "Vuelve al navegador o a la app donde solicitaste este correo y pega allí el enlace, o pide un correo nuevo aquí.",
         "Return to the browser or app where you requested sign-in and paste the link there. To use this browser instead, request a fresh link here." to "Vuelve al navegador o la aplicación donde solicitaste iniciar sesión y pega el enlace allí. Para usar este navegador, solicita un enlace nuevo aquí.",
+        "Return to the copy to request a fresh sign-in link." to "Vuelve a la copia para solicitar un enlace de inicio de sesión nuevo.",
         "Return to the device that requested this email and paste the link there, or request a fresh sign-in here." to "Vuelve al dispositivo donde solicitaste este correo y pega el enlace allí, o solicita un nuevo inicio de sesión aquí.",
         "Return to the device where you started to finish connecting Cloudflare." to "Vuelve al dispositivo donde empezaste para terminar de conectar Cloudflare.",
         "Return to the device where you started. You can continue your saved action there." to "Vuelve al dispositivo donde empezaste. Puedes continuar allí la acción guardada.",
@@ -6494,6 +6592,9 @@ private object ESMessages {
         "Saved Content wasn’t permitted" to "No se permitió el contenido guardado",
         "Saved action wasn’t permitted" to "No se permitió la acción guardada",
         "Saved communities" to "Comunidades guardadas",
+        "Saved contribution" to "Contribución guardada",
+        "Saved contributions" to "Contribuciones guardadas",
+        "Saved contributions are unavailable." to "Las contribuciones guardadas no están disponibles.",
         "Saved history is unavailable. Figures use live traffic only." to "El historial guardado no está disponible. Las cifras se basan en el tráfico registrado en directo.",
         "Saved messages" to "Mensajes guardados",
         "Saved native DNS records" to "Registros DNS nativos guardados",
@@ -6525,7 +6626,9 @@ private object ESMessages {
         "Schedule email" to "Programar correo",
         "Schedule storage is unavailable" to "El almacenamiento de programación no está disponible",
         "Schedule storage is unavailable\n" to "El almacenamiento de programación no está disponible\n",
-        "Scheduled" to "Programado",
+        "Scheduled" to "Programado"
+    )
+    private fun part18() = mapOf(
         "Scheduled message" to "Mensaje programado",
         "Scheduled messages" to "Mensajes programados",
         "Search" to "Buscar",
@@ -6566,9 +6669,7 @@ private object ESMessages {
         "Select an update to return to the exact Content or Message." to "Selecciona una novedad para volver al contenido o mensaje exacto.",
         "Select up to 64 members." to "Seleccioná hasta 64 miembros.",
         "Selected" to "Seleccionado",
-        "Selected ({0}/{1})" to "Seleccionados ({0}/{1})"
-    )
-    private fun part18() = mapOf(
+        "Selected ({0}/{1})" to "Seleccionados ({0}/{1})",
         "Selected conversation" to "Conversación seleccionada",
         "Selected fax line unavailable" to "Línea de fax seleccionada no disponible",
         "Selected text service unavailable" to "Servicio de mensajes de texto seleccionado no disponible",
@@ -6612,6 +6713,7 @@ private object ESMessages {
         "Send to Basstok" to "Enviar a Basstok",
         "Send to {0} on {1} as {2}" to "Enviar a {0} en {1} como {2}",
         "Send to {0}, {1}, as {2}" to "Enviar a {0}, {1}, como {2}",
+        "Send unconfirmed" to "Envío sin confirmar",
         "Send using" to "Enviar con",
         "Send verification code" to "Enviar código de verificación",
         "Send verification email" to "Enviar correo de verificación",
@@ -6676,7 +6778,9 @@ private object ESMessages {
         "Shared location" to "Ubicación compartida",
         "Shared phone lines" to "Líneas telefónicas compartidas",
         "Shared posts and messages" to "Publicaciones y mensajes compartidos",
-        "Shared posts and messages, separate from your account." to "Publicaciones y mensajes compartidos, separados de tu cuenta.",
+        "Shared posts and messages, separate from your account." to "Publicaciones y mensajes compartidos, separados de tu cuenta."
+    )
+    private fun part19() = mapOf(
         "Shared sending number. Replies do not reach you." to "Número de envío compartido. Las respuestas no te llegarán.",
         "Shared service" to "Servicio compartido",
         "Shares your email address and a link to message or call you in Basstok. Your mobile number is not included." to "Comparte tu dirección de correo y un enlace para que te envíen mensajes o te llamen en Basstok. Tu número de celular queda privado.",
@@ -6699,6 +6803,8 @@ private object ESMessages {
         "Sign in again to manage Apps." to "Vuelve a iniciar sesión para administrar las apps.",
         "Sign in on the web" to "Iniciar sesión en la web",
         "Sign in to Basstok" to "Iniciar sesión en Basstok",
+        "Sign in to another Account" to "Iniciar sesión en otra cuenta",
+        "Sign in to both Accounts and review the copy again." to "Inicia sesión en ambas cuentas y revisa la copia de nuevo.",
         "Sign in to comment" to "Inicia sesión para comentar",
         "Sign in to continue." to "Inicia sesión para continuar.",
         "Sign in to find people." to "Inicia sesión para buscar personas.",
@@ -6712,15 +6818,14 @@ private object ESMessages {
         "Sign in to see direct and group messages." to "Inicia sesión para ver los mensajes directos y de grupo.",
         "Sign in to see replies and messages that matter to you." to "Inicia sesión para ver las respuestas y mensajes que te interesan.",
         "Sign in to that account on this device, then scan a new code." to "Inicia sesión en esa cuenta en este dispositivo y escanea un código nuevo.",
+        "Sign in to your personal Account to continue." to "Inicia sesión en tu cuenta personal para continuar.",
         "Sign in to {0}" to "Iniciar sesión en {0}",
         "Sign in with a passkey" to "Iniciar sesión con una clave de acceso",
         "Sign in with another account" to "Iniciar sesión con otra cuenta",
         "Sign in with email" to "Iniciar sesión con correo",
         "Sign in with your new passkey to continue." to "Inicia sesión con tu nueva clave de acceso para continuar.",
         "Sign out" to "Cerrar sesión",
-        "Sign out before signing in to another account." to "Cierra sesión antes de iniciar sesión en otra cuenta."
-    )
-    private fun part19() = mapOf(
+        "Sign out before signing in to another account." to "Cierra sesión antes de iniciar sesión en otra cuenta.",
         "Sign-in could not be confirmed. Check Sign-In to read its current status." to "No se pudo confirmar el inicio de sesión. Toca Comprobar inicio de sesión para ver el estado.",
         "Sign-in could not be confirmed. Refresh connections before trying again." to "No se pudo confirmar el inicio de sesión. Actualiza las conexiones antes de volver a intentarlo.",
         "Sign-in could not be verified. Open a post on the website and try Done again, or cancel." to "No se pudo verificar el inicio de sesión. Abre una publicación en el sitio web y vuelve a tocar Listo, o cancela.",
@@ -6825,7 +6930,9 @@ private object ESMessages {
         "Summary" to "Resumen",
         "Supplied files" to "Archivos proporcionados",
         "Support" to "Soporte",
-        "Supporter" to "Colaborador",
+        "Supporter" to "Colaborador"
+    )
+    private fun part20() = mapOf(
         "Supporter access" to "Acceso de colaborador",
         "Supporter access updated." to "Acceso de colaborador actualizado.",
         "Supporter selection is invalid" to "La selección de colaborador no es válida",
@@ -6870,9 +6977,7 @@ private object ESMessages {
         "Terms" to "Condiciones",
         "Terms accepted." to "Condiciones aceptadas.",
         "Terms accepted. You can publish, reply, and message." to "Condiciones aceptadas. Puedes publicar, responder y enviar mensajes.",
-        "Terms and privacy" to "Condiciones y privacidad"
-    )
-    private fun part20() = mapOf(
+        "Terms and privacy" to "Condiciones y privacidad",
         "Terms of Use" to "Condiciones de uso",
         "Terms of Use accepted." to "Condiciones de uso aceptadas.",
         "Terms of use" to "Condiciones de uso",
@@ -6901,6 +7006,7 @@ private object ESMessages {
         "The Chat is unavailable." to "El chat no está disponible.",
         "The Organization data could not be loaded. Try again in a moment." to "No se pudieron cargar los datos de la organización. Inténtalo en un momento.",
         "The attachment changed while it was uploading." to "El archivo adjunto cambió durante la subida.",
+        "The attachment could not be saved." to "No se pudo guardar el archivo adjunto.",
         "The attachment is empty." to "El archivo adjunto está vacío.",
         "The authorization grant is invalid, expired, or revoked." to "La autorización no es válida, ha caducado o fue revocada.",
         "The call could not be updated." to "No se pudo actualizar la llamada.",
@@ -6933,6 +7039,7 @@ private object ESMessages {
         "The pending attachment directory is unavailable." to "El directorio de archivos adjuntos pendientes no está disponible.",
         "The pending captured attachment is unavailable." to "El archivo adjunto capturado pendiente no está disponible.",
         "The pending recording directory is unavailable." to "El directorio de grabaciones pendientes no está disponible.",
+        "The personal copy could not be confirmed." to "No se pudo confirmar la copia personal.",
         "The plan could not be checked. Refresh before trying again; don’t buy again." to "No se pudo comprobar el plan. Actualiza su estado antes de volver a intentarlo. No hagas otra compra.",
         "The preference change is not confirmed. Read the current preference before trying again." to "El cambio de preferencia no está confirmado. Consulta la preferencia actual antes de volver a intentarlo.",
         "The recording changed while uploading." to "La grabación cambió durante la subida.",
@@ -6951,9 +7058,12 @@ private object ESMessages {
         "The saved presentation belongs to a different Organization." to "La presentación guardada pertenece a otra organización.",
         "The selected attachment URI is unsupported." to "La URI del archivo adjunto seleccionado no es compatible.",
         "The selected caller ID is unavailable for this destination." to "El número saliente seleccionado no está disponible para este destino.",
+        "The selected source changed. Open it again to review." to "La fuente seleccionada cambió. Vuelve a abrirla para revisarla.",
+        "The selected source could not be opened." to "No se pudo abrir la fuente seleccionada.",
         "The selected text service is unavailable. Try again or explicitly choose another sender." to "El servicio de mensajes de texto seleccionado no está disponible. Inténtalo de nuevo o elige otro remitente.",
         "The sender did not accept the unsubscribe request." to "El remitente no aceptó la solicitud de cancelar la suscripción.",
         "The sending service still needs to finish enabling text messages." to "El servicio de envío aún debe terminar de activar los mensajes de texto.",
+        "The server can read this imported history." to "El servidor puede leer este historial importado.",
         "The session could not be revoked remotely." to "No se pudo revocar la sesión de forma remota.",
         "The signed-in Member changed while Connections loaded." to "El miembro conectado cambió mientras se cargaban las conexiones.",
         "The signed-in Member does not participate in this Chat." to "El miembro conectado no participa en este chat.",
@@ -6972,7 +7082,9 @@ private object ESMessages {
         "The website could not be added. Check its address again." to "No se pudo agregar el sitio web. Revisa la dirección.",
         "The website could not be loaded. Cancel and try again, or open it in Safari." to "No se pudo cargar el sitio web. Cancela e inténtalo de nuevo, o ábrelo en Safari.",
         "The website did not accept sign-in. Check your details or use website sign-in." to "El sitio web no aceptó el inicio de sesión. Revisa tus datos o inicia sesión en el sitio web.",
-        "The website did not accept that code. Check your authenticator and try again." to "El sitio web no aceptó ese código. Revisa tu app de autenticación e inténtalo de nuevo.",
+        "The website did not accept that code. Check your authenticator and try again." to "El sitio web no aceptó ese código. Revisa tu app de autenticación e inténtalo de nuevo."
+    )
+    private fun part21() = mapOf(
         "The website didn’t accept this reaction." to "El sitio web no aceptó esta reacción.",
         "The website requires a security check or does not allow Basstok’s server to read this page. Basstok cannot bypass this check." to "El sitio web pide una comprobación de seguridad o no permite que el servidor de Basstok lea esta página. Basstok no puede saltarse esa comprobación.",
         "Their content is hidden on this account." to "Su contenido está oculto en esta cuenta.",
@@ -7017,14 +7129,14 @@ private object ESMessages {
         "This email-preference request could not be applied." to "No se pudo aplicar esta solicitud de preferencias de correo.",
         "This file exceeds this website’s attachment limits or isn’t an allowed file type." to "Este archivo supera el límite de tamaño del sitio web o su formato no está permitido.",
         "This file is too large or unavailable. Choose another file." to "Este archivo es demasiado grande o no está disponible. Elige otro.",
+        "This group needs Basstok phone numbers or addresses from New message." to "Usa números de teléfono o direcciones de Basstok en «Nuevo mensaje» para este grupo.",
         "This iPhone doesn’t allow access to contacts. You can still choose an individual contact when calling or sending a message." to "Este iPhone no permite acceder a tus contactos. Aún puedes elegir un contacto al llamar o enviar un mensaje.",
         "This invitation link isn’t valid." to "Este enlace de invitación no es válido.",
         "This is a private group invitation. Opening the link doesn’t join the group." to "Esta es una invitación a un grupo privado. Abrir el enlace no te agrega al grupo.",
         "This is already your verified number." to "Este ya es tu número verificado.",
         "This is being updated" to "Se está actualizando",
-        "This is the sender recorded for this fax. The recipient’s device may show a different identifier." to "Este es el remitente que quedó registrado para este fax. El dispositivo del destinatario podría mostrar otro identificador."
-    )
-    private fun part21() = mapOf(
+        "This is the sender recorded for this fax. The recipient’s device may show a different identifier." to "Este es el remitente que quedó registrado para este fax. El dispositivo del destinatario podría mostrar otro identificador.",
+        "This is your assigned fax sending number. Your recipient’s device may show a different fax identifier." to "Este es tu número asignado para enviar faxes. El dispositivo del destinatario podría mostrar otro identificador de fax.",
         "This is your email address. Incoming email goes only to you." to "Esta es tu dirección de correo. Solo tú recibes los correos que lleguen aquí.",
         "This is your phone service’s sending address. The recipient may see a different fax identifier. Incoming fax setup is separate." to "Esta es la dirección de envío de tu servicio telefónico. El destinatario podría ver otro identificador de fax. Los faxes entrantes se configuran por separado.",
         "This link can only stop optional Content and message notifications. Sign in to turn them on again." to "Este enlace solo puede detener notificaciones opcionales de contenido y mensajes. Inicia sesión para reactivarlas.",
@@ -7068,6 +7180,7 @@ private object ESMessages {
         "This setup request is invalid or expired. Return to Add account to continue." to "Esta solicitud de configuración no es válida o venció. Vuelve a Agregar cuenta para continuar.",
         "This setup request is invalid or expired. Return to the community name to continue." to "Esta solicitud de configuración no es válida o ha caducado. Vuelve al nombre de la comunidad para continuar.",
         "This shared Basstok number is used for outgoing calls and may change. It is not a personal incoming number." to "Este número compartido de Basstok se usa para llamadas salientes y puede cambiar. No es un número personal para recibir llamadas.",
+        "This sign-in link has expired. Request a new one." to "El enlace de inicio de sesión ha caducado. Solicita uno nuevo.",
         "This sign-in request is no longer available. Show a new QR code in your browser and try again." to "Esta solicitud de inicio de sesión ya no está disponible. Muestra un código QR nuevo en el navegador e inténtalo de nuevo.",
         "This subscription is managed through Google Play." to "Esta suscripción se administra en Google Play.",
         "This subscription is managed through the App Store." to "Esta suscripción se administra en el App Store.",
@@ -7091,6 +7204,7 @@ private object ESMessages {
         "To" to "Para",
         "To change this message, uninstall and install again." to "Para cambiar este mensaje, desinstala e instala de nuevo.",
         "To connect a calling account here, enable JavaScript. You can also connect in the app, then reload this page." to "Activa JavaScript para conectar una cuenta de llamadas aquí. También puedes conectarla en la app y luego volver a cargar esta página.",
+        "To {0}" to "A {0}",
         "To:" to "Para:",
         "To: Email address required" to "Para: se requiere una dirección de correo",
         "To: {0}" to "Para: {0}",
@@ -7120,7 +7234,9 @@ private object ESMessages {
         "Try another email or request a new link" to "Usar otro correo o solicitar un nuevo enlace",
         "Try community management again" to "Reintentar la gestión de la comunidad",
         "Try saving draft" to "Intentar guardar el borrador",
-        "Try this action again in a moment." to "Vuelve a intentar esta acción en un momento.",
+        "Try this action again in a moment." to "Vuelve a intentar esta acción en un momento."
+    )
+    private fun part22() = mapOf(
         "Try this request again in a moment." to "Vuelve a intentar esta solicitud en un momento.",
         "Turn off fax receiving" to "Desactivar recepción de faxes",
         "Turn off receiving" to "Desactivar recepción",
@@ -7174,9 +7290,7 @@ private object ESMessages {
         "Updating…" to "Actualizando…",
         "Upload" to "Subir",
         "Upload failed. Try again." to "Error al cargar. Inténtalo de nuevo.",
-        "Upload files" to "Subir archivos"
-    )
-    private fun part22() = mapOf(
+        "Upload files" to "Subir archivos",
         "Upload incomplete" to "Carga incompleta",
         "Upload the SQL export. Files from data/ and internal_data/ are optional. You can replace uploads until you start the import." to "Sube la exportación SQL. Los archivos de data/ e internal_data/ son opcionales. Puedes reemplazar las cargas hasta iniciar la importación.",
         "Uploaded" to "Cargado",
@@ -7272,7 +7386,9 @@ private object ESMessages {
         "Verify this recovery email. If you created this community, this also lets you manage it. This link does not sign you in." to "Verifica este correo de recuperación. Si creaste esta comunidad, esto también te permitirá administrarla. Este enlace no inicia sesión.",
         "Verify with Cloudflare" to "Verificar con Cloudflare",
         "Verify with Proton" to "Verificar con Proton",
-        "Verify your number" to "Verifica tu número",
+        "Verify your number" to "Verifica tu número"
+    )
+    private fun part23() = mapOf(
         "Verify your number to make calls." to "Verifica tu número para hacer llamadas.",
         "Verify your number to start using Basstok." to "Verifica tu número para empezar a usar Basstok.",
         "Verify your recovery email" to "Verificar tu correo de recuperación",
@@ -7326,9 +7442,7 @@ private object ESMessages {
         "Website access changed. Cancel and start sign-in again." to "Cambió el acceso al sitio web. Cancela y vuelve a iniciar sesión.",
         "Website activity" to "Actividad del sitio web",
         "Website address is unavailable" to "Dirección del sitio web no disponible",
-        "Website check needed" to "Se requiere una comprobación del sitio web"
-    )
-    private fun part23() = mapOf(
+        "Website check needed" to "Se requiere una comprobación del sitio web",
         "Website connection was cancelled." to "Se canceló la conexión al sitio web.",
         "Website publication failed" to "La publicación del sitio falló",
         "Website publication failed\n" to "La publicación del sitio falló\n",
@@ -7424,7 +7538,9 @@ private object ESMessages {
         "Your calling provider must support texts. Charges may apply. This is separate from cellular SMS." to "Tu proveedor de llamadas debe admitir mensajes de texto. Pueden aplicarse cargos. Esta función es independiente de los SMS móviles.",
         "Your calls, messages and fax together." to "Tus llamadas, mensajes y faxes en un solo lugar.",
         "Your change exceeds the 16 KB reply limit. Your previous text was kept." to "El cambio supera el límite de 16 KB para las respuestas. Se conservó el texto anterior.",
-        "Your changes may have been saved. Check the post before making another edit." to "Tal vez se guardaron tus cambios. Revisa la publicación antes de volver a editarla.",
+        "Your changes may have been saved. Check the post before making another edit." to "Tal vez se guardaron tus cambios. Revisa la publicación antes de volver a editarla."
+    )
+    private fun part24() = mapOf(
         "Your channel" to "Tu canal",
         "Your comment was added." to "Tu comentario se ha añadido.",
         "Your communities" to "Tus comunidades",
@@ -7478,9 +7594,7 @@ private object ESMessages {
         "Your reply was added." to "Se añadió tu respuesta.",
         "Your report was sent to moderators." to "Tu denuncia se envió a los moderadores.",
         "Your services" to "Tus servicios",
-        "Your session ended." to "Tu sesión ha terminado."
-    )
-    private fun part24() = mapOf(
+        "Your session ended." to "Tu sesión ha terminado.",
         "Your session ended. Sign in to continue." to "Tu sesión terminó. Inicia sesión para continuar.",
         "Your session expired or was revoked. Sign in again." to "Tu sesión caducó o fue revocada. Inicia sesión de nuevo.",
         "Your session expired. Sign in again to manage DNS." to "Tu sesión ha caducado. Vuelve a iniciar sesión para administrar el DNS.",
@@ -7505,6 +7619,7 @@ private object ESMessages {
         "You’re viewing saved Content" to "Estás viendo contenido guardado",
         "You’re viewing saved content" to "Estás viendo contenido guardado",
         "You’re viewing saved messages" to "Estás viendo mensajes guardados",
+        "You’ve been invited to this encrypted group." to "Te han invitado a este grupo cifrado.",
         "Zinc" to "Zinc",
         "[Date, time] Name: message" to "[Fecha, hora] Nombre: mensaje",
         "add address" to "agregar dirección",
@@ -7575,7 +7690,9 @@ private object ESMessages {
         "Get the Basstok app" to "Obtener la app de Basstok",
         "Give your group a home for posts and discussions." to "Dale a tu grupo un espacio para publicar y conversar.",
         "Invite link" to "Enlace de invitación",
-        "Invite links can be shared with multiple people and expire after seven days." to "Puedes compartir un enlace de invitación con varias personas. Caduca a los siete días.",
+        "Invite links can be shared with multiple people and expire after seven days." to "Puedes compartir un enlace de invitación con varias personas. Caduca a los siete días."
+    )
+    private fun part25() = mapOf(
         "Join the discussion" to "Participar en la conversación",
         "Link copied." to "Enlace copiado.",
         "Members read and post. Invite people to join." to "Los miembros pueden leer y publicar. Invita a otras personas a unirse.",
@@ -7626,19 +7743,22 @@ private object ESMessages {
         "UTC days with recorded traffic" to "Días UTC con tráfico registrado",
         "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect." to "Las llamadas telefónicas entrantes y salientes que se contesten se descuentan del mismo saldo. Las llamadas perdidas no consumen saldo. Sin saldo no se pueden establecer llamadas de pago.",
         "Check setup" to "Revisar la configuración",
+        "Each group member needs an active device for encrypted messages." to "Cada miembro del grupo necesita un dispositivo activo para los mensajes cifrados.",
         "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments." to "Cada renovación mensual incluye {0} minutos compartidos. Las llamadas contestadas se cobran por un mínimo de {1} segundos, redondeado hacia arriba en intervalos de {2} segundos.",
         "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up." to "Cada renovación mensual incluye {0} minutos compartidos. Cada llamada contestada consume al menos un minuto y las fracciones se redondean hacia arriba.",
         "Keep one personal US number where people can reach you while you subscribe." to "Conserva un número personal de Estados Unidos en el que puedan llamarte mientras mantengas la suscripción.",
         "Make calls" to "Hacer llamadas",
-        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "La configuración de un número aún no está disponible para esta cuenta. Tus servicios actuales siguen igual."
-    )
-    private fun part25() = mapOf(
+        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "La configuración de un número aún no está disponible para esta cuenta. Tus servicios actuales siguen igual.",
         "Receive calls" to "Recibir llamadas",
         "Receive faxes" to "Recibir faxes",
         "Receive texts" to "Recibir mensajes de texto",
         "Send texts" to "Enviar mensajes de texto",
         "Set up my number" to "Configurar mi número",
-        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "Conservas tu número durante el período pagado y cualquier período de gracia para la renovación. Después, el número se libera y puede asignarse a otra persona."
+        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "Conservas tu número durante el período pagado y cualquier período de gracia para la renovación. Después, el número se libera y puede asignarse a otra persona.",
+        "Load more groups" to "Cargar más grupos",
+        "Use each person’s exact phone number or Basstok email to build an encrypted group." to "Usa el número de teléfono exacto o el correo de Basstok de cada persona para crear un grupo cifrado.",
+        "Previous encryption code\n{0}" to "Código de cifrado anterior\n{0}",
+        "Current encryption code\n{0}" to "Código de cifrado actual\n{0}"
     )
 }
 
