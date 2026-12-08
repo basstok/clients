@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -35,7 +36,7 @@ internal fun PhoneReadiness(runtime: PhoneRuntime, denied: () -> Unit): Boolean 
     }
     val microphone = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     val notifications = context.getSystemService(NotificationManager::class.java)
-    Text(localized(when (state) {
+    val status = localized(when (state) {
         PhoneAvailability.Unavailable -> if (BuildConfig.FIREBASE_CONFIGURED) "Call notifications are unavailable for this account."
             else "Device notifications are unavailable in this build."
         PhoneAvailability.PermissionRequired -> if (!microphone) "Allow microphone access to receive calls."
@@ -44,7 +45,8 @@ internal fun PhoneReadiness(runtime: PhoneRuntime, denied: () -> Unit): Boolean 
         PhoneAvailability.Ready -> "Call notifications are registered on this device."
         PhoneAvailability.Pending -> "Connecting device notifications…"
         PhoneAvailability.Failed -> "Device notifications could not connect. Try again."
-    }))
+    })
+    Text(status, style = MaterialTheme.typography.bodySmall)
     if (!permitted) {
         TextButton(onClick = {
             permissions.launch(if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)

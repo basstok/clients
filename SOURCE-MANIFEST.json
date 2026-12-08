@@ -11,9 +11,9 @@
       "sha256": "735a76734fc635f531d3880ee8d183e5fad74b3ea601e6e3162cb7cbb76bbbd2"
     },
     "README.md": {
-      "bytes": 4999,
+      "bytes": 5356,
       "executable": false,
-      "sha256": "dcb5652cc03830a6ed106ae751d8ae323b06bd6313c38268bc77c2e3963c46f4"
+      "sha256": "54caa75be6c154ec21fdde39cf1e1265f8df19965bb1e197ca03a759b2bb41f5"
     },
     "android/app/build.gradle.kts": {
       "bytes": 8524,
@@ -451,9 +451,9 @@
       "sha256": "a9048d9e003936a0a72c89aa2aa98b95d893b278c546f53875f2df61b0e34c7f"
     },
     "android/app/src/main/java/com/basstok/app/PhoneReadiness.kt": {
-      "bytes": 3205,
+      "bytes": 3321,
       "executable": false,
-      "sha256": "51b42f3dd4625b25e22082804e47b89225a06a17474fa9a86b6121d6fefd97bf"
+      "sha256": "a116cbd571332bbb18fd304b67a540badb6fbb00718a9440bdc3f24a7fddee07"
     },
     "android/app/src/main/java/com/basstok/app/PhoneRuntime.kt": {
       "bytes": 19739,
@@ -495,10 +495,15 @@
       "executable": false,
       "sha256": "8d652a2b7ac4cc4dd057517caab6023b0f21288cab9895ad16e5307ea6562cae"
     },
-    "android/app/src/main/java/com/basstok/app/SecureMessageDetail.kt": {
-      "bytes": 19799,
+    "android/app/src/main/java/com/basstok/app/SecureMessageDate.kt": {
+      "bytes": 159,
       "executable": false,
-      "sha256": "799763642700c282da7ab7451250257b54a5cb99d709f9da4220419ecf210b3c"
+      "sha256": "3aa36a633f6003fb3a32c89ffd47562e7353cc81ccb61a50ea1f8192f73b4a21"
+    },
+    "android/app/src/main/java/com/basstok/app/SecureMessageDetail.kt": {
+      "bytes": 19794,
+      "executable": false,
+      "sha256": "3f608ac08c0c769c11ffd2930e2da0855c6ed3134bfd0aa0eb8eaff4f223b10a"
     },
     "android/app/src/main/java/com/basstok/app/StagedAttachment.kt": {
       "bytes": 4268,
@@ -2797,6 +2802,6 @@
     }
   },
   "schema": 1,
-  "source_sha256": "07c0218235da89a25a1eca29c5d4a2e5e4c124aa4327fa3e921dfa96b565c520",
+  "source_sha256": "e7658dfebaa41ab916664a7c85eacd338f88ad8f339bc1791b539ea64956874b",
   "status": "licensed"
 }
