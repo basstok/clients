@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="comm_select_email">选择一封电子邮件</string>
+    <string name="comm_paid_call_available">此电话接听后将从你的共用通话余额中扣费。</string>
+    <string name="comm_paid_call_unavailable">此通话需要有效的付费套餐、已验证的号码和可用通话余额。</string>
+    <string name="comm_phone_plan_summary">使用 Basstok 提供的通话额度还需验证电话号码。</string>
 </resources>

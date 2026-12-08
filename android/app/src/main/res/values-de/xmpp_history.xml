@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xmpp_history_title">Nachrichtensicherung</string>
+    <string name="xmpp_history_description">Sichere verschlüsselte Texte, die du auf diesem Gerät gelesen oder gesendet hast. Du kannst auch einen Wiederherstellungsschlüssel für die manuelle Wiederherstellung aufbewahren.</string>
+    <string name="xmpp_history_save">Nachrichten sichern</string>
+    <string name="xmpp_history_restore">Nachrichten wiederherstellen</string>
+    <string name="xmpp_history_show_key">Wiederherstellungsschlüssel anzeigen</string>
+    <string name="xmpp_history_key">Wiederherstellungsschlüssel</string>
+    <string name="xmpp_history_key_input">Gib den Wiederherstellungsschlüssel für dieses Konto ein.</string>
+    <string name="xmpp_history_key_save">Bewahre diesen Schlüssel sicher auf. Er gibt deine gesicherten Nachrichten frei.</string>
+    <string name="xmpp_history_continue">Weiter</string>
+    <string name="xmpp_history_restored">Nachrichten wiederhergestellt</string>
+    <string name="xmpp_history_saved">Nachrichten gesichert</string>
+    <string name="xmpp_history_empty">Es gibt noch keine gesicherten Nachrichten.</string>
+    <string name="xmpp_history_no_messages">Lies oder sende auf diesem Gerät eine Nachricht, um sie zu sichern.</string>
+    <string name="xmpp_history_more">Weitere Nachrichten sind verfügbar. Fahre fort, wenn du bereit bist.</string>
+    <string name="xmpp_history_device">Richte Nachrichten auf diesem Gerät ein, um sie zu sichern.</string>
+    <string name="xmpp_history_wrong_key">Gib den Wiederherstellungsschlüssel für diese Nachrichtensicherung ein.</string>
+    <string name="xmpp_history_error">Die Nachrichtensicherung konnte nicht bestätigt werden. Versuche es erneut.</string>
+    <string name="xmpp_history_discard_pending">Unvollständige Sicherung verwerfen</string>
+    <string name="xmpp_history_discard_description">Verwirf den unvollständigen Versuch, damit dieses Gerät erneut sichern kann. Die letzte abgeschlossene Sicherung bleibt verfügbar.</string>
+    <string name="xmpp_history_clear">Sicherung löschen</string>
+    <string name="xmpp_history_clear_description">Lösche die Sicherung für dieses Konto. Auf deinen Geräten bereits lesbare Nachrichten bleiben dort verfügbar.</string>
+    <string name="xmpp_history_clear_continue">Vorherige Sicherung vollständig löschen</string>
+    <string name="xmpp_history_delete_more">Die Sicherung wird noch gelöscht.</string>
+    <string name="xmpp_history_cleared">Nachrichtensicherung gelöscht.</string>
+    <string name="xmpp_history_discarded">Unvollständige Sicherung verworfen.</string>
+    <string name="xmpp_history_android_unavailable">Dieses Gerät kann den Schlüssel nicht sicher mit Android sichern. Bewahre deinen Wiederherstellungsschlüssel auf.</string>
+    <string name="xmpp_history_android_missing">Android hat keinen Schlüssel für diese Sicherung gefunden. Gib deinen Wiederherstellungsschlüssel ein.</string>
+    <string name="xmpp_history_automatic_offer">Nachrichten automatisch sichern</string>
+    <string name="xmpp_history_automatic_description">Basstok sichert verschlüsselte Texte, die du gelesen oder gesendet hast. Android kann den Wiederherstellungsschlüssel in deiner verschlüsselten Google-Sicherung speichern. Melde dich nach einer Neuinstallation beim selben Basstok-Konto an. Die automatische Sicherung kannst du in deinem Konto ausschalten.</string>
+    <string name="xmpp_history_automatic_enable">Einschalten</string>
+    <string name="xmpp_history_automatic_turn_off">Automatische Sicherung ausschalten</string>
+    <string name="xmpp_history_automatic_enabled">Die automatische Nachrichtensicherung ist eingeschaltet.</string>
+    <string name="xmpp_history_automatic_disabled">Die automatische Sicherung ist auf diesem Gerät ausgeschaltet. Deine Sicherung bleibt verfügbar.</string>
+</resources>

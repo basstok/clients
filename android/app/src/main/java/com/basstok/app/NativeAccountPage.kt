@@ -33,7 +33,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 internal enum class AccountAddition { Gmail, Outlook, OtherMail, Basstok, XenForo }
-private enum class AccountPage { Home, Profile, Phone, ChatApp, Privacy, About, Subscription }
+private enum class AccountPage { Home, Profile, Phone, ChatApp, MessagesHistory, Privacy, About, Subscription }
 private enum class AccessAction { RemoveDevice, DeleteAccount, DeleteMembership }
 
 private val AccountAddition.title: String
@@ -168,7 +168,7 @@ private fun AccountSettings(
     fun back() {
         when (page) {
             AccountPage.Home -> close?.invoke()
-            AccountPage.Phone, AccountPage.ChatApp -> page = AccountPage.Profile
+            AccountPage.Phone, AccountPage.ChatApp, AccountPage.MessagesHistory -> page = AccountPage.Profile
             else -> page = AccountPage.Home
         }
     }
@@ -204,6 +204,7 @@ private fun AccountSettings(
         AccountPage.Profile -> stringResource(R.string.android_account_profile)
         AccountPage.Phone -> stringResource(R.string.android_account_change_phone)
         AccountPage.ChatApp -> stringResource(R.string.chat_app_connect)
+        AccountPage.MessagesHistory -> stringResource(R.string.xmpp_history_title)
         AccountPage.Privacy -> localized("Privacy")
         AccountPage.About -> localized("About")
         AccountPage.Subscription -> stringResource(R.string.android_account_subscription)
@@ -263,7 +264,7 @@ private fun AccountSettings(
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    if (personal && !BuildConfig.PUBLIC_FREE_RELEASE) AccountRow(stringResource(R.string.android_account_subscription), tag = "open-plan",
+                    if (personal) AccountRow(stringResource(R.string.android_account_subscription), tag = "open-plan",
                         leading = { Icon(painterResource(R.drawable.ms_check_circle), null) }) {
                         page = AccountPage.Subscription
                     }
@@ -298,7 +299,8 @@ private fun AccountSettings(
                         page = AccountPage.Phone
                     }
                     if (chatAppOwner != null) key(chatAppOwner, chatAppFence) {
-                        AccountChatAppEntry(model, chatAppOwner) { page = AccountPage.ChatApp }
+                        AccountChatAppEntry(model, chatAppOwner,
+                            open = { page = AccountPage.ChatApp }, history = { page = AccountPage.MessagesHistory })
                     }
                     AccountRow(localized("Accounts"), tag = "switch-basstok") { showAccounts = true }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -334,6 +336,9 @@ private fun AccountSettings(
                 }
                 AccountPage.ChatApp -> if (chatAppOwner != null) key(chatAppOwner, chatAppFence) {
                     AccountChatAppSettings(model, chatAppOwner, close = ::back)
+                }
+                AccountPage.MessagesHistory -> if (chatAppOwner != null) key(chatAppOwner, chatAppFence) {
+                    AccountMessagesHistory(model, chatAppOwner)
                 }
                 AccountPage.Privacy -> {
                     AccountRow(localized("Privacy policy")) { uri.openUri(BuildConfig.PRIVACY_URL) }

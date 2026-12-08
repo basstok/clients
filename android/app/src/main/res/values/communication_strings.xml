@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en" tools:ignore="MissingTranslation">
     <string name="comm_accepted">Accepted by provider</string>
     <string name="comm_action_failed">Couldn’t complete this action.</string>
     <string name="comm_activity">Activity</string>
@@ -60,8 +60,8 @@
     <string name="comm_open_mailbox">Set up mailbox</string>
     <string name="comm_outgoing">Outgoing call</string>
     <string name="comm_page_count">Page %1$d of %2$d</string>
-    <string name="comm_paid_call_available">This call uses your paid Basstok allowance.</string>
-    <string name="comm_paid_call_unavailable">This call needs an active paid plan, a verified number and available minutes.</string>
+    <string name="comm_paid_call_available">This call uses your shared calling credit once answered.</string>
+    <string name="comm_paid_call_unavailable">This call needs an active paid plan, a verified number and available calling credit.</string>
     <string name="comm_phone_number">Phone number</string>
     <string name="comm_phone_send_unconfirmed">Delivery unconfirmed. Check your history before sending again.</string>
     <string name="comm_provider_call">Your phone provider’s charges apply.</string>
@@ -84,5 +84,5 @@
     <string name="comm_video_call">Video call</string>
     <string name="comm_phone">Phone</string>
     <string name="comm_account">Account</string>
-    <string name="comm_phone_plan_summary">Basstok-funded calls require an active paid plan and a verified number. Fax has a separate allowance.</string>
+    <string name="comm_phone_plan_summary">Basstok-funded calls also require a verified phone number.</string>
 </resources>

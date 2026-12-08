@@ -619,10 +619,8 @@ internal fun PersonalEmail(
         val scroll = key(folder) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
         Column(Modifier.fillMaxSize().nestedScroll(scroll.nestedScrollConnection)) {
             CommunicationTitle(folder?.label ?: R.string.comm_mailboxes, { if (folder == null) onBack() else resetList(null) }, scroll) {
-                if (mailbox != null) FilledIconButton(onClick = { controller.editing = MailEditing() },
-                    shapes = IconButtonDefaults.shapes()) {
-                    Icon(painterResource(R.drawable.ms_edit), stringResource(R.string.comm_compose_email))
-                }
+                if (mailbox != null) CommunicationComposeButton(stringResource(R.string.comm_compose_email),
+                    { controller.editing = MailEditing() }, Modifier.testTag("email-compose"))
             }
             if (controller.missing && mailbox == null) {
                 Text(stringResource(R.string.comm_no_mailbox), Modifier.padding(16.dp))
@@ -725,6 +723,13 @@ internal fun PersonalEmail(
     if (folder != null && mailbox != null) NativeListDetail(readerKey != null, inboxPane, readerPane)
     else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) { inboxPane() }
+    }
+}
+
+@Composable
+internal fun CommunicationComposeButton(description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FilledIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier) {
+        Icon(painterResource(R.drawable.ms_edit), description, Modifier.size(IconButtonDefaults.smallIconSize))
     }
 }
 

@@ -6,6 +6,7 @@ import java.util.UUID
 import org.json.JSONObject
 
 internal enum class SubscriptionStore { apple, google_play }
+internal enum class SubscriptionTier { monthly, enterprise }
 internal data class GooglePlayProduct(val packageName: String, val productId: String, val basePlanId: String)
 
 internal data class AccountPlan(
@@ -18,8 +19,10 @@ internal data class AccountPlan(
     val store: SubscriptionStore?,
     val googlePlay: GooglePlayProduct?,
     val acknowledgementPending: Boolean,
+    val tier: SubscriptionTier? = null,
 ) {
     fun isPaid(now: Long) = paid && paidUntilMillis != null && paidUntilMillis > now
+    fun includesPaidPersonalNumber(now: Long) = isPaid(now) && !testPurchase && tier != SubscriptionTier.enterprise
 }
 
 internal sealed interface AccountPlanAction {
@@ -64,6 +67,8 @@ internal fun accountPlan(value: JSONObject): AccountPlan {
     require(store == null || binding != null)
     require(store != null || !paid && !testPurchase && !autoRenews)
     require(!acknowledgementPending || store == SubscriptionStore.google_play)
+    val tier = value.optionalStrictString("tier")?.let(SubscriptionTier::valueOf)
+    require(tier != SubscriptionTier.enterprise || store == SubscriptionStore.apple)
     return AccountPlan(paid, testPurchase, binding, until, checked,
-        autoRenews, store, google, acknowledgementPending)
+        autoRenews, store, google, acknowledgementPending, tier)
 }

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="comm_select_email">Selecione um e-mail</string>
+    <string name="comm_paid_call_available">Esta chamada usará seu saldo de créditos compartilhado quando for atendida.</string>
+    <string name="comm_paid_call_unavailable">Esta chamada exige um plano pago ativo, um número verificado e saldo de créditos para chamadas.</string>
+    <string name="comm_phone_plan_summary">As chamadas custeadas pelo Basstok também exigem um número de telefone verificado.</string>
 </resources>

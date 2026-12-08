@@ -582,8 +582,9 @@ private struct CommunityShell: View {
         .onChange(of: state.showsAccount) { _, shown in
             if shown { state.cancelActivityPushNavigation() }
         }
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else { return }
+        .onChange(of: scenePhase, initial: true) { previous, phase in
+            state.personalPresentation.privateMessageInbox.setRecoveryBackupForeground(phase == .active, in: state)
+            guard phase == .active && previous != phase else { return }
             Task {
                 await state.foregroundRefresh()
                 await state.refreshPushRegistration(requestPermission: true)

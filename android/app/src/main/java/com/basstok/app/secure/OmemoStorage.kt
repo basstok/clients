@@ -24,6 +24,8 @@ private val preserveCorruptState = DatabaseErrorHandler { throw SQLiteDatabaseCo
 
 /** One private SQLite transaction owns the device prekeys, peer ratchet and pending receipt. */
 internal class OmemoStorage(private val directory: File, private val owner: String) {
+    fun exists(): Boolean = File(directory, "state.db").isFile
+
     fun <T> transact(create: Boolean = false, action: (Rows) -> T): T {
         val file = File(directory, "state.db")
         if (create && !directory.exists()) check(directory.mkdir() || directory.isDirectory)
@@ -92,6 +94,14 @@ internal class OmemoStorage(private val directory: File, private val owner: Stri
 
         fun containsState(): Boolean = db.rawQuery("SELECT 1 FROM state LIMIT 1", null)
             .use { it.moveToFirst() }
+
+        fun recoveryOutbox(next: Long?): String? {
+            val lower = next?.let(::xmppHistoryOutboxKey) ?: XmppHistoryOutboxPrefix
+            return db.rawQuery("SELECT scope FROM state WHERE scope > ? AND scope < ? ORDER BY scope LIMIT 1",
+                arrayOf(lower, XmppHistoryOutboxEnd)).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }
 
         fun remove(scope: String) { db.delete("state", "scope = ?", arrayOf(scope)) }
 

@@ -527,6 +527,17 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
         (filter.includesCalls && discardedNewerCalls) ||
             (selectedTexts && history.texts.hasDiscardedNewer) || (selectedFaxes && history.faxes.hasDiscardedNewer)
     }
+
+    private var directFilters: [PhoneActivityFilter] {
+        showsColumns && state.showsPrivatePhoneActivity ? [.texts, .fax] : []
+    }
+
+    private var menuFilters: [PhoneActivityFilter] {
+        PhoneActivityFilter.allCases.filter { choice in
+            (choice == .calls || choice == .missed || state.showsPrivatePhoneActivity) && !directFilters.contains(choice)
+        }
+    }
+
     private var visible: [PhoneActivity] {
         guard rowsCurrent else { return [] }
         return PhoneActivity.chronological(calls: calls, texts: texts, faxes: faxes, filter: filter).filter { row in
@@ -547,16 +558,45 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
         }
     }
 
+    @ViewBuilder private var emptyHistory: some View {
+        if query.isEmpty { EmptyCollectionView(title: filter.emptyTitle, systemImage: filter.symbol) }
+        else { ContentUnavailableView.search(text: query) }
+    }
+
+    // Wide Recents exposes the two
+    // authorized service scopes in the sidebar beside the open detail.
+    private func serviceFilter(_ choice: PhoneActivityFilter) -> some View {
+        Button { filter = choice } label: {
+            SwiftUI.Label(choice.title, systemImage: choice.symbol)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("phone-recents-scope-" + choice.rawValue)
+        .accessibilityAddTraits(filter == choice ? .isSelected : [])
+        .listRowBackground(filter == choice ? Color(uiColor: .secondarySystemFill) : nil)
+    }
+
     private var recents: some View {
         // Observe foreground, access and refresh here so retained List rows receive new demand.
         let contactDemand = contactRead(nil)
-        let selection: Binding<PhoneActivity.Identity?>? =
-            showsColumns ? Binding(get: { selectedActivity }, set: selectActivity) : nil
+        // Filtering restarts the list. Its implicit deselection must not close
+        // the exact receipt that the person already opened in the detail.
+        let selection: Binding<PhoneActivity.Identity?>? = showsColumns ? Binding(
+            get: { selectedActivity },
+            set: { identity in if let identity { selectActivity(identity) } }
+        ) : nil
+        let visible = self.visible
+        let empty = selectedLoaded && rowsCurrent && visible.isEmpty && !selectedHasMore && !selectedFailed
+        let directFilters = self.directFilters
         return Group {
             if resolvingEntry && loading && visible.isEmpty && !selectedLoaded {
                 ProgressView().accessibilityIdentifier("phone-history-loading")
             } else {
                 let rows = List(selection: selection) {
+                    if !directFilters.isEmpty {
+                        Section { ForEach(directFilters) { serviceFilter($0) } }
+                    }
                     if loading && !selectedLoaded && visible.isEmpty {
                         ProgressView().accessibilityLabel(localized("Loading"))
                             .accessibilityIdentifier("phone-history-loading")
@@ -575,6 +615,9 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
                             .disabled(loading).accessibilityIdentifier("phone-history-newest")
                     }
                     Section {
+                        if !directFilters.isEmpty && empty {
+                            emptyHistory.listRowSeparator(.hidden).listRowBackground(Color.clear)
+                        }
                         ForEach(visible) { row in
                             let requested = contactDemand.forNumber(row.peerNumber)
                             Group {
@@ -587,9 +630,11 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
                             .task(id: requested) { await loadName(requested) }
                         }
                     } header: {
-                        Text(filter.title)
-                            .font(.title2.bold()).foregroundStyle(Color.primary)
-                            .textCase(nil).accessibilityAddTraits(.isHeader)
+                        if !directFilters.contains(filter) {
+                            Text(filter.title)
+                                .font(.title2.bold()).foregroundStyle(Color.primary)
+                                .textCase(nil).accessibilityAddTraits(.isHeader)
+                        }
                     }
                     if selectedInitialFailed && (selectedLoaded || !visible.isEmpty) {
                         Section {
@@ -619,13 +664,7 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
                 .id(filter)
                 .accessibilityIdentifier("phone-recents-list")
                 .overlay {
-                    if selectedLoaded, rowsCurrent, visible.isEmpty, !selectedHasMore, !selectedFailed {
-                        if query.isEmpty {
-                            EmptyCollectionView(title: filter.emptyTitle, systemImage: filter.symbol)
-                        } else {
-                            ContentUnavailableView.search(text: query)
-                        }
-                    }
+                    if directFilters.isEmpty && empty { emptyHistory }
                 }
                 .modifier(CollapsedListSearch(text: $query, isPresented: $searchPresented,
                     enabled: state.selectedTab == .phone && (showsColumns || path.isEmpty), entry: state.phoneNavigationRevision))
@@ -639,11 +678,18 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
-                            Picker(localized("Filter"), selection: $filter) {
-                                ForEach(PhoneActivityFilter.allCases.filter { choice in
-                                    choice == .calls || choice == .missed || state.showsPrivatePhoneActivity
-                                }) { choice in
-                                    SwiftUI.Label(choice.title, systemImage: choice.symbol).tag(choice)
+                            if directFilters.isEmpty {
+                                Picker(localized("Filter"), selection: $filter) {
+                                    ForEach(menuFilters) { choice in
+                                        SwiftUI.Label(choice.title, systemImage: choice.symbol).tag(choice)
+                                    }
+                                }
+                            } else {
+                                ForEach(menuFilters) { choice in
+                                    Button { filter = choice } label: {
+                                        SwiftUI.Label(choice.title, systemImage: filter == choice ? "checkmark" : choice.symbol)
+                                    }
+                                    .accessibilityAddTraits(filter == choice ? .isSelected : [])
                                 }
                             }
                         } label: {
@@ -712,13 +758,22 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
             selectActivity(nil)
         }
         .onChange(of: entryRevision) { _, _ in
+            // PhoneToolsView has already chosen the path for this entry.
+            selectedActivity = nil
             filter = .calls; query = ""
         }
         .onChange(of: filter) { _, _ in
             query = ""
-            if let selectedActivity, !visible.contains(where: { $0.id == selectedActivity }) { selectActivity(nil) }
             if loadingEarlier { suspendReads() }
             if selectedDiscardedNewer { Task { await load() } }
+        }
+        .onChange(of: state.showsPrivatePhoneActivity) { _, available in
+            guard !available else { return }
+            switch selectedActivity {
+            case .some(.text), .some(.fax): selectActivity(nil)
+            default: break
+            }
+            if filter != .calls && filter != .missed { filter = .calls }
         }
         .onReceive(NotificationCenter.default.publisher(for: .CNContactStoreDidChange)
             .debounce(for: .milliseconds(250), scheduler: RunLoop.main)) { _ in

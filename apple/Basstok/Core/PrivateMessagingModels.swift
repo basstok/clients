@@ -10,23 +10,36 @@ struct PrivateMessagingProfile: Decodable, Equatable, Sendable {
     let sentArchive: Bool?
     let archiveInbox: Bool?
     var guardedDeviceEnrollment: Bool? = nil
+    var boundDeviceCredentials: Bool? = nil
+    var readableHistoryRecovery: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case jid, host, port, tls, omemo
         case sentArchive = "sent_archive"
         case archiveInbox = "archive_inbox"
         case guardedDeviceEnrollment = "guarded_device_enrollment"
+        case boundDeviceCredentials = "bound_device_credentials"
+        case readableHistoryRecovery = "readable_history_recovery"
     }
 
     var valid: Bool {
         Self.validJID(jid, domain: host) && Self.validHostname(host) && port > 0 &&
-            tls == "direct" && omemo == "eu.siacs.conversations.axolotl"
+            tls == "direct" && omemo == "eu.siacs.conversations.axolotl" &&
+            (boundDeviceCredentials != true || guardedDeviceEnrollment == true)
     }
 
     var supportsFirstParty: Bool {
         guard valid, sentArchive == true else { return false }
         if guardedDeviceEnrollment == true { return true }
         return false
+    }
+
+    var supportsBoundCredentials: Bool {
+        supportsFirstParty && guardedDeviceEnrollment == true && boundDeviceCredentials == true
+    }
+
+    var supportsReadableHistoryRecovery: Bool {
+        supportsBoundCredentials && readableHistoryRecovery == true
     }
 
     static func validJID(_ value: String, domain: String? = nil) -> Bool {
@@ -114,8 +127,78 @@ struct PrivateMessagingRecipient: Decodable, Equatable, Sendable {
 }
 
 struct PrivateMessagingCredentials: Decodable, Sendable {
-    struct Item: Decodable, Sendable { let id: String }
+    enum DisplacedCredentialStatus: Equatable, Sendable { case unconfirmed, present, absent }
+
+    struct Item: Decodable, Sendable {
+        let id: String
+        let activeInstallation: PrivateMessagingInstallationIdentity?
+
+        enum CodingKeys: String, CodingKey {
+            case id
+            case activeInstallation = "active_installation"
+        }
+    }
     let items: [Item]
+
+    var selected: Item? { items.first { $0.activeInstallation != nil } }
+    var ids: Set<String> { Set(items.map(\.id)) }
+
+    var valid: Bool {
+        items.count <= PrivateMessagingCredential.maximumActive && ids.count == items.count &&
+            items.allSatisfy { PrivateMessagingCredential.validHex($0.id) && ($0.activeInstallation?.valid ?? true) } &&
+            items.filter { $0.activeInstallation != nil }.count <= 1
+    }
+
+    func displacedCredentialStatus(_ displaced: String, successor: String,
+                                   installation: PrivateMessagingInstallationIdentity) -> DisplacedCredentialStatus {
+        guard displaced != successor, selected?.id == successor, selected?.activeInstallation == installation
+        else { return .unconfirmed }
+        return ids.contains(displaced) ? .present : .absent
+    }
+}
+
+struct PrivateMessagingInstallationIdentity: Codable, Equatable, Sendable {
+    let id: UInt32
+    let key: Data
+
+    enum CodingKeys: String, CodingKey {
+        case id = "device"
+        case key = "identity_key"
+    }
+
+    init(id: UInt32, key: Data) {
+        self.id = id
+        self.key = key
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UInt32.self, forKey: .id)
+        let base64 = try values.decode(String.self, forKey: .key)
+        guard let key = PrivateMessagingEnvelope.base64(base64, count: 33...33),
+              id > 0, PrivateMessagingBundle.keyShape(key)
+        else { throw BasstokTransportError.invalidResponse }
+        self.key = key
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(key.base64EncodedString(), forKey: .key)
+    }
+
+    var valid: Bool { id > 0 && PrivateMessagingBundle.keyShape(key) }
+}
+
+struct PrivateMessagingInstallationProposal: Codable, Equatable, Sendable {
+    let device: PrivateMessagingInstallationIdentity
+    let previous: PrivateMessagingInstallationIdentity?
+
+    var valid: Bool {
+        device.valid && (previous.map {
+            $0.valid && ($0 == device || ($0.id != device.id && $0.key != device.key))
+        } ?? true)
+    }
 }
 
 struct PrivateMessagingCredential: Codable, Sendable {
@@ -123,6 +206,8 @@ struct PrivateMessagingCredential: Codable, Sendable {
 
     let id: String
     let password: String
+
+    var valid: Bool { Self.validHex(id) && Self.validHex(password) }
 
     static func validHex(_ value: String) -> Bool {
         value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
@@ -179,10 +264,12 @@ struct PrivateMessagingSentReceipt: Decodable, Sendable {
     let originID: String
     let to: String
     let content: PrivateMessagingEnvelope
+    var recordedAtMS: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case archiveID = "archive_id"
         case originID = "origin_id"
         case to, content
+        case recordedAtMS = "recorded_at_ms"
     }
 }

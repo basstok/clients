@@ -19,7 +19,7 @@ internal fun localized(source: String, vararg arguments: Any?): String {
 }
 
 private object DEMessages {
-    val values: Map<String, String> = part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() + part10() + part11() + part12() + part13() + part14() + part15() + part16() + part17() + part18() + part19() + part20() + part21() + part22() + part23() + part24()
+    val values: Map<String, String> = part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() + part10() + part11() + part12() + part13() + part14() + part15() + part16() + part17() + part18() + part19() + part20() + part21() + part22() + part23() + part24() + part25()
     private fun part0() = mapOf(
         "(empty string)" to "(leere Zeichenfolge)",
         "1 minute" to "1 Minute",
@@ -1604,7 +1604,7 @@ private object DEMessages {
         "Known automated views" to "Erkannte automatisierte Aufrufe",
         "Label" to "Label",
         "Labels" to "Labels",
-        "Last 7 days (UTC). Page views cover public Home, Topic and Story pages read without signing in. Requests include other traffic to this Channel." to "Letzte 7 Tage (UTC). Seitenaufrufe erfassen öffentliche Start-, Themen- und Beitragsseiten, die ohne Anmeldung gelesen wurden. Anfragen umfassen auch den übrigen Datenverkehr dieses Kanals.",
+        "Last 7 days (UTC). Page views cover public Home, Topic and Story pages read without signing in. Requests include other traffic to this Channel." to "Letzte 7 Tage (UTC). Seitenaufrufe erfassen öffentliche Start-, Themen- und Story-Seiten, die ohne Anmeldung gelesen wurden. Anfragen umfassen auch den übrigen Datenverkehr dieses Kanals.",
         "Last active within a day" to "Innerhalb des letzten Tages aktiv",
         "Last active within a week" to "Innerhalb der letzten Woche aktiv",
         "Last activity" to "Letzte Aktivität",
@@ -1943,7 +1943,7 @@ private object DEMessages {
         "No scheduled messages" to "Keine geplanten Nachrichten",
         "No shared files" to "Keine geteilten Dateien",
         "No shared phone lines" to "Keine gemeinsam genutzten Telefonleitungen",
-        "No stories yet" to "Noch keine Beiträge",
+        "No stories yet" to "Noch keine Storys",
         "No subject" to "Kein Betreff",
         "No topic" to "Kein Thema",
         "No traffic statistics recorded yet." to "Noch keine Verkehrsstatistiken erfasst.",
@@ -2990,8 +2990,8 @@ private object DEMessages {
         "Storage location does not match custody." to "Speicherort stimmt nicht mit der Datenverwahrung überein.",
         "Storage management is unavailable. Try again" to "Speicherverwaltung ist nicht verfügbar. Versuche es erneut",
         "Storage management is unavailable. Try again\n" to "Speicherverwaltung ist nicht verfügbar. Versuche es erneut\n",
-        "Stories" to "Beiträge",
-        "Stories and replies" to "Beiträge und Antworten",
+        "Stories" to "Storys",
+        "Stories and replies" to "Storys und Antworten",
         "Stories published here will appear in News." to "Beiträge, die du hier veröffentlichst, erscheinen in News.",
         "Story" to "Beitrag",
         "Story audience updated." to "Sichtbarkeit des Beitrags aktualisiert.",
@@ -3811,12 +3811,27 @@ private object DEMessages {
         "The forecast uses the traffic recorded today as one day of activity." to "Für die Prognose zählt der heute erfasste Traffic als ein Tag.",
         "This month (UTC)" to "Dieser Monat (UTC)",
         "URI pattern" to "URI-Muster",
-        "UTC days with recorded traffic" to "UTC-Tage mit erfasstem Traffic"
+        "UTC days with recorded traffic" to "UTC-Tage mit erfasstem Traffic",
+        "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect." to "Bei eingehenden und ausgehenden Telefonaten wird dasselbe Guthaben belastet, sobald der Anruf angenommen wird. Verpasste Anrufe verbrauchen kein Guthaben. Ohne Guthaben kommen kostenpflichtige Anrufe nicht zustande.",
+        "Check setup" to "Einrichtung prüfen",
+        "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments." to "Bei jeder monatlichen Verlängerung erhältst du {0} gemeinsame Gesprächsminuten. Angenommene Anrufe werden mit mindestens {1} Sekunden berechnet und auf {2}-Sekunden-Schritte aufgerundet.",
+        "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up." to "Bei jeder monatlichen Verlängerung erhältst du {0} gemeinsame Gesprächsminuten. Für jedes angenommene Telefonat zählt mindestens eine Minute. Angebrochene Minuten werden aufgerundet.",
+        "Keep one personal US number where people can reach you while you subscribe." to "Behalte für die Dauer deines Abos eine persönliche US-Rufnummer, unter der du erreichbar bist.",
+        "Make calls" to "Anrufe tätigen",
+        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "Für dieses Konto kannst du noch keine Nummer einrichten. Deine bestehenden Dienste bleiben verfügbar."
+    )
+    private fun part25() = mapOf(
+        "Receive calls" to "Anrufe empfangen",
+        "Receive faxes" to "Faxe empfangen",
+        "Receive texts" to "SMS empfangen",
+        "Send texts" to "SMS senden",
+        "Set up my number" to "Meine Nummer einrichten",
+        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "Deine Nummer bleibt dir für den bezahlten Zeitraum und eine mögliche Nachfrist für die Verlängerung erhalten. Danach wird sie freigegeben und kann jemand anderem zugeteilt werden."
     )
 }
 
 private object ESMessages {
-    val values: Map<String, String> = part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() + part10() + part11() + part12() + part13() + part14() + part15() + part16() + part17() + part18() + part19() + part20() + part21() + part22() + part23() + part24()
+    val values: Map<String, String> = part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() + part10() + part11() + part12() + part13() + part14() + part15() + part16() + part17() + part18() + part19() + part20() + part21() + part22() + part23() + part24() + part25()
     private fun part0() = mapOf(
         "(empty string)" to "(cadena vacía)",
         "1 minute" to "1 minuto",
@@ -5401,7 +5416,7 @@ private object ESMessages {
         "Known automated views" to "Vistas automatizadas reconocidas",
         "Label" to "Etiqueta",
         "Labels" to "Etiquetas",
-        "Last 7 days (UTC). Page views cover public Home, Topic and Story pages read without signing in. Requests include other traffic to this Channel." to "Últimos 7 días (UTC). Las vistas de página incluyen páginas públicas de inicio, temas y publicaciones leídas sin iniciar sesión. Las solicitudes incluyen también el resto del tráfico de este canal.",
+        "Last 7 days (UTC). Page views cover public Home, Topic and Story pages read without signing in. Requests include other traffic to this Channel." to "Últimos 7 días (UTC). Las vistas de página incluyen las páginas públicas de inicio, temas e historias leídas sin iniciar sesión. Las solicitudes incluyen también el resto del tráfico de este canal.",
         "Last active within a day" to "Actividad en el último día",
         "Last active within a week" to "Actividad en la última semana",
         "Last activity" to "Última actividad",
@@ -5740,7 +5755,7 @@ private object ESMessages {
         "No scheduled messages" to "No hay mensajes programados",
         "No shared files" to "No hay archivos compartidos",
         "No shared phone lines" to "No hay líneas telefónicas compartidas",
-        "No stories yet" to "Aún no hay publicaciones",
+        "No stories yet" to "Aún no hay historias",
         "No subject" to "Sin asunto",
         "No topic" to "Sin tema",
         "No traffic statistics recorded yet." to "Todavía no se han registrado estadísticas de tráfico.",
@@ -6787,8 +6802,8 @@ private object ESMessages {
         "Storage location does not match custody." to "La ubicación del almacenamiento no coincide con la custodia.",
         "Storage management is unavailable. Try again" to "La gestión del almacenamiento no está disponible. Inténtalo de nuevo",
         "Storage management is unavailable. Try again\n" to "La gestión del almacenamiento no está disponible. Inténtalo de nuevo\n",
-        "Stories" to "Artículos",
-        "Stories and replies" to "Publicaciones y respuestas",
+        "Stories" to "Historias",
+        "Stories and replies" to "Historias y respuestas",
         "Stories published here will appear in News." to "Las publicaciones que hagas aquí aparecerán en Noticias.",
         "Story" to "Artículo",
         "Story audience updated." to "Visibilidad del artículo actualizada.",
@@ -7608,7 +7623,22 @@ private object ESMessages {
         "The forecast uses the traffic recorded today as one day of activity." to "La previsión toma el tráfico registrado hoy como un día de actividad.",
         "This month (UTC)" to "Este mes (UTC)",
         "URI pattern" to "Patrón de URI",
-        "UTC days with recorded traffic" to "Días UTC con tráfico registrado"
+        "UTC days with recorded traffic" to "Días UTC con tráfico registrado",
+        "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect." to "Las llamadas telefónicas entrantes y salientes que se contesten se descuentan del mismo saldo. Las llamadas perdidas no consumen saldo. Sin saldo no se pueden establecer llamadas de pago.",
+        "Check setup" to "Revisar la configuración",
+        "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments." to "Cada renovación mensual incluye {0} minutos compartidos. Las llamadas contestadas se cobran por un mínimo de {1} segundos, redondeado hacia arriba en intervalos de {2} segundos.",
+        "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up." to "Cada renovación mensual incluye {0} minutos compartidos. Cada llamada contestada consume al menos un minuto y las fracciones se redondean hacia arriba.",
+        "Keep one personal US number where people can reach you while you subscribe." to "Conserva un número personal de Estados Unidos en el que puedan llamarte mientras mantengas la suscripción.",
+        "Make calls" to "Hacer llamadas",
+        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "La configuración de un número aún no está disponible para esta cuenta. Tus servicios actuales siguen igual."
+    )
+    private fun part25() = mapOf(
+        "Receive calls" to "Recibir llamadas",
+        "Receive faxes" to "Recibir faxes",
+        "Receive texts" to "Recibir mensajes de texto",
+        "Send texts" to "Enviar mensajes de texto",
+        "Set up my number" to "Configurar mi número",
+        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "Conservas tu número durante el período pagado y cualquier período de gracia para la renovación. Después, el número se libera y puede asignarse a otra persona."
     )
 }
 
@@ -9451,7 +9481,36 @@ private object FRMessages {
         "DNS is managed by Basstok." to "Le DNS est géré par Basstok.",
         "Disconnect saved Cloudflare access to finish cleanup. Records at Cloudflare are not deleted." to "Déconnectez l’accès enregistré à Cloudflare pour terminer le nettoyage. Les enregistrements Cloudflare ne sont pas supprimés.",
         "Saved Cloudflare access is cleared. Basstok DNS is unchanged." to "L’accès enregistré à Cloudflare a été supprimé. Le DNS Basstok reste inchangé.",
-        "This name already has an SPF record. Edit that record to keep existing senders instead of adding another." to "Ce nom possède déjà un enregistrement SPF. Modifiez-le pour conserver les expéditeurs existants au lieu d’en ajouter un autre."
+        "This name already has an SPF record. Edit that record to keep existing senders instead of adding another." to "Ce nom possède déjà un enregistrement SPF. Modifiez-le pour conserver les expéditeurs existants au lieu d’en ajouter un autre.",
+        "No stories yet" to "Aucune histoire pour le moment",
+        "Stories" to "Histoires",
+        "Check setup" to "Vérifier la configuration",
+        "Connecting" to "Connexion en cours",
+        "Couldn’t check" to "Vérification impossible",
+        "Limit reached" to "Limite atteinte",
+        "Make calls" to "Passer des appels",
+        "My Number" to "Mon numéro",
+        "Not available" to "Indisponible",
+        "Not ready" to "Pas encore prêt",
+        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "La configuration d’un numéro n’est pas encore disponible pour ce compte. Vos services actuels restent inchangés.",
+        "Paid plan required" to "Abonnement payant requis",
+        "Paused" to "En pause",
+        "Ready" to "Prêt",
+        "Receive calls" to "Recevoir des appels",
+        "Receive faxes" to "Recevoir des fax",
+        "Receive texts" to "Recevoir des SMS",
+        "Send texts" to "Envoyer des SMS",
+        "Set up my number" to "Configurer mon numéro",
+        "This number has been released and is no longer yours." to "Ce numéro a été libéré et ne vous appartient plus.",
+        "Your Basstok number. Check each service’s availability below." to "Voici votre numéro Basstok. Consultez ci-dessous la disponibilité de chaque service.",
+        "Your number is being released. New calls and texts are stopped." to "Votre numéro est en cours de résiliation. Les nouveaux appels et SMS sont bloqués.",
+        "Your number is being set up. Check setup to confirm its status." to "Votre numéro est en cours de configuration. Vérifiez la configuration pour connaître son état.",
+        "Your number is paused. Check your plan to restore eligible services." to "Votre numéro est suspendu. Vérifiez votre abonnement pour rétablir les services inclus.",
+        "Keep one personal US number where people can reach you while you subscribe." to "Gardez un numéro personnel aux États-Unis où l’on peut vous joindre pendant toute la durée de votre abonnement.",
+        "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect." to "Les appels entrants et sortants sont décomptés du même solde de crédit dès que quelqu’un décroche. Les appels manqués ne consomment pas de crédit. Sans crédit, les appels payants ne peuvent pas aboutir.",
+        "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up." to "Chaque renouvellement mensuel inclut {0} minutes partagées. Chaque appel décroché compte pour au moins une minute, et toute minute entamée est arrondie à la minute supérieure.",
+        "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments." to "Chaque renouvellement mensuel inclut {0} minutes partagées. Les appels décrochés sont facturés au minimum {1} secondes, avec un arrondi à la tranche supérieure de {2} secondes.",
+        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "Vous conservez votre numéro pendant la période payée et tout délai de grâce accordé pour le renouvellement. Ensuite, il est libéré et peut être attribué à quelqu’un d’autre."
     )
 }
 
@@ -11294,7 +11353,36 @@ private object PTMessages {
         "DNS is managed by Basstok." to "O DNS é gerido pelo Basstok.",
         "Disconnect saved Cloudflare access to finish cleanup. Records at Cloudflare are not deleted." to "Desconecte o acesso guardado à Cloudflare para concluir a limpeza. Os registos na Cloudflare não são eliminados.",
         "Saved Cloudflare access is cleared. Basstok DNS is unchanged." to "O acesso guardado à Cloudflare foi removido. O DNS do Basstok permanece inalterado.",
-        "This name already has an SPF record. Edit that record to keep existing senders instead of adding another." to "Este nome já tem um registro SPF. Edite esse registro para manter os remetentes existentes em vez de adicionar outro."
+        "This name already has an SPF record. Edit that record to keep existing senders instead of adding another." to "Este nome já tem um registro SPF. Edite esse registro para manter os remetentes existentes em vez de adicionar outro.",
+        "No stories yet" to "Ainda não há histórias",
+        "Stories" to "Histórias",
+        "Check setup" to "Verificar configuração",
+        "Connecting" to "Conectando",
+        "Couldn’t check" to "Não foi possível verificar",
+        "Limit reached" to "Limite atingido",
+        "Make calls" to "Fazer chamadas",
+        "My Number" to "Meu número",
+        "Not available" to "Indisponível",
+        "Not ready" to "Ainda não está pronto",
+        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "A configuração de um número ainda não está disponível para esta conta. Seus serviços atuais continuam iguais.",
+        "Paid plan required" to "É necessário um plano pago",
+        "Paused" to "Em pausa",
+        "Ready" to "Pronto",
+        "Receive calls" to "Receber chamadas",
+        "Receive faxes" to "Receber faxes",
+        "Receive texts" to "Receber SMS",
+        "Send texts" to "Enviar SMS",
+        "Set up my number" to "Configurar meu número",
+        "This number has been released and is no longer yours." to "Este número foi liberado e não pertence mais a você.",
+        "Your Basstok number. Check each service’s availability below." to "Este é seu número Basstok. Confira abaixo a disponibilidade de cada serviço.",
+        "Your number is being released. New calls and texts are stopped." to "Seu número está sendo liberado. Novas chamadas e mensagens de texto estão bloqueadas.",
+        "Your number is being set up. Check setup to confirm its status." to "Seu número está sendo configurado. Verifique a configuração para confirmar o status.",
+        "Your number is paused. Check your plan to restore eligible services." to "Seu número está suspenso. Confira seu plano para restabelecer os serviços incluídos.",
+        "Keep one personal US number where people can reach you while you subscribe." to "Mantenha um número pessoal dos Estados Unidos em que as pessoas possam ligar para você enquanto sua assinatura estiver ativa.",
+        "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect." to "As chamadas recebidas e efetuadas usam o mesmo saldo de créditos assim que são atendidas. Chamadas perdidas não consomem créditos. Sem crédito, as chamadas pagas não podem ser completadas.",
+        "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up." to "Cada renovação mensal inclui {0} minutos compartilhados. Cada chamada atendida consome pelo menos um minuto, e as frações de minuto são arredondadas para cima.",
+        "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments." to "Cada renovação mensal inclui {0} minutos compartilhados. As chamadas atendidas são cobradas por pelo menos {1} segundos, com arredondamento para cima em intervalos de {2} segundos.",
+        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "Você mantém seu número durante o período pago e qualquer prazo de tolerância para a renovação. Depois disso, ele é liberado e pode ser atribuído a outra pessoa."
     )
 }
 
@@ -13137,7 +13225,36 @@ private object JAMessages {
         "DNS is managed by Basstok." to "DNSはBasstokが管理しています。",
         "Disconnect saved Cloudflare access to finish cleanup. Records at Cloudflare are not deleted." to "保存されたCloudflareへのアクセスを解除してクリーンアップを完了してください。Cloudflareのレコードは削除されません。",
         "Saved Cloudflare access is cleared. Basstok DNS is unchanged." to "保存されたCloudflareへのアクセスを解除しました。BasstokのDNSに変更はありません。",
-        "This name already has an SPF record. Edit that record to keep existing senders instead of adding another." to "この名前にはすでにSPFレコードがあります。別のレコードを追加せず、既存の送信元を保持するようにそのレコードを編集してください。"
+        "This name already has an SPF record. Edit that record to keep existing senders instead of adding another." to "この名前にはすでにSPFレコードがあります。別のレコードを追加せず、既存の送信元を保持するようにそのレコードを編集してください。",
+        "No stories yet" to "ストーリーはまだありません",
+        "Stories" to "ストーリー",
+        "Check setup" to "設定状況を確認",
+        "Connecting" to "接続中",
+        "Couldn’t check" to "確認できませんでした",
+        "Limit reached" to "上限に達しました",
+        "Make calls" to "電話をかける",
+        "My Number" to "自分の番号",
+        "Not available" to "利用できません",
+        "Not ready" to "準備ができていません",
+        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "このアカウントではまだ電話番号を設定できません。現在のサービスは引き続き利用できます。",
+        "Paid plan required" to "有料プランが必要です",
+        "Paused" to "一時停止中",
+        "Ready" to "準備完了",
+        "Receive calls" to "電話を受ける",
+        "Receive faxes" to "ファクスを受信",
+        "Receive texts" to "SMSを受信",
+        "Send texts" to "SMSを送信",
+        "Set up my number" to "自分の番号を設定",
+        "This number has been released and is no longer yours." to "この番号は解約されたため、現在はご利用いただけません。",
+        "Your Basstok number. Check each service’s availability below." to "あなたのBasstok番号です。各サービスの利用状況は以下で確認できます。",
+        "Your number is being released. New calls and texts are stopped." to "この番号は解約手続き中です。新たな通話とSMSは停止されています。",
+        "Your number is being set up. Check setup to confirm its status." to "番号を設定しています。設定状況を確認してください。",
+        "Your number is paused. Check your plan to restore eligible services." to "この番号は一時停止中です。対象サービスを再開するには、プランを確認してください。",
+        "Keep one personal US number where people can reach you while you subscribe." to "契約中は、連絡を受けられる米国の個人用電話番号を1つ継続して使えます。",
+        "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect." to "着信・発信ともに、応答した時点から同じ通話クレジット残高を使用します。不在着信では消費しません。残高がない場合、有料通話はつながりません。",
+        "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up." to "毎月の更新時に、着信と発信で共通して使える{0}分が付与されます。応答した通話は最低1分として数え、1分未満の端数は切り上げます。",
+        "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments." to "毎月の更新時に、着信と発信で共通して使える{0}分が付与されます。応答した通話は最低{1}秒から、{2}秒単位に切り上げて計算します。",
+        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "お支払い済みの期間と、更新時に猶予期間が適用される場合はその終了まで、電話番号を保持できます。その後は番号が解放され、別の人に割り当てられる場合があります。"
     )
 }
 
@@ -14980,7 +15097,36 @@ private object ZHMessages {
         "DNS is managed by Basstok." to "DNS 由 Basstok 管理。",
         "Disconnect saved Cloudflare access to finish cleanup. Records at Cloudflare are not deleted." to "断开已保存的 Cloudflare 访问以完成清理。Cloudflare 中的记录不会被删除。",
         "Saved Cloudflare access is cleared. Basstok DNS is unchanged." to "已清除保存的 Cloudflare 访问。Basstok DNS 保持不变。",
-        "This name already has an SPF record. Edit that record to keep existing senders instead of adding another." to "此名称已有 SPF 记录。请编辑该记录以保留现有发件来源，而不是再添加一条。"
+        "This name already has an SPF record. Edit that record to keep existing senders instead of adding another." to "此名称已有 SPF 记录。请编辑该记录以保留现有发件来源，而不是再添加一条。",
+        "No stories yet" to "暂无故事",
+        "Stories" to "故事",
+        "Check setup" to "检查设置",
+        "Connecting" to "连接中",
+        "Couldn’t check" to "无法检查",
+        "Limit reached" to "已达上限",
+        "Make calls" to "拨打电话",
+        "My Number" to "我的号码",
+        "Not available" to "不可用",
+        "Not ready" to "尚未就绪",
+        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "此账户暂时无法设置号码。现有服务不受影响。",
+        "Paid plan required" to "需要付费套餐",
+        "Paused" to "已暂停",
+        "Ready" to "已就绪",
+        "Receive calls" to "接听来电",
+        "Receive faxes" to "接收传真",
+        "Receive texts" to "接收短信",
+        "Send texts" to "发送短信",
+        "Set up my number" to "设置我的号码",
+        "This number has been released and is no longer yours." to "此号码已释放，不再属于你。",
+        "Your Basstok number. Check each service’s availability below." to "这是你的 Basstok 号码。请在下方查看各项服务的可用状态。",
+        "Your number is being released. New calls and texts are stopped." to "正在释放你的号码。新的通话和短信已停用。",
+        "Your number is being set up. Check setup to confirm its status." to "正在设置你的号码。请检查设置以确认进度。",
+        "Your number is paused. Check your plan to restore eligible services." to "你的号码已暂停。请检查套餐以恢复符合条件的服务。",
+        "Keep one personal US number where people can reach you while you subscribe." to "订阅期间，你可以一直保有一个美国个人电话号码，方便他人联系你。",
+        "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect." to "无论来电还是去电，接听后均从同一通话余额中扣费。未接来电不扣费。余额用尽后，付费通话将无法接通。",
+        "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up." to "每次按月续订包含 {0} 分钟共用通话时长。每通已接听的电话至少计一分钟，不足一分钟的部分向上取整。",
+        "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments." to "每次按月续订包含 {0} 分钟共用通话时长。每通已接听的电话至少计 {1} 秒，以 {2} 秒为单位向上取整。",
+        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "在已付费期限及任何续订宽限期内，你可以保留该号码。期限结束后，号码将被释放，并可能分配给他人。"
     )
 }
 
@@ -16823,6 +16969,35 @@ private object ARMessages {
         "DNS is managed by Basstok." to "تدير Basstok نظام DNS.",
         "Disconnect saved Cloudflare access to finish cleanup. Records at Cloudflare are not deleted." to "افصل الوصول المحفوظ إلى Cloudflare لإكمال التنظيف. لن تُحذف السجلات في Cloudflare.",
         "Saved Cloudflare access is cleared. Basstok DNS is unchanged." to "تمت إزالة الوصول المحفوظ إلى Cloudflare. لم يتغير DNS لدى Basstok.",
-        "This name already has an SPF record. Edit that record to keep existing senders instead of adding another." to "لهذا الاسم سجل SPF بالفعل. عدّل ذلك السجل للاحتفاظ بالمرسلين الحاليين بدلاً من إضافة سجل آخر."
+        "This name already has an SPF record. Edit that record to keep existing senders instead of adding another." to "لهذا الاسم سجل SPF بالفعل. عدّل ذلك السجل للاحتفاظ بالمرسلين الحاليين بدلاً من إضافة سجل آخر.",
+        "No stories yet" to "لا توجد قصص بعد",
+        "Stories" to "القصص",
+        "Check setup" to "التحقق من الإعداد",
+        "Connecting" to "جارٍ الاتصال",
+        "Couldn’t check" to "تعذّر التحقق",
+        "Limit reached" to "تم بلوغ الحد",
+        "Make calls" to "إجراء المكالمات",
+        "My Number" to "رقمي",
+        "Not available" to "غير متاح",
+        "Not ready" to "غير جاهز بعد",
+        "Number setup isn’t available for this account yet. Your existing services are unchanged." to "لا يتوفر إعداد رقم لهذا الحساب بعد. ستبقى خدماتك الحالية كما هي.",
+        "Paid plan required" to "يلزم الاشتراك في خطة مدفوعة",
+        "Paused" to "متوقف مؤقتًا",
+        "Ready" to "جاهز",
+        "Receive calls" to "استقبال المكالمات",
+        "Receive faxes" to "استلام الفاكسات",
+        "Receive texts" to "استقبال الرسائل النصية",
+        "Send texts" to "إرسال الرسائل النصية",
+        "Set up my number" to "إعداد رقمي",
+        "This number has been released and is no longer yours." to "تم إلغاء تخصيص هذا الرقم لك ولم يعد رقمك.",
+        "Your Basstok number. Check each service’s availability below." to "هذا رقمك في Basstok. يمكنك الاطلاع أدناه على حالة كل خدمة.",
+        "Your number is being released. New calls and texts are stopped." to "جارٍ إلغاء تخصيص رقمك. توقفت المكالمات والرسائل النصية الجديدة.",
+        "Your number is being set up. Check setup to confirm its status." to "جارٍ إعداد رقمك. تحقّق من الإعداد لمعرفة حالته.",
+        "Your number is paused. Check your plan to restore eligible services." to "رقمك موقوف مؤقتًا. تحقّق من خطتك لاستعادة الخدمات المشمولة بها.",
+        "Keep one personal US number where people can reach you while you subscribe." to "احتفظ برقم أمريكي شخصي واحد يمكن للآخرين الاتصال بك عليه طوال مدة اشتراكك.",
+        "Answered incoming and outgoing telephone calls use the same credit balance. Missed calls use no credit. With no credit, paid calls cannot connect." to "تُخصم تكلفة المكالمات الهاتفية الواردة والصادرة من الرصيد نفسه بعد الرد عليها. لا تستهلك المكالمات الفائتة رصيدًا. عند نفاد الرصيد، يتعذّر توصيل المكالمات المدفوعة.",
+        "Each monthly renewal includes {0} shared minutes. Each answered call uses at least one minute, and partial minutes round up." to "يشمل كل تجديد شهري {0} دقيقة مشتركة. تُحتسب دقيقة واحدة على الأقل لكل مكالمة يتم الرد عليها، ويُقرَّب أي جزء من الدقيقة إلى الدقيقة الكاملة التالية.",
+        "Each monthly renewal includes {0} shared minutes. Answered calls are billed for at least {1} seconds, rounded up in {2}-second increments." to "يشمل كل تجديد شهري {0} دقيقة مشتركة. تُحتسب مدة المكالمة التي يتم الرد عليها بحد أدنى قدره {1} ثانية، وتُقرَّب إلى الفترة التالية من فترات {2} ثانية.",
+        "Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else." to "تحتفظ برقمك طوال الفترة المدفوعة وأي فترة سماح للتجديد. بعد ذلك يُلغى تخصيص الرقم لك وقد يُخصَّص لشخص آخر."
     )
 }

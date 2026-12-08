@@ -60,8 +60,8 @@
     <string name="comm_open_mailbox">Configurar buzón</string>
     <string name="comm_outgoing">Llamada saliente</string>
     <string name="comm_page_count">Página %1$d de %2$d</string>
-    <string name="comm_paid_call_available">Esta llamada usa los minutos de tu plan de pago de Basstok.</string>
-    <string name="comm_paid_call_unavailable">Esta llamada requiere un plan de pago activo, un número verificado y minutos disponibles.</string>
+    <string name="comm_paid_call_available">Esta llamada se descontará del saldo compartido cuando se conteste.</string>
+    <string name="comm_paid_call_unavailable">Esta llamada requiere un plan de pago activo, un número verificado y saldo disponible para llamadas.</string>
     <string name="comm_phone_number">Número de teléfono</string>
     <string name="comm_phone_send_unconfirmed">Entrega sin confirmar. Revisa el historial antes de volver a enviar.</string>
     <string name="comm_provider_call">Se aplican los cargos de tu operador telefónico.</string>
@@ -84,5 +84,5 @@
     <string name="comm_video_call">Videollamada</string>
     <string name="comm_phone">Teléfono</string>
     <string name="comm_account">Cuenta</string>
-    <string name="comm_phone_plan_summary">Las llamadas financiadas por Basstok requieren un plan de pago activo y un número verificado. Los faxes tienen un cupo aparte.</string>
+    <string name="comm_phone_plan_summary">Las llamadas financiadas por Basstok también requieren un número de teléfono verificado.</string>
 </resources>

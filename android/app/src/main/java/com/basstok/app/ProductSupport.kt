@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -224,7 +225,7 @@ internal fun AccountDialog(state: AppState, model: BasstokViewModel, openApps: (
     val content: @Composable () -> Unit = {
         Column(Modifier.testTag("account-scroll").verticalScroll(rememberScrollState())
             .padding(if (asPage) 20.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = { model.navigate(Destination.Home); close() }, modifier = Modifier.testTag("open-posts")) { Text(localized("Posts")) }
+            TextButton(onClick = { model.navigate(Destination.Home); close() }, modifier = Modifier.testTag("open-posts")) { Text(localized("Stories")) }
             if (state.signedIn) {
                 androidx.compose.runtime.key(state.serverUrl, state.memberId) { AccountNameFields(model) }
                 RecoveryEmailFields(state, model)
@@ -284,13 +285,20 @@ private fun AudienceDot(label: SystemLabel?, modifier: Modifier = Modifier) {
     Box(modifier.size(10.dp).background(color, CircleShape))
 }
 
-// A deterministic, decorative palette;
-// the visible name, not its color, identifies a Label.
+
+private val topicPalette = listOf(0xFF3B82F6, 0xFF8B5CF6, 0xFF10B981, 0xFFF59E0B,
+    0xFFF43F5E, 0xFF06B6D4, 0xFF6366F1, 0xFFEF4444)
+
+internal fun topicAccent(id: String): Color {
+    val hash = id.toByteArray(Charsets.UTF_8).fold(2166136261u) { value, byte ->
+        (value xor byte.toUByte().toUInt()) * 16777619u
+    }
+    return Color(topicPalette[(hash % 8u).toInt()])
+}
+
 @Composable
 internal fun TopicDot(id: String) {
-    val hash = id.toByteArray(Charsets.UTF_8).fold(2166136261u) { value, byte -> (value xor byte.toUByte().toUInt()) * 16777619u }
-    val colors = listOf(0xFF3B82F6, 0xFF8B5CF6, 0xFF10B981, 0xFFF59E0B, 0xFFF43F5E, 0xFF06B6D4, 0xFF6366F1, 0xFFEF4444)
-    Box(Modifier.size(10.dp).background(androidx.compose.ui.graphics.Color(colors[(hash % 8u).toInt()]), CircleShape))
+    Box(Modifier.size(10.dp).background(topicAccent(id), CircleShape))
 }
 
 internal fun nativeAudience(labels: List<SystemLabel>): SystemLabel? =
@@ -792,7 +800,6 @@ internal fun ParticipantSearchDialog(
                         DirectRecipientProblem.Unknown -> localized("No Basstok account found for this recipient.")
                         DirectRecipientProblem.Ambiguous -> localized("This recipient matches more than one Basstok account.")
                         DirectRecipientProblem.EncryptedUnavailable -> stringResource(R.string.secure_chat_access_unavailable)
-                        DirectRecipientProblem.EncryptedRequiresAndroid12 -> stringResource(R.string.secure_chat_unsupported_android)
                         else -> localized("This recipient is unavailable.")
                     }, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp).testTag("direct-recipient-unavailable"))

@@ -26,8 +26,16 @@ import androidx.lifecycle.viewModelScope
 import com.basstok.app.api.*
 import com.basstok.app.model.*
 import com.basstok.app.secure.XmppChatSelection
+import com.basstok.app.secure.XmppAccessUnavailable
 import com.basstok.app.secure.XmppEncrypted
+import com.basstok.app.secure.XmppHistoryBlockStore
+import com.basstok.app.secure.XmppHistoryKeyProvider
+import com.basstok.app.secure.XmppHistoryOutcome
+import com.basstok.app.secure.XmppHistoryOwner
 import com.basstok.app.secure.XmppInstallation
+import com.basstok.app.secure.XmppHistoryPosition
+import com.basstok.app.secure.XmppKnownHistory
+import com.basstok.app.secure.XmppLocalLogin
 import com.basstok.app.secure.XmppPrivateChat
 import com.basstok.app.secure.XmppRemoteBundle
 import com.basstok.app.secure.XmppStream
@@ -737,10 +745,23 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
     val state: StateFlow<AppState> = _state.asStateFlow()
     private val _secureChat = MutableStateFlow<XmppChatSelection?>(null)
     internal val secureChat = _secureChat.asStateFlow()
-    internal var secureChatConnect: (XmppAccountEndpoint, CharArray) -> XmppStream = XmppStream::connectDefault
-    internal var secureChatAcceptance: suspend BasstokApi.(String, String, XmppEncrypted) -> String? =
+    internal var secureChatConnect: (XmppAccountEndpoint, CharArray) -> XmppStream = { endpoint, password ->
+        XmppStream.connect(endpoint, password)
+    }
+    internal var secureChatAcceptance: suspend BasstokApi.(String, String, XmppEncrypted) -> XmppAccepted? =
         BasstokApi::xmppAccepted
     internal var secureChatPeerBundle: (XmppWire, String, UInt) -> XmppRemoteBundle? = XmppWire::bundle
+    internal var secureChatRevokeDisplacedLogin: suspend BasstokApi.(String) -> Unit = BasstokApi::revokeXmppAppPassword
+    internal var secureHistoryReadSegment: suspend BasstokApi.(String) -> XmppHistorySegment = BasstokApi::xmppHistorySegment
+    internal var secureHistoryAppendSegment:
+        suspend BasstokApi.(ULong, XmppHistoryPosition, ByteArray, XmppLocalLogin) -> XmppHistorySelection =
+        BasstokApi::appendXmppHistory
+    internal var secureHistoryMaintain:
+        suspend BasstokApi.(XmppHistoryLifecycle, ULong, String?, XmppLocalLogin) -> XmppHistorySelection =
+        BasstokApi::maintainXmppHistory
+    internal var secureHistoryProvider: (android.content.Context, String, XmppHistoryOwner) -> XmppHistoryKeyProvider =
+        ::XmppHistoryBlockStore
+    private val automaticMessagesBackups = mutableMapOf<PresentationAuthorityFence, Boolean>()
 
     private fun closeSecureChat() {
         _secureChat.value?.chat?.close()
@@ -1923,16 +1944,15 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
             try {
                 if (!current()) return@launch
                 val secure = communication(owner) {
-                    val endpoint = xmppAccountEndpoint()?.takeIf { it.sentArchive }
+                    val endpoint = xmppAccountEndpoint()?.takeIf { it.sentArchive && XmppStream.supported() }
                         ?: throw ApiFailure(403, "secure_chat_unavailable", false,
                             localized("Encrypted messaging is unavailable."))
-                    if (!XmppStream.supported()) throw ApiFailure(403, "secure_chat_requires_android_12", false,
-                        localized("Encrypted messaging requires Android 12 or later."))
                     val recipient = xmppRecipient(match.input)
                     if (recipient.owner != match.member ||
                         recipient.jid.substringAfter('@') != endpoint.host || recipient.jid == endpoint.jid)
                         throw ApiFailure(403, "direct_recipient_changed", false, localized("This recipient is unavailable."))
-                    XmppChatSelection(match.displayName, fence, privateChat(this, owner, endpoint, recipient, match.input))
+                    XmppChatSelection(match.displayName, fence, privateChat(this, owner, endpoint, recipient, match.input),
+                        prepareHistory = historyPreparation(owner, endpoint))
                 }
                 if (!current()) return@launch
                 showSecureChat(secure)
@@ -1949,8 +1969,73 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
 
     private fun privateChat(client: BasstokApi, owner: MemberIdentity, endpoint: XmppAccountEndpoint,
                             recipient: XmppRecipient, input: DirectRecipientInput? = null) =
-        XmppPrivateChat(XmppInstallation(getApplication<Application>(), client, owner, endpoint, secureChatConnect),
-            client, recipient, input, secureChatAcceptance, secureChatPeerBundle)
+        XmppPrivateChat(secureMessagingInstallation(client, owner, endpoint),
+            client, recipient, input, secureChatAcceptance, secureChatPeerBundle,
+            historyChanged = { if (endpoint.readableHistoryRecovery) requestAutomaticMessagesBackup(owner) })
+
+    private fun secureMessagingInstallation(client: BasstokApi, owner: MemberIdentity, endpoint: XmppAccountEndpoint):
+            XmppInstallation {
+        val session = activeSession
+        val authorization = sessionAuthorizationGeneration
+        return XmppInstallation(getApplication<Application>(), client, owner, endpoint, secureChatConnect,
+            viewModelScope, {
+                withContext(Dispatchers.Main.immediate) {
+                    if (activeSession != session || sessionAuthorizationGeneration != authorization ||
+                        api !== client || communicationOwner() != owner)
+                        throw CancellationException()
+                }
+            }, secureChatRevokeDisplacedLogin, secureHistoryProvider)
+    }
+
+    internal suspend fun <T> withKnownMessagesHistory(owner: MemberIdentity,
+                                                      action: suspend XmppKnownHistory.() -> T): T =
+        communication(owner) {
+            val endpoint = xmppAccountEndpoint()?.takeIf { it.readableHistoryRecovery }
+                ?: throw XmppAccessUnavailable()
+            val installation = secureMessagingInstallation(this, owner, endpoint)
+            try {
+                XmppKnownHistory(this, installation, secureHistoryReadSegment, secureHistoryAppendSegment,
+                    secureHistoryMaintain).action()
+            } finally { installation.close() }
+        }
+
+    private fun historyPreparation(owner: MemberIdentity, endpoint: XmppAccountEndpoint):
+            (suspend () -> XmppHistoryOutcome?)? {
+        if (!endpoint.readableHistoryRecovery) return null
+        return {
+            try {
+                withKnownMessagesHistory(owner) { restoreAutomatically() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // A delayed or unavailable recovery provider does not block the conversation.
+                null
+            }
+        }
+    }
+
+    internal fun requestAutomaticMessagesBackup(owner: MemberIdentity) {
+        viewModelScope.launch {
+            if (owner != communicationOwner()) return@launch
+            val fence = presentationAuthorityFence()
+            if (automaticMessagesBackups.put(fence, true) != null) return@launch
+            try {
+                while (owner == communicationOwner() && fence == presentationAuthorityFence()) {
+                    delay(1_000)
+                    if (owner != communicationOwner() || fence != presentationAuthorityFence()) break
+                    automaticMessagesBackups[fence] = false
+                    val result = withKnownMessagesHistory(owner) { backupAutomatically() }
+                    if (result != XmppHistoryOutcome.More && automaticMessagesBackups[fence] != true) break
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Durable text and any in-flight request will be revisited on the next foreground action.
+            } finally {
+                automaticMessagesBackups.remove(fence)
+            }
+        }
+    }
 
     private fun showSecureChat(secure: XmppChatSelection) {
         closeSecureChat()
@@ -1970,8 +2055,9 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
 
     internal suspend fun publishEncryptedInboxDevice(owner: MemberIdentity, endpoint: XmppAccountEndpoint) =
         communication(owner) {
-            val install = XmppInstallation(getApplication<Application>(), this, owner, endpoint, secureChatConnect)
+            val install = secureMessagingInstallation(this, owner, endpoint)
             try { install.publish() } finally { install.close() }
+            if (endpoint.readableHistoryRecovery) requestAutomaticMessagesBackup(owner)
         }
 
     internal fun openEncryptedInbox(owner: MemberIdentity, endpoint: XmppAccountEndpoint, row: XmppInboxEntry) {
@@ -1982,7 +2068,8 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         val title = row.displayName ?: localized("Encrypted conversation")
         val peer = XmppRecipient(row.jid, row.peer, title)
         val secure = privateChat(requireApi(), owner, endpoint, peer)
-        showSecureChat(XmppChatSelection(title, presentationAuthorityFence(), secure, row.conversationId))
+        showSecureChat(XmppChatSelection(title, presentationAuthorityFence(), secure, row.conversationId,
+            historyPreparation(owner, endpoint)))
     }
 
     private fun commitParticipantSearchContext(state: AppState) =

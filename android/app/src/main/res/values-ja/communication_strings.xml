@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="comm_select_email">メールを選択</string>
+    <string name="comm_paid_call_available">この通話は、相手が応答した時点から共通の通話クレジットを使用します。</string>
+    <string name="comm_paid_call_unavailable">この通話には、有効な有料プラン、確認済みの電話番号、通話クレジット残高が必要です。</string>
+    <string name="comm_phone_plan_summary">Basstok負担の通話には、確認済みの電話番号も必要です。</string>
 </resources>

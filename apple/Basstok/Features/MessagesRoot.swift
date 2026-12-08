@@ -43,11 +43,17 @@ private struct PrivateMessagesInboxRead: Equatable {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var isNewMessagePresented = false
+}
+
+
 
 
 struct MessagesRootList: View {
     @Environment(AppState.self) private var state
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isNewMessagePresented) private var isNewMessagePresented
     let originatingTab: AppTab
     let newMessage: () -> Void
     let open: (ChatDestination) -> Void
@@ -95,6 +101,13 @@ struct MessagesRootList: View {
     @State private var readFailed = false
     @State private var folderMenu = MessagesFolderMenuState()
     @State private var replacement: PrivateMessagingWire.OwnDevice?
+    @State private var historySettings: PrivateMessagesHistoryDestination?
+    @State private var historyConsent: HistoryConsent?
+    @State private var showsHistoryConsent = false
+    private struct HistoryConsent {
+        let destination: PrivateMessagesHistoryDestination
+        let selection: PrivateMessagingRecovery.Head
+    }
     private var privateInbox: PrivateMessagingInbox { state.personalPresentation.privateMessageInbox }
     private var showsPrivateInbox: Bool {
         openPrivate != nil && isPersonalMessages && folder == .inbox && privateInbox.isCurrent(in: state)
@@ -104,7 +117,12 @@ struct MessagesRootList: View {
         return privateInbox.rows.filter { $0.peer.displayName?.localizedCaseInsensitiveContains(search) == true }
     }
     private var privateInboxActive: Bool {
-        openPrivate != nil && usesPersonalInbox && readIdentity.active && scenePhase == .active
+        // The sheet keeps its Inbox mounted. Its encrypted read resumes when
+        // the person returns, after any work in that New Message conversation.
+        openPrivate != nil && usesPersonalInbox && readIdentity.active && scenePhase == .active && !isNewMessagePresented
+    }
+    private var showsHistorySettings: Bool {
+        showsPrivateInbox && usesPersonalInbox && !searchPresented && !editMode.isEditing && privateInbox.recoverySupported
     }
     private var hasPrivateInboxContent: Bool {
         guard showsPrivateInbox else { return false }
@@ -234,6 +252,9 @@ struct MessagesRootList: View {
             guard originatingTab == .messages, state.selectedTab == .messages else { return }
             folder = .inbox; search = ""; searchPresented = false; selection = []; editMode = .inactive
             deleting = []; permanentlyDeleting = nil
+            historySettings = nil
+            historyConsent = nil
+            showsHistoryConsent = false
         }
         .onChange(of: state.postsNavigationRevision) {
             guard isCommunities, state.selectedTab.primaryDestination == .communities else { return }
@@ -318,6 +339,16 @@ struct MessagesRootList: View {
 
     private var messageList: some View {
         List(selection: $selection) {
+            if showsHistorySettings, !privateRows.isEmpty, let offer = privateInbox.recoveryOffer {
+                Section {
+                    Button(localized("Turn on backup"), systemImage: "clock.arrow.circlepath") {
+                        let destination = PrivateMessagesHistoryDestination(scope: state.personalPresentationScope,
+                            fence: state.presentationPublicationFence())
+                        historyConsent = .init(destination: destination, selection: offer)
+                        showsHistoryConsent = true
+                    }.accessibilityIdentifier("messages-history-offer")
+                }
+            }
             if showsPrivateInbox && !editMode.isEditing { encryptedInboxRows }
             if isCommunities, folder == .inbox, search.isEmpty {
                 Section {
@@ -480,6 +511,13 @@ struct MessagesRootList: View {
             if editMode.isEditing || (isCurrentList && canEditEntries) {
                 NativeFilingSelectionButton(editMode: $editMode, accessibilityIdentifier: "edit-messages")
             }
+            if showsHistorySettings {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(localized("Messages history"), systemImage: "clock.arrow.circlepath", action: openHistorySettings)
+                        .labelStyle(.iconOnly)
+                        .accessibilityIdentifier("messages-history-settings")
+                }
+            }
             if !editMode.isEditing && !isCommunities {
                 if #available(iOS 26.0, *) {
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -502,6 +540,26 @@ struct MessagesRootList: View {
             }
         }
         .environment(\.editMode, $editMode)
+        .sheet(item: $historySettings) { destination in
+            PrivateMessagesHistorySettings(destination: destination)
+        }
+        .modifier(PrivateMessagesBackupConsent(isPresented: $showsHistoryConsent, selection: historyConsent?.selection,
+            deferred: true) { expected, enabled in
+            guard let consent = historyConsent, expected.sameSelection(as: consent.selection),
+                  consent.destination.permits(state), showsHistorySettings, scenePhase == .active else { return }
+            historyConsent = nil
+            Task {
+                guard consent.destination.permits(state) else { return }
+                do {
+                    try await state.setAutomaticPrivateMessagingRecovery(enablingAt: enabled ? consent.selection : nil)
+                } catch {
+                    if consent.destination.permits(state) { historySettings = consent.destination }
+                }
+            }
+        })
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { historyConsent = nil; showsHistoryConsent = false }
+        }
         .confirmationDialog(isCommunities ? "Delete from Posts?" : "Delete from Messages?", isPresented: Binding(get: { !deleting.isEmpty }, set: { if !$0 { deleting = [] } }), titleVisibility: .visible) {
             Button(isCommunities ? "Delete from Posts" : "Delete from Messages", role: .destructive) { file(deleting, into: .trash); deleting = [] }
             Button("Cancel", role: .cancel) { deleting = [] }
@@ -548,6 +606,7 @@ struct MessagesRootList: View {
             await refresh(explicitlyRequested: false)
         }
         .task(id: PrivateMessagesInboxRead(scope: state.personalPresentationScope, active: privateInboxActive)) {
+            guard !Task.isCancelled else { return }
             if privateInboxActive { await privateInbox.load(state) }
             else if usesPersonalInbox, openPrivate != nil { privateInbox.suspend() }
         }
@@ -946,7 +1005,15 @@ struct MessagesRootList: View {
         if originatingTab == .messages { state.personalPresentation.messagesInbox.suspendReads() }
         history.clear(); readTask?.cancel(); readTask = nil; readFailed = false
         selection = []; deleting = []; permanentlyDeleting = nil; editMode = .inactive
+        historySettings = nil
+        historyConsent = nil
+        showsHistoryConsent = false
         if !preservingWebsite { website = nil; websiteScope = nil }
+    }
+
+    private func openHistorySettings() {
+        guard showsHistorySettings else { return }
+        historySettings = .init(scope: state.personalPresentationScope, fence: state.presentationPublicationFence())
     }
 }
 

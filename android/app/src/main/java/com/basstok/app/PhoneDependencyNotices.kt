@@ -22,7 +22,9 @@ internal fun PhoneDependencyNotices(close: () -> Unit) {
             listOf("phone-notices/NOTICE", "phone-notices/baresip-LICENSE", "phone-notices/re-LICENSE",
                 "phone-notices/openssl-LICENSE", "phone-notices/material-symbols-LICENSE",
                 "omemo-notices/Picomemo-LICENSE", "omemo-notices/HACL-LICENSE",
-                "omemo-notices/OnGres-LICENSE").joinToString("\n\n") { name ->
+                "omemo-notices/OnGres-LICENSE", "omemo-notices/Conscrypt-NOTICE",
+                "omemo-notices/Conscrypt-LICENSE", "omemo-notices/Conscrypt-Netty-LICENSE",
+                "omemo-notices/Conscrypt-Harmony-LICENSE", "omemo-notices/BoringSSL-LICENSE").joinToString("\n\n") { name ->
                 context.assets.open("$name.txt").bufferedReader().use { it.readText() }
             }
         }

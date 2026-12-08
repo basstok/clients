@@ -16,6 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -39,6 +42,7 @@ internal class ChatInboxController {
     var encrypted by mutableStateOf<XmppInboxPage?>(null)
     var encryptedEndpoint by mutableStateOf<XmppAccountEndpoint?>(null)
     var publishedInboxDevice = false
+    var dismissedAutomaticBackupOffer by mutableStateOf(false)
 }
 
 @Composable
@@ -64,6 +68,9 @@ internal fun ChatInbox(
     var encryptedLoading by remember(controller) { mutableStateOf(false) }
     var checkedEncryptedInbox by remember(controller) { mutableStateOf(controller.encrypted != null) }
     var restartEncryptedPaging by remember(controller) { mutableStateOf(false) }
+    var offerAutomaticBackup by remember(controller) { mutableStateOf(false) }
+    var confirmAutomaticBackup by remember(controller) { mutableStateOf(false) }
+    var automaticBackupFeedback by remember(controller) { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val listState = key(controller) { rememberLazyListState() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -180,6 +187,53 @@ internal fun ChatInbox(
     LaunchedEffect(controller, folder, query, foreground, refresh) {
         if (foreground && folder == ChatFolder.Inbox && query.isBlank()) loadEncrypted()
     }
+    val recoveryEndpoint = controller.encryptedEndpoint?.takeIf { it.readableHistoryRecovery }
+    LaunchedEffect(controller, recoveryEndpoint, folder, foreground) {
+        offerAutomaticBackup = false
+        if (!foreground || folder != ChatFolder.Inbox || recoveryEndpoint == null) {
+            confirmAutomaticBackup = false
+            return@LaunchedEffect
+        }
+        if (!controller.dismissedAutomaticBackupOffer) {
+            try {
+                offerAutomaticBackup = model.withKnownMessagesHistory(owner) {
+                    if (!canUseAutomaticBackup()) false
+                    else {
+                        val current = selection()
+                        current.revision == 0uL && current.pendingRequestId == null && automaticPreference(current) == null
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Account recovery is optional for Messages.
+            }
+        }
+    }
+    if (confirmAutomaticBackup && foreground && recoveryEndpoint != null) AutomaticMessagesBackupConfirmation(
+        onEnable = {
+            confirmAutomaticBackup = false
+            offerAutomaticBackup = false
+            controller.dismissedAutomaticBackupOffer = true
+            scope.launch {
+                try {
+                    if (model.withKnownMessagesHistory(owner) { setAutomatic(true, 0uL) }) {
+                        automaticBackupFeedback = R.string.xmpp_history_automatic_enabled
+                        model.requestAutomaticMessagesBackup(owner)
+                    } else automaticBackupFeedback = R.string.xmpp_history_android_unavailable
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    automaticBackupFeedback = R.string.xmpp_history_error
+                }
+            }
+        },
+        onDismiss = {
+            confirmAutomaticBackup = false
+            offerAutomaticBackup = false
+            controller.dismissedAutomaticBackupOffer = true
+        },
+    )
     BackHandler(enabled = folder != null && !detailSelected) { select(null) }
 
     val scroll = key(folder) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
@@ -188,9 +242,7 @@ internal fun ChatInbox(
             IconButton(onClick = onActivity, modifier = Modifier.testTag("open-activity")) {
                 Icon(painterResource(R.drawable.ms_notifications), stringResource(R.string.comm_activity))
             }
-            FilledIconButton(onClick = compose, shapes = IconButtonDefaults.shapes(), modifier = Modifier.testTag("messages-compose")) {
-                Icon(painterResource(R.drawable.ms_edit), stringResource(R.string.comm_new_message))
-            }
+            CommunicationComposeButton(stringResource(R.string.comm_new_message), compose, Modifier.testTag("messages-compose"))
         }
         if (folder == null) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -224,6 +276,20 @@ internal fun ChatInbox(
                     (showEncrypted && (!checkedEncryptedInbox || encryptedLoading) && securePage == null && rows.isEmpty()))
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 LazyColumn(state = listState) {
+                    if (showEncrypted && foreground && !detailSelected && recoveryEndpoint != null) {
+                        if (offerAutomaticBackup) item("automatic-messages-backup") {
+                            TextButton(onClick = { confirmAutomaticBackup = true },
+                                modifier = Modifier.padding(horizontal = 8.dp).testTag("inbox-history-automatic")) {
+                                Text(stringResource(R.string.xmpp_history_automatic_offer))
+                            }
+                        }
+                        automaticBackupFeedback?.let { message ->
+                            item("automatic-messages-backup-status") {
+                                Text(stringResource(message), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Polite })
+                            }
+                        }
+                    }
                     if (shownPage?.items?.isEmpty() == true && shownPage?.cursor == null &&
                         securePage?.items.isNullOrEmpty() && securePage?.cursor == null &&
                         (!showEncrypted || checkedEncryptedInbox && !encryptedLoading && !encryptedError)) item {

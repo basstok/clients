@@ -107,6 +107,24 @@ actor PrivateMessagingState {
         }
     }
 
+    struct BoundLogin: Codable, Sendable {
+        let proposal: PrivateMessagingInstallationProposal
+        let previousCredentialID: String?
+        var credential: PrivateMessagingCredential?
+        var inventoryBeforeIssue: Set<String>?
+        var confirmed: Bool = false
+
+        var valid: Bool {
+            proposal.valid && (previousCredentialID.map(PrivateMessagingCredential.validHex) ?? true) &&
+                (proposal.previous != nil || previousCredentialID == nil) &&
+                (credential.map(\.valid) ?? true) &&
+                (inventoryBeforeIssue.map {
+                    $0.count <= PrivateMessagingCredential.maximumActive && $0.allSatisfy(PrivateMessagingCredential.validHex)
+                } ?? true) &&
+                ((credential == nil) == (inventoryBeforeIssue != nil)) && (!confirmed || credential != nil)
+        }
+    }
+
     struct Device: Codable, Sendable {
         let owner: PrivateMessagingOwner
         let id: UInt32
@@ -114,14 +132,26 @@ actor PrivateMessagingState {
         var login: PrivateMessagingCredential?
         var credentialInventoryBeforeIssue: Set<String>?
         var published: Bool
+        var boundLogin: BoundLogin? = nil
+        var displacedCredentialID: String? = nil
+
+        static func fresh(for owner: PrivateMessagingOwner) throws -> Self {
+            try .init(owner: owner, id: .random(in: 1...UInt32(Int32.max)),
+                      keys: PrivateMessagingCrypto().snapshot(device: true), login: nil,
+                      credentialInventoryBeforeIssue: nil, published: false)
+        }
 
         var valid: Bool {
             owner.valid && id > 0 && (1...Int(BasstokOmemoMaxState)).contains(keys.count) &&
-                (login.map { PrivateMessagingCredential.validHex($0.id) && PrivateMessagingCredential.validHex($0.password) } ?? true) &&
+                (login.map(\.valid) ?? true) &&
                 (credentialInventoryBeforeIssue.map {
                     $0.count <= PrivateMessagingCredential.maximumActive && $0.allSatisfy(PrivateMessagingCredential.validHex)
                 } ?? true) &&
-                !(login != nil && credentialInventoryBeforeIssue != nil)
+                !(login != nil && credentialInventoryBeforeIssue != nil) &&
+                (boundLogin.map { $0.valid && $0.proposal.device.id == id } ?? true) &&
+                (displacedCredentialID.map {
+                    published && PrivateMessagingCredential.validHex($0) && $0 != boundLogin?.credential?.id
+                } ?? true)
         }
     }
 
@@ -134,14 +164,17 @@ actor PrivateMessagingState {
     struct History: Codable, Equatable, Sendable {
         let body: String?
         let envelopeDigest: Data
+        var portable: PrivateMessagingRecovery.Row? = nil
 
-        init(body: String?, envelope: PrivateMessagingEnvelope) throws {
+        init(body: String?, envelope: PrivateMessagingEnvelope, portable: PrivateMessagingRecovery.Row? = nil) throws {
             self.body = body
             envelopeDigest = try Self.digest(envelope)
+            self.portable = portable
         }
 
         var valid: Bool {
             envelopeDigest.count == 32 &&
+                (portable.map { $0.body == body } ?? true) &&
                 (body.map { (1...PrivateMessagingEnvelope.maximumBodyBytes).contains($0.utf8.count) } ?? true)
         }
 
@@ -159,6 +192,11 @@ actor PrivateMessagingState {
     struct ArchivedWrite: Sendable {
         let id: String
         let value: History
+    }
+
+    struct BackupBatch: Sendable {
+        let rows: [PrivateMessagingRecovery.Row]
+        let through: UInt64
     }
 
     struct Change<Result: Sendable>: Sendable {
@@ -183,7 +221,16 @@ actor PrivateMessagingState {
     private let conversation: String?
     private static let maximumStateBytes = 768 * 1024
     private static let maximumArchiveBytes = 512 * 1024
+    private static let recoveryBackupRow = "recovery/backup"
+    private static let recoveryClearRow = "recovery/clear"
+    private static let recoveryKeyRow = "recovery/key"
+    private static let automaticRecoveryRow = "recovery/automatic"
+    private static let recoveryRestoreRow = "recovery/restore"
+    private static let recoverySequenceRow = "recovery/sequence"
+    private static let recoveryPublicationPositionRow = "recovery/publication-position"
     private static let persistenceLock = NSLock()
+
+    nonisolated var recoveryKeychain: PrivateMessagingRecovery.Keychain { .init(scope: scope, owner: owner) }
 
     init(owner: PrivateMessagingOwner, recipient: PrivateMessagingRecipient? = nil, scope: AppPrivateKeychainScope,
          support: URL) throws {
@@ -216,6 +263,359 @@ actor PrivateMessagingState {
             guard value.map(\.valid) ?? true else { throw PrivateMessagingStateError.readFailed }
             return value
         }
+    }
+
+    func recoveredHistory(_ observed: PrivateMessagingRecovery.ArchiveEvidence) throws -> PrivateMessagingRecovery.Row? {
+        try Self.persistenceLock.withLock {
+            guard let pair = try existing() else { return nil }
+            defer { sqlite3_close(pair.db) }
+            return try recoveredHistory(conversation: observed.conversation, archive: observed.archive, db: pair.db, key: pair.key)
+        }
+    }
+
+    private func recoveredHistory(conversation: String, archive: String, db: OpaquePointer,
+                                  key: SymmetricKey) throws -> PrivateMessagingRecovery.Row? {
+        let value: PrivateMessagingRecovery.Row? = try read(Self.recoveredRow(conversation, archive), db: db,
+                                                            key: key, maximum: Self.maximumArchiveBytes)
+        guard value.map({ $0.valid(for: owner.member) && $0.conversation == conversation && $0.archive == archive }) ?? true
+        else { throw PrivateMessagingStateError.readFailed }
+        return value
+    }
+
+    private func ownerVault<Result: Sendable>(_ operation: (OpaquePointer, SymmetricKey) throws -> Result) throws -> Result {
+        try Self.persistenceLock.withLock {
+            guard conversation == nil, let pair = try existing() else { throw PrivateMessagingStateError.unavailable }
+            defer { sqlite3_close(pair.db) }
+            return try operation(pair.db, pair.key)
+        }
+    }
+
+    func automaticRecoveryPreference() throws -> PrivateMessagingRecovery.AutomaticPreference? {
+        try Self.persistenceLock.withLock {
+            guard conversation == nil else { throw PrivateMessagingStateError.unavailable }
+            if try fileIsAbsent() { return nil }
+            guard let pair = try existing() else { return nil }
+            defer { sqlite3_close(pair.db) }
+            return try read(Self.automaticRecoveryRow, db: pair.db, key: pair.key, maximum: 64)
+        }
+    }
+
+    func automaticRecoveryEnabled() throws -> Bool { try automaticRecoveryPreference()?.enabled == true }
+
+    func setAutomaticRecovery(_ enabled: Bool, emptyRevision: String? = nil) throws {
+        try ownerVault { db, key in
+            let preference = PrivateMessagingRecovery.AutomaticPreference(enabled: enabled, emptyRevision: emptyRevision)
+            try write(preference, to: Self.automaticRecoveryRow, db: db, key: key, maximum: 64)
+        }
+    }
+
+    func adoptAutomaticRecovery() throws {
+        try ownerVault { db, key in
+            let preference: PrivateMessagingRecovery.AutomaticPreference? =
+                try read(Self.automaticRecoveryRow, db: db, key: key, maximum: 64)
+            if preference == nil {
+                try write(PrivateMessagingRecovery.AutomaticPreference(enabled: true),
+                          to: Self.automaticRecoveryRow, db: db, key: key, maximum: 64)
+            }
+        }
+    }
+
+    func automaticRecoveryNeedsWork() throws -> Bool {
+        guard try automaticRecoveryEnabled() else { return false }
+        return try ownerVault { db, key in
+            let preference: PrivateMessagingRecovery.AutomaticPreference? =
+                try read(Self.automaticRecoveryRow, db: db, key: key, maximum: 64)
+            guard preference?.enabled == true else { return false }
+            let backup = try recoveryBackup(db: db, key: key)
+            if backup?.pending != nil { return true }
+            if let backup, backup.publishedThrough > 0,
+               try recoveryKeychain.load(epoch: backup.epoch, keyID: backup.keyID) == nil { return true }
+            let latest: UInt64 = try read(Self.recoverySequenceRow, db: db, key: key, maximum: 512) ?? 0
+            if preference?.emptyRevision != nil, latest > 0 { return true }
+            return latest > (backup?.publishedThrough ?? 0)
+        }
+    }
+
+    func recoveryBackup() throws -> PrivateMessagingRecovery.BackupState? {
+        try Self.persistenceLock.withLock {
+            guard conversation == nil else { throw PrivateMessagingStateError.unavailable }
+            if try fileIsAbsent() { return nil }
+            guard let pair = try existing() else { return nil }
+            defer { sqlite3_close(pair.db) }
+            return try recoveryBackup(db: pair.db, key: pair.key)
+        }
+    }
+
+    private func recoveryBackup(db: OpaquePointer, key: SymmetricKey) throws -> PrivateMessagingRecovery.BackupState? {
+        let value: PrivateMessagingRecovery.BackupState? = try read(Self.recoveryBackupRow, db: db, key: key,
+                                                                    maximum: Self.maximumArchiveBytes)
+        guard value.map(\.valid) ?? true else { throw PrivateMessagingStateError.readFailed }
+        return value
+    }
+
+    func savedRecoveryKey(epoch: String, keyID: String) throws -> SymmetricKey? {
+        try Self.persistenceLock.withLock {
+            guard conversation == nil else { throw PrivateMessagingStateError.unavailable }
+            if try fileIsAbsent() { return nil }
+            guard let pair = try existing() else { return nil }
+            defer { sqlite3_close(pair.db) }
+            guard let saved = try recoveryKey(db: pair.db, key: pair.key) else { return nil }
+            return saved.epoch == epoch && saved.keyID == keyID ? saved.key : nil
+        }
+    }
+
+    private func recoveryKey(db: OpaquePointer, key: SymmetricKey) throws -> PrivateMessagingRecovery.LocalKey? {
+        let saved: PrivateMessagingRecovery.LocalKey? = try read(Self.recoveryKeyRow, db: db, key: key, maximum: 512)
+        guard saved.map(\.valid) ?? true else { throw PrivateMessagingStateError.readFailed }
+        return saved
+    }
+
+    func pendingRecoveryClear() throws -> PrivateMessagingRecovery.PendingClear? {
+        try Self.persistenceLock.withLock {
+            guard conversation == nil else { throw PrivateMessagingStateError.unavailable }
+            if try fileIsAbsent() { return nil }
+            guard let pair = try existing() else { return nil }
+            defer { sqlite3_close(pair.db) }
+            return try pendingRecoveryClear(db: pair.db, key: pair.key)
+        }
+    }
+
+    private func pendingRecoveryClear(db: OpaquePointer, key: SymmetricKey) throws -> PrivateMessagingRecovery.PendingClear? {
+        let clear: PrivateMessagingRecovery.PendingClear? = try read(Self.recoveryClearRow, db: db, key: key, maximum: 512)
+        guard clear.map(\.valid) ?? true else { throw PrivateMessagingStateError.readFailed }
+        return clear
+    }
+
+    func stageRecoveryClear(_ proposed: PrivateMessagingRecovery.PendingClear) throws -> PrivateMessagingRecovery.PendingClear {
+        try ownerVault { db, key in
+            try transaction(db) {
+                guard proposed.valid else { throw PrivateMessagingRecovery.Failure.selectionChanged }
+                if let pending = try pendingRecoveryClear(db: db, key: key), pending.sameSelection(as: proposed) {
+                    return pending
+                }
+                try write(PrivateMessagingRecovery.AutomaticPreference(enabled: false),
+                          to: Self.automaticRecoveryRow, db: db, key: key, maximum: 64)
+                try write(proposed, to: Self.recoveryClearRow, db: db, key: key, maximum: 512)
+                return proposed
+            }
+        }
+    }
+
+    func finishRecoveryClear(_ pending: PrivateMessagingRecovery.PendingClear) throws {
+        try ownerVault { db, key in
+            try transaction(db) {
+                guard try pendingRecoveryClear(db: db, key: key) == pending
+                else { throw PrivateMessagingRecovery.Failure.selectionChanged }
+                if let saved = try recoveryKey(db: db, key: key),
+                   saved.epoch == pending.epoch && saved.keyID == pending.keyID {
+                    try erase(Self.recoveryKeyRow, db: db)
+                }
+                try erase(Self.recoveryClearRow, db: db)
+            }
+        }
+    }
+
+    func stageRecoveryBackup(_ value: PrivateMessagingRecovery.BackupState,
+                             replacing previous: PrivateMessagingRecovery.BackupState?,
+                             securing localKey: PrivateMessagingRecovery.LocalKey) throws {
+        guard value.pending != nil else { throw PrivateMessagingRecovery.Failure.invalidSegment }
+        try saveRecoveryBackup(value, replacing: previous, securing: localKey)
+    }
+
+    private func saveRecoveryBackup(_ value: PrivateMessagingRecovery.BackupState,
+                                    replacing previous: PrivateMessagingRecovery.BackupState?,
+                                    securing localKey: PrivateMessagingRecovery.LocalKey? = nil,
+                                    consuming consentRevision: String? = nil) throws {
+        try ownerVault { db, key in
+            try transaction(db) {
+                guard value.valid, try recoveryBackup(db: db, key: key) == previous
+                else { throw PrivateMessagingRecovery.Failure.selectionChanged }
+                if let localKey {
+                    try storeRecoveryKey(localKey, epoch: value.epoch, keyID: value.keyID, digest: value.keyDigest,
+                                         db: db, key: key)
+                }
+                try write(value, to: Self.recoveryBackupRow, db: db, key: key, maximum: Self.maximumArchiveBytes)
+                try erase(Self.recoveryPublicationPositionRow, db: db)
+                if let consentRevision {
+                    let preference: PrivateMessagingRecovery.AutomaticPreference? =
+                        try read(Self.automaticRecoveryRow, db: db, key: key, maximum: 64)
+                    if let preference, preference.emptyRevision == consentRevision {
+                        try write(PrivateMessagingRecovery.AutomaticPreference(enabled: preference.enabled),
+                                  to: Self.automaticRecoveryRow, db: db, key: key, maximum: 64)
+                    }
+                }
+            }
+        }
+    }
+
+    func confirmRecoveryPublication(backup: PrivateMessagingRecovery.BackupState) throws {
+        guard let pending = backup.pending else { throw PrivateMessagingRecovery.Failure.invalidSegment }
+        var confirmed = backup
+        confirmed.publishedThrough = pending.through
+        confirmed.pending = nil
+        // The exact restart revision can only seed this initial segment.
+        try saveRecoveryBackup(confirmed, replacing: backup, consuming: pending.revision)
+    }
+
+    func discardStagedRecoveryBackup(_ previous: PrivateMessagingRecovery.BackupState) throws {
+        try ownerVault { db, key in
+            try transaction(db) {
+                guard previous.pending != nil, try recoveryBackup(db: db, key: key) == previous
+                else { throw PrivateMessagingRecovery.Failure.selectionChanged }
+                if let saved = try recoveryKey(db: db, key: key),
+                   saved.epoch == previous.epoch && saved.keyID == previous.keyID {
+                    try erase(Self.recoveryKeyRow, db: db)
+                }
+                try erase(Self.recoveryBackupRow, db: db)
+                try erase(Self.recoveryPublicationPositionRow, db: db)
+            }
+        }
+    }
+
+    func recoveryPublicationPosition() throws -> PrivateMessagingRecovery.RestorePosition? {
+        try ownerVault { db, key in try recoveryPosition(Self.recoveryPublicationPositionRow, db: db, key: key) }
+    }
+
+    func saveRecoveryPublicationPosition(_ next: PrivateMessagingRecovery.RestorePosition,
+                                         replacing previous: PrivateMessagingRecovery.RestorePosition?) throws {
+        try ownerVault { db, key in
+            try transaction(db) {
+                guard next.valid, try recoveryPosition(Self.recoveryPublicationPositionRow, db: db, key: key) == previous
+                else { throw PrivateMessagingRecovery.Failure.selectionChanged }
+                try write(next, to: Self.recoveryPublicationPositionRow, db: db, key: key, maximum: Self.maximumArchiveBytes)
+            }
+        }
+    }
+
+    func recoveryCandidates(after sequence: UInt64) throws -> BackupBatch? {
+        try ownerVault { db, key in
+            let query = try statement("""
+                SELECT row FROM vault WHERE row > ?1 AND row < 'backup0' ORDER BY row
+                LIMIT \(PrivateMessagingRecovery.maximumRows)
+                """, db: db)
+            defer { sqlite3_finalize(query) }
+            let start = Self.backupRow(sequence)
+            return try start.withCString { text in
+                guard sqlite3_bind_text(query, 1, text, -1, nil) == SQLITE_OK else { throw PrivateMessagingStateError.readFailed }
+                defer { sqlite3_clear_bindings(query) }
+                var index = sequence
+                var rows: [PrivateMessagingRecovery.Row] = []
+                var bytes = 0
+                while true {
+                    let status = sqlite3_step(query)
+                    if status == SQLITE_DONE { break }
+                    guard status == SQLITE_ROW, index != UInt64.max, let column = sqlite3_column_text(query, 0)
+                    else { throw PrivateMessagingStateError.readFailed }
+                    let coordinate = String(cString: column)
+                    guard coordinate == Self.backupRow(index + 1),
+                          let row: PrivateMessagingRecovery.Row = try read(coordinate, db: db, key: key,
+                                                                          maximum: Self.maximumArchiveBytes),
+                          row.valid(for: owner.member) else { throw PrivateMessagingStateError.readFailed }
+                    let size = PrivateMessagingRecovery.fields(row.fields()).count
+                    let countSize = String(rows.count + 1).utf8.count + 2
+                    if bytes + countSize + size > PrivateMessagingRecovery.maximumPlaintextBytes {
+                        guard !rows.isEmpty else { throw PrivateMessagingRecovery.Failure.invalidSegment }
+                        break
+                    }
+                    bytes += size
+                    rows.append(row)
+                    index += 1
+                }
+                return rows.isEmpty ? nil : .init(rows: rows, through: index)
+            }
+        }
+    }
+
+    func hasRecoveryCandidates(after sequence: UInt64) throws -> Bool {
+        try ownerVault { db, key in
+            let latest: UInt64 = try read(Self.recoverySequenceRow, db: db, key: key, maximum: 512) ?? 0
+            guard latest >= sequence else { throw PrivateMessagingStateError.readFailed }
+            return latest > sequence
+        }
+    }
+
+    func recoveryPosition() throws -> PrivateMessagingRecovery.RestorePosition? {
+        try Self.persistenceLock.withLock {
+            guard conversation == nil else { throw PrivateMessagingStateError.unavailable }
+            if try fileIsAbsent() { return nil }
+            guard let pair = try existing() else { return nil }
+            defer { sqlite3_close(pair.db) }
+            return try recoveryPosition(Self.recoveryRestoreRow, db: pair.db, key: pair.key)
+        }
+    }
+
+    private func recoveryPosition(_ row: String, db: OpaquePointer, key: SymmetricKey) throws
+            -> PrivateMessagingRecovery.RestorePosition? {
+        let value: PrivateMessagingRecovery.RestorePosition? = try read(row, db: db, key: key, maximum: Self.maximumArchiveBytes)
+        guard value.map(\.valid) ?? true else { throw PrivateMessagingStateError.readFailed }
+        return value
+    }
+
+    func importRecovery(_ authenticated: PrivateMessagingRecovery.AuthenticatedSegment,
+                        advancing next: PrivateMessagingRecovery.RestorePosition,
+                        from previous: PrivateMessagingRecovery.RestorePosition?,
+                        securing localKey: PrivateMessagingRecovery.LocalKey) throws {
+        try Self.persistenceLock.withLock {
+            guard conversation == nil, authenticated.owner == owner, next.valid
+            else { throw PrivateMessagingRecovery.Failure.selectionChanged }
+            guard localKey.valid, localKey.epoch == next.epoch, localKey.keyID == next.keyID,
+                  PrivateMessagingRecovery.keyDigest(localKey.key) == next.keyDigest
+            else { throw PrivateMessagingRecovery.Failure.invalidKey }
+            try Task.checkCancellation()
+            if try fileIsAbsent() {
+                guard previous == nil else { throw PrivateMessagingRecovery.Failure.selectionChanged }
+                if let saved = try savedKey(), !saved.initializing {
+                    // An authenticated backup can recreate an absent vault after app deletion.
+                    // Any existing vault stays on its original wrapping key.
+                    try prepareDirectory()
+                    guard try fileIsAbsent(), try sidecarsAreAbsent()
+                    else { throw PrivateMessagingStateError.readFailed }
+                    let key = WrappingKey(value: SymmetricKey(size: .bits256), initializing: true)
+                    try updateWrappingKey(key)
+                }
+            }
+            if let pair = try existing() {
+                defer { sqlite3_close(pair.db) }
+                try transaction(pair.db) {
+                    try storeRecovery(authenticated.rows, advancing: next, from: previous,
+                                      securing: localKey, db: pair.db, key: pair.key)
+                }
+            } else {
+                guard previous == nil else { throw PrivateMessagingRecovery.Failure.selectionChanged }
+                let initial = try Snapshot(device: .fresh(for: owner), peer: nil, attribution: nil)
+                try initializeVault { db, key in
+                    try save(initial, change: Change(result: ()), db: db, key: key)
+                    try storeRecovery(authenticated.rows, advancing: next, from: nil, securing: localKey, db: db, key: key)
+                }
+            }
+        }
+    }
+
+    private func storeRecovery(_ rows: [PrivateMessagingRecovery.Row], advancing next: PrivateMessagingRecovery.RestorePosition,
+                               from previous: PrivateMessagingRecovery.RestorePosition?,
+                               securing localKey: PrivateMessagingRecovery.LocalKey,
+                               db: OpaquePointer, key: SymmetricKey) throws {
+        guard try recoveryPosition(Self.recoveryRestoreRow, db: db, key: key) == previous
+        else { throw PrivateMessagingRecovery.Failure.selectionChanged }
+        try storeRecoveryKey(localKey, epoch: next.epoch, keyID: next.keyID, digest: next.keyDigest, db: db, key: key)
+        for row in rows {
+            let coordinate = Self.recoveredRow(row.conversation, row.archive)
+            if let existing = try recoveredHistory(conversation: row.conversation, archive: row.archive, db: db, key: key) {
+                guard existing == row else { throw PrivateMessagingRecovery.Failure.conflictingHistory }
+            } else {
+                try write(row, to: coordinate, db: db, key: key, maximum: Self.maximumArchiveBytes)
+            }
+        }
+        try write(next, to: Self.recoveryRestoreRow, db: db, key: key, maximum: Self.maximumArchiveBytes)
+    }
+
+    private func storeRecoveryKey(_ localKey: PrivateMessagingRecovery.LocalKey, epoch: String, keyID: String,
+                                  digest: String, db: OpaquePointer, key: SymmetricKey) throws {
+        guard localKey.valid, localKey.epoch == epoch, localKey.keyID == keyID,
+              PrivateMessagingRecovery.keyDigest(localKey.key) == digest
+        else { throw PrivateMessagingRecovery.Failure.invalidKey }
+        if try recoveryKey(db: db, key: key) == localKey { return }
+        try write(localKey, to: Self.recoveryKeyRow, db: db, key: key, maximum: 512)
     }
 
     func historicalAttribution(for rows: [PrivateMessagingInboxRow]) throws -> [String: String] {
@@ -252,16 +652,22 @@ actor PrivateMessagingState {
             var current = Snapshot(device: nil, peer: nil, attribution: nil)
             let change = try mutation(&current)
             try validate(current)
-            try prepareDirectory()
-            let pair = try create()
-            defer { sqlite3_close(pair.db) }
-            try transaction(pair.db) {
-                try execute("CREATE TABLE vault (row TEXT PRIMARY KEY, sealed BLOB NOT NULL) WITHOUT ROWID", db: pair.db)
-                try save(current, change: change, db: pair.db, key: pair.key)
+            try initializeVault { db, key in
+                try save(current, change: change, db: db, key: key)
             }
-            try finishInitialization(pair.key)
             return change.result
         }
+    }
+
+    private func initializeVault(_ operation: (OpaquePointer, SymmetricKey) throws -> Void) throws {
+        try prepareDirectory()
+        let pair = try create()
+        defer { sqlite3_close(pair.db) }
+        try transaction(pair.db) {
+            try execute("CREATE TABLE vault (row TEXT PRIMARY KEY, sealed BLOB NOT NULL) WITHOUT ROWID", db: pair.db)
+            try operation(pair.db, pair.key)
+        }
+        try finishInitialization(pair.key)
     }
 
     private func transaction<Result>(_ db: OpaquePointer, _ mutation: () throws -> Result) throws -> Result {
@@ -301,11 +707,42 @@ actor PrivateMessagingState {
             let row = try archiveRow(archive.id)
             guard archive.value.valid else { throw PrivateMessagingStateError.writeFailed }
             if let previous: History = try read(row, db: db, key: key, maximum: Self.maximumArchiveBytes) {
-                guard previous == archive.value else { throw PrivateMessagingStateError.identityChanged }
+                guard previous.body == archive.value.body, previous.envelopeDigest == archive.value.envelopeDigest,
+                      previous.portable.map({ $0 == archive.value.portable }) ?? true
+                else { throw PrivateMessagingStateError.identityChanged }
+                if previous.portable == nil, let portable = archive.value.portable {
+                    try rememberRecovery(portable, archive: archive.id, db: db, key: key)
+                    try write(archive.value, to: row, db: db, key: key, maximum: Self.maximumArchiveBytes)
+                }
             } else {
+                if let portable = archive.value.portable {
+                    try rememberRecovery(portable, archive: archive.id, db: db, key: key)
+                }
                 try write(archive.value, to: row, db: db, key: key, maximum: Self.maximumArchiveBytes)
             }
         }
+    }
+
+    private func rememberRecovery(_ row: PrivateMessagingRecovery.Row, archive: String, db: OpaquePointer,
+                                  key: SymmetricKey) throws {
+        guard row.archive == archive, row.valid(for: owner.member) else { throw PrivateMessagingRecovery.Failure.invalidSegment }
+        // Locally authenticated text remains the authority when a restored
+        // copy of the same archive coordinate contains different data.
+        if try recoveredHistory(conversation: row.conversation, archive: archive, db: db, key: key) == row { return }
+        let previous: UInt64 = try read(Self.recoverySequenceRow, db: db, key: key, maximum: 512) ?? 0
+        guard previous < UInt64.max else { throw PrivateMessagingStateError.writeFailed }
+        let next = previous + 1
+        try write(row, to: Self.backupRow(next), db: db, key: key, maximum: Self.maximumArchiveBytes)
+        try write(next, to: Self.recoverySequenceRow, db: db, key: key, maximum: 512)
+    }
+
+    private static func backupRow(_ sequence: UInt64) -> String {
+        let text = String(sequence)
+        return "backup/" + String(repeating: "0", count: 20 - text.utf8.count) + text
+    }
+
+    private static func recoveredRow(_ conversation: String, _ archive: String) -> String {
+        "recovered/" + PrivateMessagingOwner.digest([conversation, archive])
     }
 
     private func snapshot(_ db: OpaquePointer, key: SymmetricKey) throws -> Snapshot {
@@ -393,10 +830,27 @@ actor PrivateMessagingState {
     private func finishInitialization(_ key: SymmetricKey) throws {
         // Finishing this transition comes before returning any device state.
         // An interrupted empty vault is reusable; a missing initialized vault fails closed.
+        try updateWrappingKey(.init(value: key, initializing: false))
+    }
+
+    private func updateWrappingKey(_ key: WrappingKey) throws {
         let query = scope.query(service: service, account: owner.storageKey)
-        let attributes = [kSecValueData as String: WrappingKey(value: key, initializing: false).bytes]
+        let attributes = [kSecValueData as String: key.bytes]
         guard SecItemUpdate(query as CFDictionary, attributes as CFDictionary) == errSecSuccess
         else { throw PrivateMessagingStateError.writeFailed }
+    }
+
+    private func fileIsAbsent() throws -> Bool { try pathIsAbsent(file.path) }
+
+    private func sidecarsAreAbsent() throws -> Bool {
+        try ["-journal", "-wal", "-shm"].allSatisfy { try pathIsAbsent(file.path + $0) }
+    }
+
+    private func pathIsAbsent(_ path: String) throws -> Bool {
+        var status = stat()
+        if path.withCString({ lstat($0, &status) }) == 0 { return false }
+        guard errno == ENOENT else { throw PrivateMessagingStateError.readFailed }
+        return true
     }
 
     private func prepareDirectory() throws {
@@ -431,6 +885,16 @@ actor PrivateMessagingState {
         guard sqlite3_prepare_v2(db, sql, -1, &result, nil) == SQLITE_OK, let result
         else { throw PrivateMessagingStateError.readFailed }
         return result
+    }
+
+    private func erase(_ row: String, db: OpaquePointer) throws {
+        let query = try statement("DELETE FROM vault WHERE row = ?1", db: db)
+        defer { sqlite3_finalize(query) }
+        try row.withCString { name in
+            guard sqlite3_bind_text(query, 1, name, -1, nil) == SQLITE_OK, sqlite3_step(query) == SQLITE_DONE
+            else { throw PrivateMessagingStateError.writeFailed }
+            sqlite3_clear_bindings(query)
+        }
     }
 
     private func read<Value: Decodable>(_ row: String, db: OpaquePointer,

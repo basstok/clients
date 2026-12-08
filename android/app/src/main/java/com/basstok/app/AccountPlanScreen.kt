@@ -25,7 +25,10 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.basstok.app.model.AccountPhoneNumber
+import com.basstok.app.model.AccountPhoneNumberAction
 import com.basstok.app.model.SubscriptionStore
+import com.basstok.app.model.SubscriptionTier
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -60,13 +63,20 @@ internal fun AccountPlanScreen(model: BasstokViewModel, close: () -> Unit) {
             }
         }
         Surface(Modifier.fillMaxSize()) {
-            AccountPlanContent(controller, close)
+            val owner = model.communicationOwner()
+            AccountPlanContent(controller, numberAction = owner?.let { admitted ->
+                { action -> model.communication(admitted) { accountPhoneNumber(action) } }
+            }, close = close)
         }
     }
 }
 
 @Composable
-internal fun AccountPlanContent(controller: AccountPlanController, close: () -> Unit) {
+internal fun AccountPlanContent(
+    controller: AccountPlanController,
+    numberAction: (suspend (AccountPhoneNumberAction) -> AccountPhoneNumber)? = null,
+    close: () -> Unit,
+) {
     val state by controller.state.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val uri = LocalUriHandler.current
@@ -100,6 +110,7 @@ internal fun AccountPlanContent(controller: AccountPlanController, close: () -> 
                 }
                 if (plan.acknowledgementPending) Text(localized("Google Play is still confirming this purchase. Refresh to check its status."),
                     modifier = Modifier.testTag("plan-acknowledgement-pending"))
+                if (!plan.isPaid(System.currentTimeMillis()) && plan.tier != SubscriptionTier.enterprise) PlanPhoneTerms()
                 if (plan.store == SubscriptionStore.apple) {
                     Text(localized("This subscription is managed through the App Store."), modifier = Modifier.testTag("plan-apple"))
                 } else if (state.offer != null) {
@@ -129,6 +140,11 @@ internal fun AccountPlanContent(controller: AccountPlanController, close: () -> 
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("plan-error")) }
             Text(localized("Your subscription applies to this Account. It does not verify your access or activate Admin. Calling and other services keep their own setup."))
             Text(stringResource(R.string.comm_phone_plan_summary))
+            if (plan != null && numberAction != null) {
+                key(plan.accountBinding, plan.tier, plan.paid, plan.testPurchase, plan.paidUntilMillis) {
+                    AccountPlanNumber(plan, numberAction)
+                }
+            }
             HorizontalDivider()
             TextButton(onClick = controller::refresh, enabled = !state.busy, modifier = Modifier.testTag("plan-refresh")) { Text(localized("Refresh")) }
             if (plan?.googlePlay != null) {

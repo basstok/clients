@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -53,12 +55,17 @@ import com.basstok.app.secure.XmppChatSelection
 import com.basstok.app.secure.XmppCredentialSetupUnconfirmed
 import com.basstok.app.secure.XmppDeviceUnavailable
 import com.basstok.app.secure.XmppEarlierDevicePending
+import com.basstok.app.secure.XmppHistoryOutcome
 import com.basstok.app.secure.XmppIdentityChanged
+import com.basstok.app.secure.XmppInstallationChanged
 import com.basstok.app.secure.XmppSendResult
 import com.basstok.app.secure.XmppTrustLevel
 import com.basstok.app.secure.XmppTrustPresentation
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,6 +79,8 @@ internal fun SecureMessageDetail(selection: XmppChatSelection, back: (() -> Unit
     var busy by remember(selection) { mutableStateOf(true) }
     var feedback by remember(selection) { mutableStateOf<Int?>(null) }
     var canRetrySetup by remember(selection) { mutableStateOf(false) }
+    var previousInstallation by remember(selection) { mutableStateOf<XmppInstallationChanged?>(null) }
+    var confirmReplacement by remember(selection) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     val chat = selection.chat
@@ -88,10 +97,11 @@ internal fun SecureMessageDetail(selection: XmppChatSelection, back: (() -> Unit
         pending = value.pending
     }
 
-    suspend fun read(retrySetup: Boolean = false, catchUp: Boolean = false) {
+    suspend fun read(retrySetup: Boolean = false, catchUp: Boolean = false,
+                     replacement: XmppInstallationChanged? = null) {
         val previous = page
         val after = previous?.takeIf { catchUp && it.canCatchUp }?.lastArchiveId
-        when (val result = chat.open(retrySetup, after)) {
+        when (val result = chat.open(retrySetup, after, replacement)) {
             is XmppChatOpening.Ready -> {
                 val loaded = if (previous != null && after != null && result.page.canCatchUp) result.page.copy(
                     items = (previous.items + result.page.items).groupBy(XmppChatLine::id).values.map {
@@ -118,6 +128,8 @@ internal fun SecureMessageDetail(selection: XmppChatSelection, back: (() -> Unit
         busy = true
         feedback = null
         canRetrySetup = false
+        previousInstallation = null
+        confirmReplacement = false
         try { action() }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (failure: Exception) {
@@ -129,6 +141,10 @@ internal fun SecureMessageDetail(selection: XmppChatSelection, back: (() -> Unit
             feedback = when (failure) {
                 is XmppIdentityChanged -> R.string.secure_chat_device_changed
                 is XmppDeviceUnavailable -> R.string.secure_chat_device_unavailable
+                is XmppInstallationChanged -> {
+                    previousInstallation = failure
+                    R.string.secure_chat_previous_installation
+                }
                 is XmppEarlierDevicePending -> R.string.secure_chat_previous_device_pending
                 is XmppAccessUnavailable -> R.string.secure_chat_access_unavailable
                 is XmppCredentialSetupUnconfirmed -> {
@@ -159,11 +175,46 @@ internal fun SecureMessageDetail(selection: XmppChatSelection, back: (() -> Unit
         }
     }
 
-    LaunchedEffect(selection) { perform { read() } }
+    LaunchedEffect(selection) {
+        val prepare = selection.prepareHistory
+        // Keep a slow provider from blocking the initial conversation. Finish bounded
+        // recovery pages in this foreground conversation and refresh once after import.
+        val initial = prepare?.let { withTimeoutOrNull(7_500) { it() ?: XmppHistoryOutcome.Empty } }
+        perform { read() }
+        if (prepare != null && (initial == null || initial == XmppHistoryOutcome.More)) {
+            var recovered: XmppHistoryOutcome?
+            do {
+                delay(1_000)
+                recovered = withTimeoutOrNull(15_000) { prepare() }
+            } while (recovered == XmppHistoryOutcome.More)
+            if (recovered == XmppHistoryOutcome.Complete) {
+                snapshotFlow { busy }.first { !it }
+                if (page != null) perform { read() }
+            }
+        }
+    }
     val lines = page?.items.orEmpty()
     LaunchedEffect(selection, lines.lastOrNull()?.id) {
         if (lines.isNotEmpty()) list.scrollToItem(lines.lastIndex + if (page?.before != null) 1 else 0)
     }
+    val previous = previousInstallation
+    if (confirmReplacement && previous != null) AlertDialog(
+        onDismissRequest = { confirmReplacement = false },
+        title = { Text(stringResource(R.string.secure_chat_replace_installation)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.secure_chat_replace_installation_explanation))
+                Text(previous.fingerprint, fontFamily = FontFamily.Monospace)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { scope.launch { perform { read(replacement = previous) } } },
+                modifier = Modifier.testTag("secure-chat-replace-confirm")) {
+                Text(stringResource(R.string.secure_chat_replace_installation))
+            }
+        },
+        dismissButton = { TextButton(onClick = { confirmReplacement = false }) { Text(localized("Cancel")) } },
+    )
     Column(Modifier.fillMaxSize().imePadding().testTag("secure-chat")) {
         TopAppBar(
             title = { Text(selection.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -303,7 +354,10 @@ internal fun SecureMessageDetail(selection: XmppChatSelection, back: (() -> Unit
         } else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (busy) CircularProgressIndicator()
             else if (feedback != null) {
-                if (canRetrySetup) TextButton(onClick = {
+                if (previous != null) TextButton(onClick = { confirmReplacement = true },
+                    modifier = Modifier.testTag("secure-chat-replace-installation")) {
+                    Text(stringResource(R.string.secure_chat_replace_installation))
+                } else if (canRetrySetup) TextButton(onClick = {
                     scope.launch { perform { read(retrySetup = true) } }
                 }, modifier = Modifier.testTag("secure-chat-retry-setup")) {
                     Text(stringResource(R.string.secure_chat_retry_setup))

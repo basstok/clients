@@ -1,5 +1,6 @@
 package com.basstok.app.secure
 
+import com.basstok.app.api.XmppInstallationIdentity
 import java.time.Instant
 
 internal const val XmppOmemo = "eu.siacs.conversations.axolotl"
@@ -101,7 +102,7 @@ internal class XmppWire(private val stream: XmppStream, private val me: String) 
         xmppRequire(bundle(me, id)?.identity == bundle.identity)
     }
 
-    fun publishFirstDevice(bundle: OmemoBundle) {
+    fun publishGuardedDevice(bundle: OmemoBundle, previous: XmppInstallationIdentity? = null) {
         val address = xmppXml(me)
         val discovery = stream.requestId()
         stream.send("<iq to='$address' type='get' id='$discovery'><query xmlns='$discoInfo'/></iq>")
@@ -110,8 +111,9 @@ internal class XmppWire(private val stream: XmppStream, private val me: String) 
             .all(discoInfo, "feature").count { it.attribute("var") == ownDevice } == 1)
 
         val id = stream.requestId()
+        val expectation = previous?.let { " previous-device='${it.device}' previous-key='${xmppXml(it.identityKey)}'" }.orEmpty()
         stream.send("<iq to='$address' type='set' id='$id'>" +
-            "<publish xmlns='$ownDevice' device='${bundle.device.toUInt()}'>${bundleXml(bundle)}</publish></iq>")
+            "<publish xmlns='$ownDevice' device='${bundle.device.toUInt()}'$expectation>${bundleXml(bundle)}</publish></iq>")
         val result = stream.next().also { verifyIq(it, id, me) }
         if (result.attribute("type") == "error" && result.one(XmppClient, "error").all(stanzaErrors, "conflict").size == 1)
             throw XmppDeviceUnavailable()
