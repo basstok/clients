@@ -628,8 +628,9 @@ internal fun BasstokApp(
     ) { chatOpen = false }
     val memberId = state.memberId
     if (memberId != null) ForegroundPhoneCallDialog(model, sessionEpoch)
-    if (memberId != null) callLaunch?.let { launch ->
-        CallDialog(launch, memberId, model, model::dismissCall)
+    val callAccountId = state.resolvedAccountId
+    if (memberId != null && callAccountId != null) callLaunch?.let { launch ->
+        CallDialog(launch, memberId, callAccountId, model, model::dismissCall)
     }
     FounderActivationDialog(state, model)
     recoveryLink?.let { RecoveryLinkDialog(it, state, model) { recoveryLink = null } }

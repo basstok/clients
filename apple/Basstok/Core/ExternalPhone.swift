@@ -300,7 +300,8 @@ struct PhoneCallPreview: Decodable, Equatable, Sendable {
                 let rate = try values.decode(Rate.self, forKey: .rate)
                 let maximum = try values.decode(UInt64.self, forKey: .maximumSeconds)
                 guard try values.decode(String.self, forKey: .currency) == "USD",
-                      rate.minimumSeconds > 0, rate.incrementSeconds > 0, maximum <= 14_400 else {
+                      rate.minimumSeconds > 0, rate.incrementSeconds > 0,
+                      maximum <= PhoneCall.maximumDurationSeconds else {
                     throw BasstokTransportError.invalidResponse
                 }
                 let usage = try values.decode(AccountUsage.self, forKey: .usage)

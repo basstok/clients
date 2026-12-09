@@ -6,8 +6,8 @@ This source archive contains Basstok for iPhone, iPad and Android, along with th
 
 The default branch combines the iPhone, iPad and Android client source for the builds listed below. Each tag preserves the source snapshot for its platform’s build.
 
-- [iPhone and iPad 1.0.6 (201), Internal TestFlight](https://github.com/basstok/clients/tree/ios-1.0.6-201-source)
-- [Android 1.0.15 (19), Google Play Internal](https://github.com/basstok/clients/tree/android-1.0.15-19-source)
+- [iPhone and iPad 1.0.7 (203), Internal TestFlight](https://github.com/basstok/clients/tree/ios-1.0.7-203-source)
+- [Android 1.0.16 (20), Google Play Internal](https://github.com/basstok/clients/tree/android-1.0.16-20-source)
 
 ## License
 

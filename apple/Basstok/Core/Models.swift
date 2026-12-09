@@ -1900,6 +1900,39 @@ struct CallInvitation: Equatable, Sendable {
     }
 }
 
+struct CallIceConfiguration: Decodable, Sendable {
+    struct Server: Decodable, Sendable {
+        let urls: [String]
+        let username: String
+        let credential: String
+    }
+
+    let iceServers: [Server]
+    let expiresAt: UInt64?
+    let expiresInSeconds: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case iceServers = "ice_servers"
+        case expiresAt = "expires_at"
+        case expiresInSeconds = "expires_in_seconds"
+    }
+
+    var isValid: Bool {
+        if iceServers.isEmpty { return expiresAt == nil && expiresInSeconds == nil }
+        guard iceServers.count == 1, let server = iceServers.first, let expiry = expiresAt, expiry > 0,
+              let lifetime = expiresInSeconds, (1...600).contains(lifetime),
+              (1...2).contains(server.urls.count), Set(server.urls).count == server.urls.count,
+              server.username.hasPrefix("\(expiry):"),
+              server.username.range(of: #"^[0-9]{1,19}:[A-Za-z0-9_-]{43}$"#, options: .regularExpression) != nil,
+              server.credential.range(of: #"^[A-Za-z0-9+/]{27}=$"#, options: .regularExpression) != nil
+        else { return false }
+        return server.urls.allSatisfy {
+            $0.utf8.count <= 290 &&
+                $0.range(of: #"^turns?:[a-z0-9.-]+:[0-9]{1,5}\?transport=(udp|tcp)$"#, options: .regularExpression) != nil
+        }
+    }
+}
+
 struct BasstokCall: Codable, Equatable, Sendable, Identifiable {
     // request-specific endpoint ownership, never
     // inferred from Member participation and never a credential or durable fact.
@@ -2777,6 +2810,9 @@ struct PhoneCallerBlockState: Decodable, Equatable, Sendable {
 
 struct PhoneCall: Decodable, Sendable {
     enum Direction: String, Decodable, Sendable { case incoming, outgoing }
+    // The API can authorize a human session for up to 30 days. This bounds decoded values.
+    static let maximumDurationSeconds: UInt64 = 30 * 24 * 60 * 60
+
     static func displayNumber(_ value: String) -> String { displayNumber(value, editing: false) }
     static func displayNumber(_ value: String, editing: Bool) -> String {
         var presentation = BasstokPhoneNumber()
@@ -2868,7 +2904,7 @@ struct RecentPhoneCall: Decodable, Identifiable, Sendable {
         if call.direction == .outgoing && !PhoneCall.validNumber(call.remoteAddress) { return false }
         if let completion = call.completion {
             return !active && completion.reason != .none && Self.date(completion.endedAt) != nil &&
-                (completion.connectedSeconds == nil || completion.connectedSeconds! <= 14400)
+                (completion.connectedSeconds.map { $0 <= PhoneCall.maximumDurationSeconds } ?? true)
         }
         return true
     }

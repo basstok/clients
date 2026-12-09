@@ -1419,7 +1419,8 @@ class BasstokApi(
         connection.instanceFollowRedirects = false
         if (path == "/api/v1/account/statistics" || path == XmppAccountPath || path.startsWith("$XmppAccountPath/") ||
             path.startsWith("/api/v1/private-chat-histories/") || path == "/api/v1/authored-contributions" ||
-            path.startsWith("/api/v1/authored-contributions/")) {
+            path.startsWith("/api/v1/authored-contributions/") ||
+            path.startsWith("/api/v1/calls/") && path.endsWith("/ice-servers")) {
             connection.useCaches = false
             connection.setRequestProperty("Cache-Control", "no-store")
         }
