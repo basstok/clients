@@ -11,9 +11,10 @@ internal fun qualifiedCall(value: JSONObject): BasstokCall {
     val people = List(participants.length()) { index ->
         val item = participants.getJSONObject(index)
         val member = memberIdentity(item.getJSONObject("member"))
-        val endpoint = item.optionalStrictString("endpoint_id")
+        val endpoint = if (item.has("endpoint_id")) item.strictString("endpoint_id") else null
         val joined = item.requiredBoolean("joined")
-        require(joined == (endpoint != null) && (endpoint == null || communicationDigest.matches(endpoint)))
+        require(!joined || endpoint != null)
+        require(endpoint == null || communicationDigest.matches(endpoint))
         CallParticipant(member.memberId, item.strictString("display_name"), joined,
             item.requiredInt("outbound_kbps", minimum = 0, maximum = 100_000), member.accountId, endpoint)
     }

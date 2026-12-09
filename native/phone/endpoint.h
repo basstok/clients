@@ -50,6 +50,7 @@ struct phone_endpoint_config {
     enum phone_endpoint_audio audio;
     enum phone_endpoint_direction direction;
     uint32_t setup_timeout_ms;
+    /* An optional local duration limit. Zero uses the existing SIP lifetime. */
     uint32_t live_timeout_ms;
     bool initial_muted;
 };

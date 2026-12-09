@@ -3266,8 +3266,46 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         return communication(owner) { startNativeCall(owner, participants, media, outboundKbps) }
     }
 
-    suspend fun call(current: BasstokCall): BasstokCall =
-        communication(requireNotNull(communicationOwner())) { nativeCall(current) }
+    internal suspend fun call(current: BasstokCall, isCurrent: () -> Boolean): BasstokCall =
+        callRequest(requireNotNull(communicationOwner()), isCurrent) { requireCurrent ->
+            nativeCall(current, requireCurrent)
+        }
+
+    private suspend fun callRequest(
+        owner: MemberIdentity,
+        isCurrent: () -> Boolean,
+        request: suspend BasstokApi.(() -> Unit) -> BasstokCall,
+    ): BasstokCall {
+        val fence = presentationAuthorityFence()
+        return communication(owner) {
+            val client = this
+            request.invoke(client) {
+                if (api !== client || fence != presentationAuthorityFence() || owner != communicationOwner() ||
+                    !isCurrent()) throw CancellationException()
+            }
+        }
+    }
+
+    internal suspend fun callIce(current: BasstokCall, endpoint: String): CallIceConfiguration {
+        val owner = requireNotNull(communicationOwner())
+        check(requireJoinedCallEndpoint(current, owner) == endpoint)
+        return communication(owner) { nativeCallIce(current, endpoint) }
+    }
+
+    internal suspend fun observeCallMedia(current: BasstokCall, endpoint: String, peer: String) {
+        val owner = requireNotNull(communicationOwner())
+        check(requireJoinedCallEndpoint(current, owner) == endpoint)
+        communication(owner) { observeNativeCallMedia(current, endpoint, peer) }
+    }
+
+    private fun requireJoinedCallEndpoint(current: BasstokCall, owner: MemberIdentity): String {
+        check(current.endpointState == CallEndpointState.this_session)
+        val participant = current.participants.single {
+            it.accountId == owner.accountId && it.memberId == owner.memberId
+        }
+        check(participant.joined)
+        return checkNotNull(participant.endpointId)
+    }
 
     suspend fun joinCall(current: BasstokCall, outboundKbps: Int): BasstokCall {
         val owner = requireNotNull(communicationOwner())
@@ -3283,7 +3321,7 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         communication(owner) { leaveNativeCall(current, endpoint) }
     }
 
-    suspend fun signalCall(
+    internal suspend fun signalCall(
         current: BasstokCall,
         kind: CallSignalKind,
         peer: CallParticipant,
@@ -3291,23 +3329,19 @@ class BasstokViewModel @JvmOverloads constructor(application: Application,
         candidate: String? = null,
         sdpMid: String? = null,
         sdpMLineIndex: Int? = null,
+        isCurrent: () -> Boolean,
     ): BasstokCall {
         val owner = requireNotNull(communicationOwner())
-        check(current.endpointState == CallEndpointState.this_session)
-        val endpoint = requireNotNull(current.participants.single {
-            it.accountId == owner.accountId && it.memberId == owner.memberId
-        }.endpointId)
-        return communication(owner) {
-            signalNativeCall(current, endpoint, peer, kind, sessionDescription, candidate, sdpMid, sdpMLineIndex)
+        val endpoint = requireJoinedCallEndpoint(current, owner)
+        return callRequest(owner, isCurrent) { requireCurrent ->
+            signalNativeCall(current, endpoint, peer, kind, sessionDescription, candidate, sdpMid, sdpMLineIndex,
+                requireCurrent)
         }
     }
 
     suspend fun setCallRecordingConsent(current: BasstokCall, accepted: Boolean): BasstokCall {
         val owner = requireNotNull(communicationOwner())
-        check(current.endpointState == CallEndpointState.this_session)
-        val endpoint = requireNotNull(current.participants.single {
-            it.accountId == owner.accountId && it.memberId == owner.memberId
-        }.endpointId)
+        val endpoint = requireJoinedCallEndpoint(current, owner)
         return communication(owner) { nativeCallRecordingConsent(current, endpoint, accepted) }
     }
 

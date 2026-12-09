@@ -69,7 +69,6 @@ JNIEXPORT jlong JNICALL Java_com_basstok_app_JniPhoneEndpoint_create(
             .audio = PHONE_ENDPOINT_PLATFORM_AUDIO,
             .direction = outgoing ? PHONE_ENDPOINT_OUTGOING : PHONE_ENDPOINT_INCOMING,
             .setup_timeout_ms = (uint32_t)setup_timeout_ms,
-            .live_timeout_ms = 3600000,
         };
         error = phone_endpoint_create(&owner->endpoint, &config, event_handler, owner);
     }

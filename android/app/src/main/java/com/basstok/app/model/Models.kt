@@ -526,6 +526,7 @@ data class CallParticipant(
     val joined: Boolean,
     val outboundKbps: Int,
     val accountId: String,
+    // The last generation is retained for rejoin and exact departure.
     val endpointId: String?,
 )
 

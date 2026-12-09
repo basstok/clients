@@ -9,6 +9,7 @@ package com.basstok.app
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.basstok.app.api.ApiFailure
 import com.basstok.app.model.BasstokCall
 import com.basstok.app.model.CallMedia
 import com.basstok.app.model.CallEndpointState
@@ -58,6 +60,7 @@ import com.basstok.app.model.CallRecordingStatus
 import com.basstok.app.model.CallSignal
 import com.basstok.app.model.CallSignalKind
 import com.basstok.app.model.CallStatus
+import com.basstok.app.model.MemberIdentity
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -66,7 +69,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -106,12 +111,13 @@ internal sealed interface AndroidCallLaunch {
 internal fun CallDialog(
     launch: AndroidCallLaunch,
     memberId: String,
+    accountId: String,
     model: BasstokViewModel,
     close: () -> Unit,
 ) {
     val context = LocalContext.current
-    val controller = remember(launch, memberId) {
-        AndroidCallController(context.applicationContext, model, memberId, close)
+    val controller = remember(launch, memberId, accountId) {
+        AndroidCallController(context.applicationContext, model, memberId, accountId, close)
     }
     var permissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -335,6 +341,7 @@ internal class AndroidCallController(
     private val context: Context,
     private val model: BasstokViewModel,
     internal val memberId: String,
+    private val accountId: String,
     private val closed: () -> Unit,
 ) {
     private data class PendingRecording(
@@ -344,6 +351,7 @@ internal class AndroidCallController(
     )
 
     private val ownerJob = SupervisorJob()
+    private val authority = model.presentationAuthorityFence()
     internal val scope = CoroutineScope(ownerJob + Dispatchers.Main.immediate)
     var call by mutableStateOf<BasstokCall?>(null)
         private set
@@ -377,8 +385,16 @@ internal class AndroidCallController(
         return runtimeOwner.value
     }
     private val constraints = MediaConstraints()
+    private val defaultIceServers = listOf(
+        PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer(),
+    )
     private val peers = mutableMapOf<String, PeerConnection>()
+    private val nextMediaReports = mutableMapOf<String, Long>()
+    private val nextRecovery = mutableMapOf<String, Long>()
+    private val disconnectedAt = mutableMapOf<String, Long>()
     private val pendingCandidates = mutableMapOf<String, MutableList<IceCandidate>>()
+    private val pendingLocalCandidates = mutableMapOf<String, MutableList<IceCandidate>>()
+    private val sentDescriptions = mutableSetOf<String>()
     private val sentOffers = mutableSetOf<String>()
     private val processedSignals = mutableSetOf<String>()
     private val updateMutex = Mutex()
@@ -395,6 +411,11 @@ internal class AndroidCallController(
     private var recordingLimitJob: Job? = null
     private var leaving = false
     private var audioLease: CallAudioOwnership.Lease? = null
+    private var iceEndpoint: String? = null
+    private var iceServers = defaultIceServers
+    private var iceExpiresAt = 0L
+    private var lastIceCheck = -5_000L
+    private var nextIceCheck = 0L
 
     suspend fun showIncoming(value: BasstokCall) {
         call = value
@@ -500,14 +521,43 @@ internal class AndroidCallController(
 
     private suspend fun refresh() {
         val current = call ?: return
-        try { apply(model.call(current)) }
-        catch (_: Throwable) {
-            status = localized("Call ended.")
-            leave()
+        val endpoint = localParticipant(current)?.endpointId
+        val generations = joinedGenerations(current)
+        val isCurrent = {
+            val visible = call
+            !leaving && authority == model.presentationAuthorityFence() &&
+                visible != null && sameCall(visible, current) &&
+                visible.endpointState == current.endpointState && localParticipant(visible)?.endpointId == endpoint &&
+                joinedGenerations(visible) == generations
+        }
+        try {
+            val next = model.call(current, isCurrent)
+            apply(next, isCurrent)
+        }
+        catch (_: CancellationException) { currentCoroutineContext().ensureActive() }
+        catch (failure: Exception) {
+            if (!isCurrent()) return
+            if (failure is ApiFailure && failure.status in setOf(401, 403, 404)) {
+                status = localized("Call ended.")
+                leave()
+            } else {
+                status = localized("Reconnecting…")
+            }
         }
     }
 
-    private suspend fun apply(next: BasstokCall) = updateMutex.withLock {
+    private fun localParticipant(current: BasstokCall) = current.participants.singleOrNull {
+        it.accountId == accountId && it.memberId == memberId
+    }
+
+    private fun joinedGenerations(current: BasstokCall) = current.participants.filter { it.joined }
+        .associate { MemberIdentity(it.accountId, it.memberId) to it.endpointId }
+
+    private fun sameCall(first: BasstokCall, second: BasstokCall) =
+        first.id == second.id && first.ownerAccountId == second.ownerAccountId
+
+    private suspend fun apply(next: BasstokCall, isCurrent: () -> Boolean = { true }) = updateMutex.withLock {
+        if (leaving || !isCurrent()) return@withLock
         val previous = call
         val previousRecording = previous?.recordingStatus
         call = next
@@ -515,8 +565,9 @@ internal class AndroidCallController(
             scope.launch { leave() }
             return@withLock
         }
-        val self = next.participants.firstOrNull { it.memberId == memberId }
-        if (self?.joined != true) {
+        val endpoint = next.participants
+            .firstOrNull { it.accountId == accountId && it.memberId == memberId && it.joined }?.endpointId
+        if (next.endpointState != CallEndpointState.this_session || endpoint == null) {
             status = localized("{0} is calling.", callerName(next))
             return@withLock
         }
@@ -528,18 +579,18 @@ internal class AndroidCallController(
         }.forEach { id ->
             peers.remove(id)?.let { it.close(); it.dispose() }
             pendingCandidates.remove(id)
+            pendingLocalCandidates.remove(id)
+            sentDescriptions.remove(id)
             sentOffers.remove(id)
+            nextMediaReports.remove(id)
+            nextRecovery.remove(id)
+            disconnectedAt.remove(id)
             remoteVideos.remove(id)
         }
+        refreshIce(next, endpoint)
+        if (leaving || call !== next) return@withLock
         for (remote in remotes) {
-            val peer = peer(remote)
-            if (memberId < remote.memberId && sentOffers.add(remote.memberId)) {
-                try { sendOffer(next, remote, peer) }
-                catch (error: Throwable) {
-                    sentOffers.remove(remote.memberId)
-                    throw error
-                }
-            }
+            offerPeer(next, endpoint, remote, peer(remote))
         }
         for (signal in next.signals.sortedBy(CallSignal::sequence)) {
             if (processedSignals.add(signal.id)) try { applySignal(next, signal) }
@@ -549,7 +600,13 @@ internal class AndroidCallController(
             }
         }
         applyBandwidthLimit()
-        status = if (next.status == CallStatus.Live) localized("Connected") else localized("Calling…")
+        observeMedia(next, endpoint, remotes)
+        status = when {
+            next.status != CallStatus.Live -> localized("Calling…")
+            peers.values.any { it.connectionState() == PeerConnection.PeerConnectionState.CONNECTED } ->
+                localized("Connected")
+            else -> localized("Reconnecting…")
+        }
         if (next.recordingStatus == CallRecordingStatus.Recording &&
             previousRecording != CallRecordingStatus.Recording
         ) startRecording(next)
@@ -558,20 +615,65 @@ internal class AndroidCallController(
         ) finishRecording(next)
     }
 
+    private fun observeMedia(current: BasstokCall, endpoint: String, remotes: List<CallParticipant>) {
+        val now = SystemClock.elapsedRealtime()
+        for (remote in remotes) {
+            val id = remote.memberId
+            val connection = peers[id] ?: continue
+            val generation = remote.endpointId ?: continue
+            if (connection.connectionState() != PeerConnection.PeerConnectionState.CONNECTED ||
+                now < (nextMediaReports[id] ?: 0)) continue
+            nextMediaReports[id] = now + 60_000
+            scope.launch {
+                try { model.observeCallMedia(current, endpoint, generation) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) {
+                    if (peers[id] === connection) nextMediaReports[id] = now + 15_000
+                }
+            }
+        }
+    }
+
+    private suspend fun refreshIce(current: BasstokCall, endpoint: String, recovering: Boolean = false) {
+        val now = SystemClock.elapsedRealtime()
+        if (iceEndpoint != endpoint) {
+            iceEndpoint = endpoint
+            iceServers = defaultIceServers
+            iceExpiresAt = 0
+            lastIceCheck = -5_000L
+            nextIceCheck = 0
+        }
+        if (!recovering && now < nextIceCheck) return
+        if (recovering && now - lastIceCheck < 5_000L) return
+        lastIceCheck = now
+        nextIceCheck = now + 30_000L
+        val result = try { model.callIce(current, endpoint) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { return } // Keep a working peer and retry the optional relay.
+        if (leaving || call !== current || iceEndpoint != endpoint) return
+        val lifetime = result.expiresInSeconds?.times(1_000L)
+        val relay = result.iceServers.map {
+            PeerConnection.IceServer.builder(it.urls).setUsername(it.username)
+                .setPassword(it.credential).createIceServer()
+        }
+        iceServers = defaultIceServers + relay
+        iceExpiresAt = lifetime?.let { now + it } ?: Long.MAX_VALUE
+        nextIceCheck = now + (lifetime?.let { maxOf(30_000L, it - 120_000L) } ?: 300_000L)
+        for (peer in peers.values) peer.setConfiguration(peerConfiguration())
+    }
+
+    private fun peerConfiguration() = PeerConnection.RTCConfiguration(
+        if (iceExpiresAt > SystemClock.elapsedRealtime()) iceServers else defaultIceServers,
+    ).apply {
+        sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+        continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+    }
+
     private fun peer(participant: CallParticipant): PeerConnection {
         peers[participant.memberId]?.let { return it }
-        val configuration = PeerConnection.RTCConfiguration(
-            listOf(
-                PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478")
-                    .createIceServer(),
-            ),
-        ).apply {
-            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
-        }
         val observer = CallPeerObserver(participant)
         val created = checkNotNull(
-            runtime.factory.createPeerConnection(configuration, constraints, observer),
+            runtime.factory.createPeerConnection(peerConfiguration(), constraints, observer),
         )
         audioTrack?.let { created.addTrack(it, listOf("basstok")) }
         videoTrack?.let { created.addTrack(it, listOf("basstok")) }
@@ -579,13 +681,97 @@ internal class AndroidCallController(
         return created
     }
 
-    private suspend fun sendOffer(current: BasstokCall, member: CallParticipant, peer: PeerConnection) {
-        val description = createDescription(peer, offer = true)
+    private suspend fun offerPeer(
+        current: BasstokCall,
+        endpoint: String,
+        remote: CallParticipant,
+        peer: PeerConnection,
+    ) {
+        val id = remote.memberId
+        if (accountId > remote.accountId || (accountId == remote.accountId && memberId >= id)) return
+        val now = SystemClock.elapsedRealtime()
+        if (peer.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED) {
+            disconnectedAt.putIfAbsent(id, now)
+        } else {
+            disconnectedAt.remove(id)
+        }
+        fun needsRecovery() = peer.iceConnectionState() == PeerConnection.IceConnectionState.FAILED ||
+            (peer.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED &&
+                disconnectedAt[id]?.let { SystemClock.elapsedRealtime() - it >= 8_000L } == true)
+        if (now < (nextRecovery[id] ?: 0L)) return
+        val restarting = id in sentOffers
+        if (restarting) {
+            if (!needsRecovery() || peer.signalingState() != PeerConnection.SignalingState.STABLE) return
+            nextRecovery[id] = now + 30_000L
+            refreshIce(current, endpoint, recovering = true)
+            if (leaving || peers[id] !== peer || !needsRecovery()) return
+        }
+        nextRecovery[id] = now + 30_000L
+        sentOffers.add(id)
+        sentDescriptions.remove(id)
+        pendingLocalCandidates.remove(id)
+        try {
+            if (restarting) peer.restartIce()
+            val description = createDescription(peer, offer = true)
+            sendDescription(current, remote, peer, description, CallSignalKind.Offer)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if (leaving || peers[id] !== peer) return
+            sentOffers.remove(id)
+            status = localized("Reconnecting…")
+            if (peer.signalingState() == PeerConnection.SignalingState.HAVE_LOCAL_OFFER) {
+                setDescription(peer, SessionDescription(SessionDescription.Type.ROLLBACK, ""), local = true)
+            }
+        }
+    }
+
+    private suspend fun sendDescription(
+        current: BasstokCall,
+        remote: CallParticipant,
+        peer: PeerConnection,
+        description: SessionDescription,
+        kind: CallSignalKind,
+    ) {
+        val id = remote.memberId
+        val isCurrent = { signalIsCurrent(current, remote, peer) }
+        if (!isCurrent()) return
         setDescription(peer, description, local = true)
-        model.signalCall(
-            current, CallSignalKind.Offer, member,
-            sessionDescription = description.description,
-        )
+        if (!isCurrent()) return
+        model.signalCall(current, kind, remote, sessionDescription = description.description, isCurrent = isCurrent)
+        if (!isCurrent()) return
+        sentDescriptions.add(id)
+        for (candidate in pendingLocalCandidates.remove(id).orEmpty()) {
+            sendCandidate(remote, candidate)
+        }
+    }
+
+    private suspend fun sendCandidate(remote: CallParticipant, candidate: IceCandidate) {
+        val current = call ?: return
+        val peer = peers[remote.memberId] ?: return
+        val isCurrent = { signalIsCurrent(current, remote, peer) }
+        if (!isCurrent()) return
+        try {
+            model.signalCall(current, CallSignalKind.IceCandidate, remote,
+                candidate = candidate.sdp, sdpMid = candidate.sdpMid,
+                sdpMLineIndex = candidate.sdpMLineIndex, isCurrent = isCurrent)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if (isCurrent()) status = localized("Reconnecting…")
+        }
+    }
+
+    private fun signalIsCurrent(current: BasstokCall, remote: CallParticipant, peer: PeerConnection): Boolean {
+        val visible = call ?: return false
+        val endpoint = localParticipant(current)?.takeIf { it.joined }?.endpointId ?: return false
+        return !leaving && authority == model.presentationAuthorityFence() &&
+            sameCall(visible, current) && visible.endpointState == CallEndpointState.this_session &&
+            localParticipant(visible)?.takeIf { it.joined }?.endpointId == endpoint &&
+            peers[remote.memberId] === peer && visible.participants.any {
+                it.joined && it.accountId == remote.accountId && it.memberId == remote.memberId &&
+                    it.endpointId == remote.endpointId
+            }
     }
 
     private suspend fun applySignal(current: BasstokCall, signal: CallSignal) {
@@ -597,6 +783,12 @@ internal class AndroidCallController(
         val peer = peer(participant)
         when (signal.kind) {
             CallSignalKind.Offer -> {
+                if (participant.memberId in sentDescriptions) {
+                    refreshIce(current, signal.toEndpointId, recovering = true)
+                    if (leaving || peers[participant.memberId] !== peer) return
+                }
+                sentDescriptions.remove(participant.memberId)
+                pendingLocalCandidates.remove(participant.memberId)
                 setDescription(
                     peer,
                     SessionDescription(
@@ -607,13 +799,10 @@ internal class AndroidCallController(
                 )
                 addPendingCandidates(participant.memberId, peer)
                 val answer = createDescription(peer, offer = false)
-                setDescription(peer, answer, local = true)
-                model.signalCall(
-                    current, CallSignalKind.Answer, participant,
-                    sessionDescription = answer.description,
-                )
+                sendDescription(current, participant, peer, answer, CallSignalKind.Answer)
             }
             CallSignalKind.Answer -> {
+                if (peer.signalingState() != PeerConnection.SignalingState.HAVE_LOCAL_OFFER) return
                 setDescription(
                     peer,
                     SessionDescription(
@@ -630,15 +819,16 @@ internal class AndroidCallController(
                     requireNotNull(signal.sdpMLineIndex),
                     requireNotNull(signal.candidate),
                 )
-                if (peer.remoteDescription == null)
-                    pendingCandidates.getOrPut(participant.memberId, ::mutableListOf).add(candidate)
-                else check(peer.addIceCandidate(candidate))
+                if (peer.remoteDescription == null) {
+                    val queued = pendingCandidates.getOrPut(participant.memberId, ::mutableListOf)
+                    if (queued.size < 128) queued.add(candidate)
+                } else peer.addIceCandidate(candidate)
             }
         }
     }
 
     private fun addPendingCandidates(member: String, peer: PeerConnection) {
-        pendingCandidates.remove(member).orEmpty().forEach { check(peer.addIceCandidate(it)) }
+        pendingCandidates.remove(member).orEmpty().forEach { peer.addIceCandidate(it) }
     }
 
     private suspend fun prepareLocalMedia(media: CallMedia) {
@@ -822,7 +1012,18 @@ internal class AndroidCallController(
     private fun dispose() {
         peers.values.forEach { it.close(); it.dispose() }
         peers.clear()
+        pendingCandidates.clear()
+        pendingLocalCandidates.clear()
+        sentDescriptions.clear()
+        sentOffers.clear()
+        nextMediaReports.clear()
+        nextRecovery.clear()
+        disconnectedAt.clear()
         remoteVideos.clear()
+        iceEndpoint = null
+        iceServers = defaultIceServers
+        iceExpiresAt = 0
+        nextIceCheck = 0
         stopLocalMedia()
         if (runtimeOwner.isInitialized()) runtime.dispose()
         runtimeOwner = createRuntimeOwner()
@@ -867,14 +1068,15 @@ internal class AndroidCallController(
         override fun onIceCandidate(candidate: IceCandidate) {
             scope.launch {
                 val current = call ?: return@launch
-                if (current.participants.none { it.memberId == remote.memberId && it.endpointId == remote.endpointId }) return@launch
-                runCatching {
-                    model.signalCall(
-                        current, CallSignalKind.IceCandidate, remote,
-                        candidate = candidate.sdp, sdpMid = candidate.sdpMid,
-                        sdpMLineIndex = candidate.sdpMLineIndex,
-                    )
-                }.onFailure { status = localized("Reconnecting…") }
+                if (leaving || current.participants.none {
+                        it.joined && it.accountId == remote.accountId && it.memberId == remoteMemberId &&
+                            it.endpointId == remote.endpointId
+                    }) return@launch
+                if (remoteMemberId in sentDescriptions) sendCandidate(remote, candidate)
+                else {
+                    val queued = pendingLocalCandidates.getOrPut(remoteMemberId, ::mutableListOf)
+                    if (queued.size < 128) queued.add(candidate)
+                }
             }
         }
         override fun onAddTrack(receiver: RtpReceiver, mediaStreams: Array<out MediaStream>) {
@@ -882,8 +1084,17 @@ internal class AndroidCallController(
             scope.launch(Dispatchers.Main.immediate) { remoteVideos[remoteMemberId] = track }
         }
         override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
-            if (newState == PeerConnection.PeerConnectionState.FAILED)
-                scope.launch(Dispatchers.Main.immediate) { status = localized("A participant could not connect.") }
+            scope.launch {
+                if (call?.participants?.none {
+                        it.joined && it.memberId == remoteMemberId && it.endpointId == remote.endpointId
+                    } != false) return@launch
+                val current = peers[remoteMemberId]?.connectionState() ?: return@launch
+                if (current == PeerConnection.PeerConnectionState.FAILED) status = localized("Reconnecting…")
+                if (current == PeerConnection.PeerConnectionState.CONNECTED) {
+                    nextRecovery.remove(remoteMemberId)
+                    nextMediaReports.remove(remoteMemberId)
+                }
+            }
         }
         override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
         override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) = Unit

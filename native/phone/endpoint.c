@@ -51,6 +51,9 @@ struct phone_endpoint {
     unsigned messages;
     uint32_t setup_ms;
     uint32_t live_ms;
+#ifdef PHONE_ENDPOINT_TEST_AUDIO
+    atomic_uint_fast64_t test_deadline_advance_ms;
+#endif
     unsigned sequence;
     bool authorized;
     bool invited;
@@ -71,6 +74,18 @@ struct phone_endpoint {
 
 static atomic_bool owned;
 static _Thread_local struct phone_endpoint *current_endpoint;
+
+#ifdef PHONE_ENDPOINT_TEST_AUDIO
+void phone_endpoint_test_advance_deadline_clock(struct phone_endpoint *endpoint, uint64_t milliseconds)
+{
+    atomic_store(&endpoint->test_deadline_advance_ms, milliseconds);
+}
+
+bool phone_endpoint_test_deadline_clock_observed(const struct phone_endpoint *endpoint)
+{
+    return atomic_load(&endpoint->test_deadline_advance_ms) == 0;
+}
+#endif
 
 static void emit(struct phone_endpoint *endpoint)
 {
@@ -475,7 +490,9 @@ static void native_event(enum bevent_ev event, struct bevent *data, void *argume
         endpoint->keypad_ready = endpoint->event.keypad_available;
         endpoint->live_ready = true;
         pthread_mutex_unlock(&endpoint->mutex);
-        endpoint->phase_deadline = tmr_jiffies() + endpoint->live_ms;
+        /* 
+         * The native dialog follows SIP unless this binding supplies a limit. */
+        endpoint->phase_deadline = endpoint->live_ms ? tmr_jiffies() + endpoint->live_ms : 0;
         emit(endpoint);
     }
     if (event == BEVENT_CALL_CLOSED) {
@@ -600,10 +617,19 @@ static void tick(void *argument)
     phone_endpoint_test_audio_update(endpoint->call);
 #endif
     uint64_t now = tmr_jiffies();
+    uint64_t phase_now = now;
+#ifdef PHONE_ENDPOINT_TEST_AUDIO
+    const uint64_t test_advance = atomic_load(&endpoint->test_deadline_advance_ms);
+    phase_now += test_advance;
+#endif
     if (active(endpoint) && endpoint->hold_deadline && now >= endpoint->hold_deadline)
         terminal(endpoint, PHONE_ENDPOINT_TIMEOUT, ETIMEDOUT);
-    if (active(endpoint) && now >= endpoint->phase_deadline)
+    if (active(endpoint) && endpoint->phase_deadline && phase_now >= endpoint->phase_deadline)
         terminal(endpoint, PHONE_ENDPOINT_TIMEOUT, ETIMEDOUT);
+#ifdef PHONE_ENDPOINT_TEST_AUDIO
+    if (test_advance)
+        atomic_store(&endpoint->test_deadline_advance_ms, 0);
+#endif
     send_digits(endpoint, now);
     answer(endpoint);
     if (endpoint->event.state == PHONE_ENDPOINT_ENDED) {
@@ -837,7 +863,7 @@ static int copy_config(struct phone_endpoint *endpoint,
     endpoint->requested_mute = config->initial_muted;
     endpoint->setup_ms = config->setup_timeout_ms ? config->setup_timeout_ms :
         config->direction == PHONE_ENDPOINT_OUTGOING ? 45000 : 15000;
-    endpoint->live_ms = config->live_timeout_ms ? config->live_timeout_ms : 14400000;
+    endpoint->live_ms = config->live_timeout_ms;
     return 0;
 }
 
@@ -860,6 +886,9 @@ int phone_endpoint_create(struct phone_endpoint **output,
         endpoint->argument = argument;
         endpoint->accepting = true;
         atomic_init(&endpoint->cancelled, false);
+#ifdef PHONE_ENDPOINT_TEST_AUDIO
+        atomic_init(&endpoint->test_deadline_advance_ms, 0);
+#endif
         *output = endpoint;
         error = pthread_create(&endpoint->thread, NULL, worker, endpoint);
     }
