@@ -3242,9 +3242,14 @@ actor BasstokAPI {
         )
     }
 
-    func mailbox(owner: MemberIdentity) async throws -> Mailbox {
+    func mailbox(owner: MemberIdentity, create: Bool = false) async throws -> Mailbox {
         try requireCurrentAuthorizationContext()
-        let value: Mailbox = try await get("api/v1/mailbox")
+        let value: Mailbox
+        if create {
+            value = try await jsonRequest("api/v1/mailbox", method: "POST", body: [String: String]())
+        } else {
+            value = try await get("api/v1/mailbox")
+        }
         guard value.isValid, value.owner == owner, owner.accountID == accountID else {
             throw BasstokTransportError.invalidResponse
         }

@@ -27545,6 +27545,28 @@
         }
       }
     },
+    "Create mailbox": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create mailbox"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Postfach erstellen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear buzón"
+          }
+        }
+      }
+    },
     "Create email address": {
       "localizations": {
         "en": {
@@ -113969,6 +113991,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "El envío de correo no está disponible."
+          }
+        }
+      }
+    },
+    "Set up Email": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up Email"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail einrichten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar correo"
           }
         }
       }

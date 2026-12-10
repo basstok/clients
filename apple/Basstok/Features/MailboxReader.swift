@@ -12,6 +12,7 @@ final class MailboxPresentation {
 
     private(set) var emailRevision: UInt64 = 0
     private(set) var mailboxAccessRevision: UInt64 = 0
+    private var missingMailboxScope: PersonalPresentation.Scope?
     private var mailboxSnapshot: (scope: PersonalPresentation.Scope, mailbox: Mailbox, page: MailboxSummaryPage)?
     // The Mail workspace reuses its bounded, owner-fenced read before rendering.
     let inbox = MailboxEmailRead()
@@ -76,6 +77,7 @@ final class MailboxPresentation {
     }
 
     func clear() {
+        missingMailboxScope = nil
         mailboxSnapshot = nil
         inbox.clear()
         mailboxAccountSnapshot = nil
@@ -477,9 +479,17 @@ final class MailboxPresentation {
         return mailboxInbox(scope: state.personalPresentationScope)
     }
 
+
+    var needsMailboxSetup: Bool {
+        guard let state, state.isAuthenticated, !state.phoneVerificationRequired,
+              !state.accountPresentationUnavailable, state.currentMemberIdentity != nil else { return false }
+        return missingMailboxScope == state.personalPresentationScope
+    }
+
     func loadMailbox() async throws -> Mailbox {
         guard let state, let owner = state.currentMemberIdentity else { throw CancellationError() }
         let fence = state.presentationPublicationFence()
+        let scope = state.personalPresentationScope
         let revision = mailboxAccessRevision
         if let setup = admittedPersonalEmailTask, state.canPublishPresentation(setup.fence) {
             // Route setup can fail after the Mailbox was created. Read its real
@@ -487,10 +497,31 @@ final class MailboxPresentation {
             _ = await setup.task.result
         }
         try Task.checkCancellation()
-        guard state.canPublishPresentation(fence), revision == mailboxAccessRevision else { throw CancellationError() }
-        let value = try await withMailboxOperation(owner: owner) { try await $0.mailbox(owner: owner) }
-        storeMailboxAccounts(mailbox: value, scope: state.personalPresentationScope)
+        guard state.canPublishPresentation(fence), scope == state.personalPresentationScope,
+              revision == mailboxAccessRevision else { throw CancellationError() }
+        let value = try await withMailboxOperation(owner: owner, resource: .metadata) { try await $0.mailbox(owner: owner) }
+        storeLoadedMailbox(value, scope: scope)
         return value
+    }
+
+    func createMailbox() async throws {
+        guard let state, let owner = state.currentMemberIdentity, needsMailboxSetup else { throw CancellationError() }
+        let scope = state.personalPresentationScope
+        let value = try await withMailboxOperation(owner: owner, fencesReads: false) { api in
+            guard self.needsMailboxSetup else { throw CancellationError() }
+            return try await api.mailbox(owner: owner, create: true)
+        }
+        storeLoadedMailbox(value, scope: scope)
+    }
+
+    private func storeLoadedMailbox(_ value: Mailbox, scope: PersonalPresentation.Scope) {
+        guard scope == state?.personalPresentationScope else { return }
+        if missingMailboxScope == scope {
+            missingMailboxScope = nil
+            // Fence metadata reads that could still return the earlier 404.
+            discardMailbox()
+        }
+        storeMailboxAccounts(mailbox: value, scope: scope)
     }
 
     func mailboxEmails(_ mailbox: Mailbox, query: MailboxEmailQuery = .init(),
@@ -550,7 +581,7 @@ final class MailboxPresentation {
         return value
     }
 
-    private enum OperationResource { case mailbox, email }
+    private enum OperationResource { case mailbox, metadata, email }
 
     private func withMailboxOperation<Value: Sendable>(owner: MemberIdentity,
         resource: OperationResource = .mailbox, fencesReads: Bool = true,
@@ -576,7 +607,17 @@ final class MailboxPresentation {
             guard scope == state.personalPresentationScope, access == mailboxAccessRevision,
                   owner == state.currentMemberIdentity else { throw CancellationError() }
             if let failure = error as? BasstokAPIError, failure.isDefinitivePresentationClosure,
-               !(resource == .email && failure.status == 404) { closeMailbox() }
+               !(resource == .email && failure.status == 404) {
+                if resource == .metadata, failure.status == 404, failure.code == "not_found" {
+                    guard revision == emailRevision else { throw CancellationError() }
+                    if missingMailboxScope != scope {
+                        closeMailbox()
+                        missingMailboxScope = scope
+                    }
+                } else {
+                    closeMailbox()
+                }
+            }
             throw error
         }
     }
