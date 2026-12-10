@@ -13,7 +13,7 @@
     "README.md": {
       "bytes": 5418,
       "executable": false,
-      "sha256": "eacc765fb40a992ea9c107101609bfdc4979b69ea87af0d62369595dad4f1036"
+      "sha256": "fcaa0e9b2d6cdbdedd7d5203a3aeafbcaa69a1d2fa61b24c24ae2afb0f3e1088"
     },
     "android/app/build.gradle.kts": {
       "bytes": 8524,
@@ -1421,9 +1421,9 @@
       "sha256": "75fdf8276698c3c2dd38d2ed3e0d5557d2d7e04d0485f047663074596846f40a"
     },
     "apple/Basstok/Core/APIClient.swift": {
-      "bytes": 294566,
+      "bytes": 294755,
       "executable": false,
-      "sha256": "7b5745571a36d23c80a9dcba70f09a609c09984d5546a2b49c8d904ae62ee4bf"
+      "sha256": "14304d1e201ad478d511ce88781bd6df1a165ecc2d9ec09485a2c07877ddaae9"
     },
     "apple/Basstok/Core/AccountUsageModel.swift": {
       "bytes": 12835,
@@ -1806,14 +1806,14 @@
       "sha256": "656a45c55fb023971f811ebb39bdbb82536eac10e1d4817b14b2e8c7442a703c"
     },
     "apple/Basstok/Features/MailboxInbox.swift": {
-      "bytes": 122649,
+      "bytes": 124219,
       "executable": false,
-      "sha256": "48379bc32c3807b7dfdfe2f0d814c5f70646a9b42ece2b49de7205089579e1a7"
+      "sha256": "ae6c60e1b050214baec1aa88a1d4f2426d0b94638be646c1845c1d12b69b872c"
     },
     "apple/Basstok/Features/MailboxReader.swift": {
-      "bytes": 89356,
+      "bytes": 91225,
       "executable": false,
-      "sha256": "f6e3e5d4e7b580a84deea6d3cf0a0cb612b1ab5b74156cb975e4cb483c0aebfb"
+      "sha256": "0d23ce679c9a3deee6f8058a391d8ebc2dc6c7d1b5c13d2409639152c84508ae"
     },
     "apple/Basstok/Features/MediaEditing.swift": {
       "bytes": 33467,
@@ -2506,9 +2506,9 @@
       "sha256": "d6ef39d1c7d0e92ba153785f5502678a420b3714c26d62da74a1a7b7330f81de"
     },
     "apple/Basstok/Resources/Localizable.xcstrings": {
-      "bytes": 3803849,
+      "bytes": 3804807,
       "executable": false,
-      "sha256": "e60c6d3e7c61f76ad3da7448d638d146666985aa22b4410f278bb8bbea514009"
+      "sha256": "ccd6633953d2f90119c280c363ca21b7219b5b6e067352b694b13cbf5b548263"
     },
     "apple/Basstok/Resources/MediaEditor-LICENSE.txt": {
       "bytes": 1160,
@@ -2847,6 +2847,6 @@
     }
   },
   "schema": 1,
-  "source_sha256": "3811be0d45aeeeba1e76553c477ba5a7dd034c5b967a679aa1c8f8a9d7eb1892",
+  "source_sha256": "32c049ce73d1de06e03a1bfaa36a700d4311f387c82cfb290e3060c0a96f9584",
   "status": "licensed"
 }

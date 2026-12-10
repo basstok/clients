@@ -257,6 +257,8 @@ private struct MailboxInboxWorkspace: View {
     @State private var scheduled = false
     @State private var mailboxList: MailboxListPresentation
     @State private var changing = false
+    @State private var mailboxSetupScope: PersonalPresentation.Scope?
+    @State private var mailboxSetupFailed = false
     @State private var moved: [MailboxFolderMove] = []
     @State private var moveScope: PersonalPresentation.Scope?
     @State private var failed = false
@@ -433,7 +435,10 @@ private struct MailboxInboxWorkspace: View {
                 withAnimation { path = inbox && !replay ? [.folder(.inbox)] : [] }
             }
         }
-        .onChange(of: state.personalPresentationScope) { tabReturnRevision = nil; model.clear(); resetNavigation(); composing = nil; restored = nil; resumedDraft = nil; scheduled = false; mailboxList = .init(); moved = []; moveScope = nil }
+        .onChange(of: state.personalPresentationScope) {
+            tabReturnRevision = nil; model.clear(); resetNavigation(); composing = nil; restored = nil; resumedDraft = nil
+            scheduled = false; mailboxList = .init(); moved = []; moveScope = nil; mailboxSetupFailed = false
+        }
         .onChange(of: state.personalPresentation.mailbox.mailboxAccessRevision) { model.clear(failed: true); mailboxList = .init(); moved = []; moveScope = nil; finishEditing() }
         .onChange(of: state.accountPresentationUnavailable) { _, unavailable in if unavailable { model.clear(failed: true); mailboxList = .init() } }
         .onChange(of: model.canPresent(in: state)) { _, available in if !available { mailboxList = .init() } }
@@ -662,8 +667,18 @@ private struct MailboxInboxWorkspace: View {
         .environment(\.editMode, $editMode)
         .listStyle(.plain)
         .overlay {
-            if items.isEmpty, model.busy, !model.loaded { ProgressView() }
-            else if items.isEmpty, model.failed, !model.loaded {
+            if items.isEmpty, mailboxSetupScope == state.personalPresentationScope || (model.busy && !model.loaded) {
+                ProgressView()
+            } else if items.isEmpty, state.personalPresentation.mailbox.needsMailboxSetup {
+                ContentUnavailableView {
+                    SwiftUI.Label(localized("Set up Email"), systemImage: "envelope")
+                } description: {
+                    if mailboxSetupFailed { Text(localized("This action could not be completed. Try again.")) }
+                } actions: {
+                    Button(localized("Create mailbox")) { Task { await createMailbox() } }
+                        .accessibilityIdentifier("inbox-create-mailbox")
+                }
+            } else if items.isEmpty, model.failed, !model.loaded {
                 ContentUnavailableView {
                     SwiftUI.Label(localized("Email unavailable"), systemImage: "envelope.badge")
                 } actions: { Button(localized("Try again")) { Task { await reload() } } }
@@ -821,6 +836,22 @@ private struct MailboxInboxWorkspace: View {
         path = model.prefersInbox(in: state) ? [.folder(.inbox)] : []
         finishEditing()
     }
+    private func createMailbox() async {
+        let scope = state.personalPresentationScope
+        guard mailboxSetupScope != scope else { return }
+        mailboxSetupScope = scope
+        mailboxSetupFailed = false
+        defer { if mailboxSetupScope == scope { mailboxSetupScope = nil } }
+        do {
+            try await state.personalPresentation.mailbox.createMailbox()
+        } catch {
+            if scope == state.personalPresentationScope, !(error is CancellationError) { mailboxSetupFailed = true }
+        }
+        // Read the real mailbox after an unconfirmed response before offering another write.
+        guard scope == state.personalPresentationScope, !Task.isCancelled else { return }
+        await reload()
+    }
+
     private func reload(explicitlyRequested: Bool = true) async {
         let scope = state.personalPresentationScope
         guard await model.load(state, query: query, explicitlyRequested: explicitlyRequested),
