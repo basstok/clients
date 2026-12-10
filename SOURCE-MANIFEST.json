@@ -1641,9 +1641,9 @@
       "sha256": "136ffd4e428eee69545db41f2a10580065eb686a444a0c4aaad00751c1eef00c"
     },
     "apple/Basstok/Features/CallView.swift": {
-      "bytes": 198365,
+      "bytes": 197452,
       "executable": false,
-      "sha256": "584fab995e3940e83af42ac3a25a5ca8086406eeee0d9dbb28a35a18146ab5b9"
+      "sha256": "cf08a1ca0b89c075f21be811fa2cd69d941799c166f10b68cd6b9d84fde561cc"
     },
     "apple/Basstok/Features/ChannelStatisticsView.swift": {
       "bytes": 18019,
@@ -1851,9 +1851,9 @@
       "sha256": "25f910c091bff43e93b7f1d481b35824f534dae6f27ed3651cf430e58885a7a4"
     },
     "apple/Basstok/Features/Recents.swift": {
-      "bytes": 98218,
+      "bytes": 99087,
       "executable": false,
-      "sha256": "1c059110dd16740b43522e0bf9a26df052449551b3db94dc2cc092aed4067434"
+      "sha256": "70b56570a5dcf5f8012ddd9786ba9c69fd74093ddaeee05be86f5c3109ad3605"
     },
     "apple/Basstok/Features/RecipientField.swift": {
       "bytes": 41112,
@@ -2807,6 +2807,6 @@
     }
   },
   "schema": 1,
-  "source_sha256": "ecb58232b49a3a6ba8ba985ce56365de26fa17ad64c2ec95be4931957ff8c0ed",
+  "source_sha256": "fa419fe0957e9de33b6ecd988ea5ee8ff9e2336574b1309666072d30195f7790",
   "status": "licensed"
 }

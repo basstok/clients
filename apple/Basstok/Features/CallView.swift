@@ -1403,7 +1403,14 @@ private struct PhoneLegacyToolbarRestoration: UIViewControllerRepresentable {
 
 
 struct PhoneToolsView: View {
-    private enum Destination: Hashable { case keypad, callInfo(KeypadCallInfo) }
+    enum Destination: Hashable {
+        case keypad, callInfo(KeypadCallInfo), activity(PhoneActivity.Identity)
+
+        var activity: PhoneActivity.Identity? {
+            if case .activity(let identity) = self { return identity }
+            return nil
+        }
+    }
     private enum Service { case text, fax }
     private struct ComposeDestination: Identifiable {
         let id = UUID()
@@ -1413,7 +1420,7 @@ struct PhoneToolsView: View {
     @Environment(AppState.self) private var state
     @Environment(\.horizontalSizeClass) private var width
     @Binding var number: String
-    @State private var recentsPath = NavigationPath()
+    @State private var recentsPath: [Destination] = []
     @State private var entryDefault = PhoneEntryDefault()
     @State private var entryNavigationRevision: Int?
     @State private var tabReturnRevision: Int?
@@ -1429,52 +1436,21 @@ struct PhoneToolsView: View {
         return phone
     }
     private var editing: Bool { !number.isEmpty }
-    private var showsHistoryNavigation: Bool {
-        activePhone == nil && !entryDefault.unresolved
-    }
     private var showsColumns: Bool { UIDevice.current.userInterfaceIdiom == .pad && width == .regular }
     private var composeScope: PrivatePhoneScope? {
         state.selectedTab == .phone && state.showsPrivatePhoneActivity ? state.phoneActivityPrivateScope : nil
     }
     private var showsComposeMenu: Bool { composeScope != nil && activePhone == nil }
 
-    private var recentActivity: some View {
-        RecentCallsView(path: $recentsPath, history: history, scope: state.personalPresentationScope,
-                        entryRevision: entryDefault.revision, navigationEntry: entryNavigationRevision ?? 0,
-                        composeRevision: composeRevision,
-                        resolvingEntry: !showsColumns && entryDefault.unresolved,
-                        cachedPage: history.page(in: state.personalPresentationScope),
-                        showsColumns: showsColumns, canOpenKeypad: state.canChoosePhoneRoute && activePhone == nil,
-                        keypad: {
-                            keypad.navigationDestination(for: Destination.self) { screen($0) }
-                        }, compose: {
-                            if showsComposeMenu { composeMenu }
-                        }, historyLoaded: { revision, empty, idle in
-                            guard !showsColumns, revision == entryDefault.revision else { return }
-                            var transaction = Transaction()
-                            transaction.disablesAnimations = true
-                            withTransaction(transaction) {
-                                if entryDefault.useKeypad(historyRevision: revision, empty: empty,
-                                    canNavigate: idle && state.selectedTab == .phone && activePhone == nil &&
-                                        !editing && recentsPath.isEmpty && !state.accountPresentationUnavailable && state.canChoosePhoneRoute) {
-                                    recentsPath.append(Destination.keypad)
-                                }
-                            }
-                        }, historyFailed: { revision in
-                            entryDefault.didFail(historyRevision: revision)
-                        })
-    }
-
-    private var compactPhone: some View {
-        NavigationStack(path: $recentsPath) {
-            recentActivity
+    private func compactRecents(_ recents: AnyView) -> some View {
+        recents
             .background(NativeTabReturnOnAppearance {
                 guard let revision = tabReturnRevision else { return }
                 tabReturnRevision = nil
                 guard revision == state.phoneNavigationRevision, state.selectedTab == .phone,
                       state.isAuthenticated, !state.accountPresentationUnavailable,
                       activePhone == nil, state.canChoosePhoneRoute, recentsPath.isEmpty else { return }
-                withAnimation { recentsPath = NavigationPath([Destination.keypad]) }
+                withAnimation { recentsPath = [.keypad] }
             })
             .background {
                 if #unavailable(iOS 26) {
@@ -1485,12 +1461,11 @@ struct PhoneToolsView: View {
             .navigationTitle(localized("Phone"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // This item belongs to Recents' navigation item. Keep it mounted
-                // while Keypad covers Recents so UIKit restores it with the pop.
-                if showsHistoryNavigation && state.canChoosePhoneRoute {
+                // Keep Recents' own item mounted while Keypad covers it.
+                if !entryDefault.unresolved && state.canChoosePhoneRoute && activePhone == nil {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Keypad", systemImage: "circle.grid.3x3.fill") {
-                            entryDefault.cancel(); recentsPath.append(Destination.keypad)
+                            entryDefault.cancel(); recentsPath.append(.keypad)
                         }
                         .accessibilityIdentifier("phone-keypad-open")
                     }
@@ -1500,14 +1475,30 @@ struct PhoneToolsView: View {
                 }
             }
             .toolbar(entryDefault.unresolved ? .hidden : .visible, for: .navigationBar)
-            .navigationDestination(for: Destination.self) { screen($0) }
-        }
     }
 
     var body: some View {
-        Group {
-            if showsColumns { recentActivity } else { compactPhone }
-        }
+        RecentCallsView(path: $recentsPath, history: history, scope: state.personalPresentationScope,
+            entryRevision: entryDefault.revision, navigationEntry: entryNavigationRevision ?? 0,
+            composeRevision: composeRevision, resolvingEntry: !showsColumns && entryDefault.unresolved,
+            cachedPage: history.page(in: state.personalPresentationScope),
+            showsColumns: showsColumns, canOpenKeypad: state.canChoosePhoneRoute && activePhone == nil,
+            keypad: { keypad }, compose: { if showsComposeMenu { composeMenu } },
+            compactRecents: compactRecents,
+            historyLoaded: { revision, empty, idle in
+                guard !showsColumns, revision == entryDefault.revision else { return }
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    if entryDefault.useKeypad(historyRevision: revision, empty: empty,
+                        canNavigate: idle && state.selectedTab == .phone && activePhone == nil &&
+                            !editing && recentsPath.isEmpty && !state.accountPresentationUnavailable && state.canChoosePhoneRoute) {
+                        recentsPath = [.keypad]
+                    }
+                }
+            }, historyFailed: { revision in
+                entryDefault.didFail(historyRevision: revision)
+            })
         .sheet(item: $composing, onDismiss: composerDismissed) { destination in
             if destination.scope.matchesRead(composeScope) {
                 Group {
@@ -1539,8 +1530,12 @@ struct PhoneToolsView: View {
             if active { entryDefault.cancel() }
         }
         .onChange(of: showsColumns) {
-            recentsPath = NavigationPath()
             tabReturnRevision = nil
+            if recentsPath.first?.activity != nil {
+                entryDefault.cancel()
+                return
+            }
+            recentsPath = []
             entryNavigationRevision = nil
             beginOrdinaryEntry()
         }
@@ -1560,13 +1555,6 @@ struct PhoneToolsView: View {
         }
     }
 
-    @ViewBuilder private func screen(_ destination: Destination) -> some View {
-        switch destination {
-        case .keypad: keypad
-        case .callInfo(let info): KeypadCallInfoView(info: info)
-        }
-    }
-
     private func beginOrdinaryEntry() {
         guard entryNavigationRevision != state.phoneNavigationRevision else { return }
         guard state.selectedTab == .phone, activePhone == nil,
@@ -1575,7 +1563,7 @@ struct PhoneToolsView: View {
         if showsColumns {
             entryDefault.begin(resolved: true)
             tabReturnRevision = nil
-            recentsPath = NavigationPath()
+            recentsPath = []
             return
         }
         let known = history.entryEmpty(in: state.personalPresentationScope,
@@ -1583,9 +1571,9 @@ struct PhoneToolsView: View {
             includesFaxes: state.showsPrivatePhoneActivity)
         entryDefault.begin(resolved: known != nil)
         if state.primaryDestinationWasReselected, known == true, state.canChoosePhoneRoute,
-           recentsPath == NavigationPath([Destination.keypad]) {
+           recentsPath == [.keypad] {
             tabReturnRevision = state.phoneNavigationRevision
-            withAnimation { recentsPath = NavigationPath() }
+            withAnimation { recentsPath = [] }
             return
         }
         tabReturnRevision = nil
@@ -1593,9 +1581,7 @@ struct PhoneToolsView: View {
         // the only proof that Dial is the default; loading/error is not empty.
         var transaction = Transaction(); transaction.disablesAnimations = true
         withTransaction(transaction) {
-            if known == true, state.canChoosePhoneRoute {
-                recentsPath = NavigationPath([Destination.keypad])
-            } else { recentsPath = NavigationPath() }
+            recentsPath = known == true && state.canChoosePhoneRoute ? [.keypad] : []
         }
     }
 
@@ -1671,7 +1657,7 @@ struct PhoneToolsView: View {
         entryDefault.cancel()
         entryNavigationRevision = nil
         composing = nil; legacyComposeAdmission = nil; legacyToolbarDismissal = nil
-        recentsPath = NavigationPath(); number = ""
+        recentsPath = []; number = ""
     }
 }
 

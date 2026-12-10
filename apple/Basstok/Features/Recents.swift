@@ -429,18 +429,18 @@ private final class RecentsContactName {
 
 
 
-struct RecentCallsView<Keypad: View, Compose: View>: View {
+struct RecentCallsView<Keypad: View, Compose: View, CompactRecents: View>: View {
     @Environment(AppState.self) private var state
     @Environment(\.scenePhase) private var scenePhase
     @State private var calls: [RecentCall] = []
     @State private var presentedScope: PersonalPresentation.Scope?
-    @State private var selectedActivity: PhoneActivity.Identity?
-    @Binding var path: NavigationPath
+    @Binding var path: [PhoneToolsView.Destination]
     let history: CallHistoryPresentation
     let showsColumns: Bool
     let canOpenKeypad: Bool
     private let keypad: () -> Keypad
     private let compose: () -> Compose
+    private let compactRecents: (AnyView) -> CompactRecents
     var entryRevision = 0
     var navigationEntry = 0
     var composeRevision = 0
@@ -462,11 +462,12 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
     @State private var discardedNewerCalls = false
     @State private var historyLoadID = UUID()
 
-    init(path: Binding<NavigationPath>, history: CallHistoryPresentation, scope: PersonalPresentation.Scope,
+    init(path: Binding<[PhoneToolsView.Destination]>, history: CallHistoryPresentation, scope: PersonalPresentation.Scope,
          entryRevision: Int = 0, navigationEntry: Int = 0, composeRevision: Int = 0,
          resolvingEntry: Bool = false, cachedPage: CallHistoryPage? = nil,
          showsColumns: Bool, canOpenKeypad: Bool,
          @ViewBuilder keypad: @escaping () -> Keypad, @ViewBuilder compose: @escaping () -> Compose,
+         @ViewBuilder compactRecents: @escaping (AnyView) -> CompactRecents,
          historyLoaded: @escaping (Int, Bool, Bool) -> Void = { _, _, _ in },
          historyFailed: @escaping (Int) -> Void = { _ in }) {
         _path = path
@@ -475,6 +476,7 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
         self.canOpenKeypad = canOpenKeypad
         self.keypad = keypad
         self.compose = compose
+        self.compactRecents = compactRecents
         self.entryRevision = entryRevision
         self.navigationEntry = navigationEntry
         self.composeRevision = composeRevision
@@ -488,6 +490,8 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
         _loading = State(initialValue: cachedPage == nil)
         _loaded = State(initialValue: cachedPage != nil)
     }
+
+    private var selectedActivity: PhoneActivity.Identity? { path.first?.activity }
 
     private var rowsCurrent: Bool {
         state.isAuthenticated && !state.accountPresentationUnavailable && !state.accountAddressUnavailable &&
@@ -584,7 +588,7 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
         // the exact receipt that the person already opened in the detail.
         let selection: Binding<PhoneActivity.Identity?>? = showsColumns ? Binding(
             get: { selectedActivity },
-            set: { identity in if let identity { selectActivity(identity) } }
+            set: { identity in if let identity { openActivity(identity) } }
         ) : nil
         let visible = self.visible
         let empty = selectedLoaded && rowsCurrent && visible.isEmpty && !selectedHasMore && !selectedFailed
@@ -703,7 +707,8 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
         }
     }
 
-    // The sidebar and the exact activity reader share the same scoped history.
+    // Both layouts read the same Recents state and the same typed activity.
+    // A compact push becomes the root of the wide detail stack.
     private var columns: some View {
         NavigationSplitView {
             recents
@@ -712,32 +717,52 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
                 .toolbar { ToolbarItem(placement: .primaryAction) { compose() } }
                 .navigationSplitViewColumnWidth(min: 300, ideal: 420, max: 460)
         } detail: {
-            NavigationStack(path: $path) {
-                if let selectedActivity {
+            if let selectedActivity {
+                NavigationStack {
                     activityDetail(selectedActivity)
                         .toolbar {
                             if canOpenKeypad {
                                 ToolbarItem(placement: .topBarTrailing) {
-                                    Button("Keypad", systemImage: "circle.grid.3x3.fill") { selectActivity(nil) }
+                                    Button("Keypad", systemImage: "circle.grid.3x3.fill") { path = [] }
                                         .accessibilityIdentifier("phone-keypad-open")
                                 }
                             }
                         }
-                } else if canOpenKeypad {
-                    keypad()
-                } else {
-                    ContentUnavailableView(localized("Phone"), systemImage: "phone")
                 }
+                .id(selectedActivity)
+            } else if canOpenKeypad {
+                // A compact Keypad is pushed. In the detail column it is
+                // already the root, with only its child routes in the stack.
+                let keypadPath = Binding(get: { path.first == .keypad ? Array(path.dropFirst()) : path },
+                    set: { if selectedActivity == nil { path = $0 } })
+                NavigationStack(path: keypadPath) {
+                    keypad().navigationDestination(for: PhoneToolsView.Destination.self, destination: destination)
+                }
+            } else {
+                ContentUnavailableView(localized("Phone"), systemImage: "phone")
             }
-            .id(selectedActivity)
         }
         .navigationSplitViewStyle(.balanced)
     }
 
+    private var compact: some View {
+        NavigationStack(path: $path) {
+            compactRecents(AnyView(recents))
+                .navigationDestination(for: PhoneToolsView.Destination.self, destination: destination)
+        }
+    }
+
+    @ViewBuilder private func destination(_ route: PhoneToolsView.Destination) -> some View {
+        switch route {
+        case .keypad: keypad()
+        case .callInfo(let info): KeypadCallInfoView(info: info)
+        case .activity(let identity): activityDetail(identity)
+        }
+    }
+
     var body: some View {
         Group {
-            if showsColumns { columns }
-            else { recents.navigationDestination(for: PhoneActivity.Identity.self) { activityDetail($0) } }
+            if showsColumns { columns } else { compact }
         }
         .task(id: "\(state.sessionAuthorizationContextID)-\(history.carrierHistoryRevision)-\(history.nativeCallRevision)-\(revision)-\(composeRevision)-\(entryRevision)-\(state.selectedTab == .phone)") {
             if entryRevision > 0, state.selectedTab == .phone {
@@ -755,11 +780,9 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
         .onChange(of: state.phoneNavigationRevision) {
             searchPresented = false
             query = ""
-            selectActivity(nil)
         }
         .onChange(of: entryRevision) { _, _ in
             // PhoneToolsView has already chosen the path for this entry.
-            selectedActivity = nil
             filter = .calls; query = ""
         }
         .onChange(of: filter) { _, _ in
@@ -770,7 +793,7 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
         .onChange(of: state.showsPrivatePhoneActivity) { _, available in
             guard !available else { return }
             switch selectedActivity {
-            case .some(.text), .some(.fax): selectActivity(nil)
+            case .some(.text), .some(.fax): path = []
             default: break
             }
             if filter != .calls && filter != .missed { filter = .calls }
@@ -802,15 +825,8 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
         }
     }
 
-    private func selectActivity(_ identity: PhoneActivity.Identity?) {
-        guard identity != selectedActivity else { return }
-        path = NavigationPath()
-        selectedActivity = identity
-    }
-
     private func openActivity(_ identity: PhoneActivity.Identity) {
-        if showsColumns { selectActivity(identity) }
-        else { path.append(identity) }
+        if identity != selectedActivity { path = [.activity(identity)] }
     }
 
     @ViewBuilder private func activityDetail(_ identity: PhoneActivity.Identity) -> some View {
@@ -992,9 +1008,9 @@ struct RecentCallsView<Keypad: View, Compose: View>: View {
         suspendReads()
         earlierFailed = false; discardedNewerCalls = false
         nextCursor = nil; loading = true; loaded = false; failed = false; calls = []
-        filter = .calls; query = ""; selectedActivity = nil
+        filter = .calls; query = ""
         if let presentedScope { history.clear(in: presentedScope) }
-        presentedScope = nil; path = NavigationPath()
+        presentedScope = nil; path = []
     }
 
     private func suspendReads() {
