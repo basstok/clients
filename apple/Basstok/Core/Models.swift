@@ -798,6 +798,46 @@ struct AccountPlan: Decodable, Sendable, Equatable {
     }
 }
 
+
+struct CallingCredit: Decodable, Equatable, Sendable {
+    enum PurchaseStatus: String, Decodable, Sendable {
+        case credited, pending, refunded, test
+    }
+
+    let availableUSDMicros: UInt64
+    let creditUSDMicros: UInt64
+    let appleProductID: String?
+    let appleReconciliationProductID: String?
+    let appAccountToken: UUID?
+    let purchaseStatus: PurchaseStatus?
+
+    private enum Keys: String, CodingKey {
+        case currency, availableUSDMicros = "available_usd_micros", creditUSDMicros = "credit_usd_micros"
+        case appleProductID = "apple_product_id", appAccountToken = "app_account_token", purchaseStatus = "purchase_status"
+        case appleReconciliationProductID = "apple_reconciliation_product_id"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: Keys.self)
+        availableUSDMicros = try values.decode(UInt64.self, forKey: .availableUSDMicros)
+        creditUSDMicros = try values.decode(UInt64.self, forKey: .creditUSDMicros)
+        appleProductID = try values.decodeIfPresent(String.self, forKey: .appleProductID)
+        appleReconciliationProductID = try values.decodeIfPresent(String.self, forKey: .appleReconciliationProductID)
+        appAccountToken = try values.decodeIfPresent(UUID.self, forKey: .appAccountToken)
+        purchaseStatus = try values.decodeIfPresent(PurchaseStatus.self, forKey: .purchaseStatus)
+        guard try values.decode(String.self, forKey: .currency) == "USD", creditUSDMicros > 0,
+              appleReconciliationProductID.map({ !$0.isEmpty && $0.utf8.count <= 255 }) ?? true,
+              appleReconciliationProductID == nil || appAccountToken != nil,
+              appleProductID == nil || appleProductID == appleReconciliationProductID else {
+            throw BasstokTransportError.invalidResponse
+        }
+    }
+
+    func acceptsApplePurchase(productID: String, accountToken: UUID?) -> Bool {
+        appleReconciliationProductID == productID && appAccountToken != nil && accountToken == appAccountToken
+    }
+}
+
 struct MemberPhone: Codable, Sendable, Equatable {
     struct Verified: Codable, Sendable, Equatable {
         let phoneNumber: String

@@ -2597,12 +2597,6 @@ final class AppState {
         }
     }
 
-    func setUpNumberAfterPurchase(_ plan: AccountPlan, authorizationID: UUID) async throws {
-        guard authorizationID == sessionAuthorizationContextID, isAuthenticated,
-              plan.isPaid, !plan.testPurchase, plan.tier == .monthly else { return }
-        _ = try await accountPhoneNumber(.ensure)
-    }
-
     func managedEmail(setup: Bool = false) async throws -> ManagedEmailState {
         guard isAuthenticated, !isCommunityContext else { throw CancellationError() }
         let fence = presentationPublicationFence()
@@ -2673,6 +2667,23 @@ final class AppState {
             }
             if await handleSessionExpirationIfNeeded(error, admittedUnder: fence) { throw CancellationError() }
             guard canPublishPresentation(fence) else { throw CancellationError() }
+            throw error
+        }
+    }
+
+    func callingCredit(transactionID: String? = nil) async throws -> CallingCredit {
+        guard isAuthenticated else { throw CancellationError() }
+        let fence = presentationPublicationFence()
+        do {
+            let captured = try await withAPIAuthorization(admittedUnder: fence) { try await api.capturedSession() }
+            let result = try await withAPIAuthorization(admittedUnder: fence) {
+                try await captured.callingCredit(transactionID: transactionID)
+            }
+            guard canPublishPresentation(fence), !Task.isCancelled else { throw CancellationError() }
+            return result
+        } catch {
+            if await handleSessionExpirationIfNeeded(error, admittedUnder: fence) { throw CancellationError() }
+            guard canPublishPresentation(fence), !Task.isCancelled else { throw CancellationError() }
             throw error
         }
     }
@@ -5472,6 +5483,13 @@ final class AppState {
         return preview
     }
 
+    func claimPhoneTrial(_ preview: PhoneCallPreview, context: UUID) async throws {
+        guard preview.valid, preview.trial == .eligible, context == sessionAuthorizationContextID,
+              BasstokDistribution.includesPaidOffer, managedCallerIDIntent.matches(preview)
+        else { throw CancellationError() }
+        try await withPhoneAuthorization { try await $0.claimPhoneTrial(number: preview.number) }
+    }
+
     func dialPrivatePhoneCall(lineID: String, connectionID: String, number: String, context: UUID) -> Bool {
         guard phoneRuntime.foreground, isAuthenticated, context == sessionAuthorizationContextID,
               !accountPresentationUnavailable, UUID(uuidString: lineID) != nil else { return false }
@@ -5530,7 +5548,7 @@ final class AppState {
 
     func dialPreviewedPhoneCall(_ preview: PhoneCallPreview, context: UUID, recipient: KeypadRecipient? = nil) -> Bool {
         guard phoneRuntime.foreground, isAuthenticated, context == sessionAuthorizationContextID,
-              !accountPresentationUnavailable, preview.valid, preview.allowance.available,
+              !accountPresentationUnavailable, preview.valid, preview.available,
               BasstokDistribution.includesPaidOffer || !preview.route.managed,
               !preview.route.managed || managedCallerIDIntent.matches(preview) else { return false }
         reconcilePhone(signal: false)

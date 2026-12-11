@@ -140724,6 +140724,424 @@
           }
         }
       }
+    },
+    "Add {0} · {1}": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add {0} · {1}"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} hinzufügen · {1}"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir {0} · {1}"
+          }
+        }
+      }
+    },
+    "Calling credit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calling credit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesprächsguthaben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saldo para llamadas"
+          }
+        }
+      }
+    },
+    "Calling credit added.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calling credit added."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesprächsguthaben hinzugefügt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadió saldo para llamadas."
+          }
+        }
+      }
+    },
+    "Calling credit could not be checked. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calling credit could not be checked. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Gesprächsguthaben konnte nicht geprüft werden. Versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo comprobar el saldo para llamadas. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Calling credit is awaiting confirmation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calling credit is awaiting confirmation."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Gesprächsguthaben wird noch bestätigt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La confirmación del saldo para llamadas está pendiente."
+          }
+        }
+      }
+    },
+    "Calling credit isn’t available in this store.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calling credit isn’t available in this store."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In diesem Store ist kein Gesprächsguthaben erhältlich."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El saldo para llamadas no está disponible en esta tienda."
+          }
+        }
+      }
+    },
+    "Free trial": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free trial"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kostenloser Testanruf"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llamada de prueba gratuita"
+          }
+        }
+      }
+    },
+    "Monthly includes 20 billable minutes to supported mobile and landline numbers.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly includes 20 billable minutes to supported mobile and landline numbers."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Monatsabo enthält 20 Abrechnungsminuten zu unterstützten Mobilfunk- und Festnetznummern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El plan mensual incluye 20 minutos facturables a números móviles y fijos admitidos."
+          }
+        }
+      }
+    },
+    "The trial could not be confirmed. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The trial could not be confirmed. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Testanruf konnte nicht bestätigt werden. Versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo confirmar la prueba. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This calling credit purchase belongs to another Account.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This calling credit purchase belongs to another Account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Kauf von Gesprächsguthaben gehört zu einem anderen Konto."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta compra de saldo para llamadas pertenece a otra cuenta."
+          }
+        }
+      }
+    },
+    "This calling credit purchase was refunded.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This calling credit purchase was refunded."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Kauf von Gesprächsguthaben wurde erstattet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se reembolsó esta compra de saldo para llamadas."
+          }
+        }
+      }
+    },
+    "This test purchase added no calling credit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This test purchase added no calling credit."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Testkauf hat kein Gesprächsguthaben hinzugefügt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta compra de prueba no añadió saldo para llamadas."
+          }
+        }
+      }
+    },
+    "Try a phone call": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try a phone call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einen Anruf ausprobieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probar una llamada"
+          }
+        }
+      }
+    },
+    "Up to {0} per call": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to {0} per call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis zu {0} pro Anruf"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta {0} por llamada"
+          }
+        }
+      }
+    },
+    "{0} in available calling credit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} in available calling credit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} verfügbares Gesprächsguthaben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} de saldo disponible para llamadas"
+          }
+        }
+      }
+    },
+    "{0} included with Monthly": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} included with Monthly"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} im Monatsabo enthalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} incluidos en el plan mensual"
+          }
+        }
+      }
+    },
+    "{0} per started minute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} per started minute"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} pro angefangene Minute"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{0} por minuto iniciado"
+          }
+        }
+      }
+    },
+    "Extra calling credit is for eligible outgoing calls. Incoming calls use available Monthly allowance. Unanswered calls use none.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra calling credit is for eligible outgoing calls. Incoming calls use available Monthly allowance. Unanswered calls use none."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusätzliches Gesprächsguthaben gilt für berechtigte ausgehende Anrufe. Eingehende Anrufe nutzen das verfügbare Monatskontingent. Nicht angenommene Anrufe verbrauchen nichts."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El saldo adicional se usa en llamadas salientes elegibles. Las llamadas entrantes usan los minutos disponibles del plan mensual. Las llamadas sin contestar no consumen saldo."
+          }
+        }
+      }
+    },
+    "Personal US numbers for calls and fax are in testing. Check My Number for setup and service availability.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal US numbers for calls and fax are in testing. Check My Number for setup and service availability."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persönliche US-Nummern für Anrufe und Fax werden getestet. Unter Meine Nummer kannst du die Einrichtung und Verfügbarkeit prüfen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los números personales de Estados Unidos para llamadas y fax están en pruebas. En Mi número puedes consultar la configuración y la disponibilidad."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
