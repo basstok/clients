@@ -2,7 +2,8 @@ import SwiftUI
 
 
 enum AccountPhoneNumberAction: Sendable, Equatable {
-    case load, ensure, release
+    case load, checkSetup, release
+    case setUp(token: String?)
     case faxDetection(number: String, enabled: Bool)
 }
 
@@ -55,6 +56,8 @@ struct AccountPhoneNumber: Decodable, Sendable, Equatable {
     let number: String?
     let canEnsure: Bool
     let canRelease: Bool
+    let releaseOnExpiry: Bool
+    let setupToken: String?
     let calls: Readiness
     let outgoingCalls: Readiness
     let textMessages: Readiness
@@ -67,6 +70,7 @@ struct AccountPhoneNumber: Decodable, Sendable, Equatable {
         case state, number, calls
         case canEnsure = "can_ensure"
         case canRelease = "can_release"
+        case releaseOnExpiry = "release_on_expiry", setupToken = "setup_token"
         case outgoingCalls = "outgoing_calls"
         case textMessages = "text_messages"
         case receivingTexts = "receiving_texts"
@@ -81,6 +85,8 @@ struct AccountPhoneNumber: Decodable, Sendable, Equatable {
         number = try values.decodeIfPresent(String.self, forKey: .number)
         canEnsure = try values.decode(Bool.self, forKey: .canEnsure)
         canRelease = try values.decode(Bool.self, forKey: .canRelease)
+        releaseOnExpiry = try values.decodeIfPresent(Bool.self, forKey: .releaseOnExpiry) ?? false
+        setupToken = try values.decodeIfPresent(String.self, forKey: .setupToken)
         calls = try values.decode(Readiness.self, forKey: .calls)
         outgoingCalls = try values.decode(Readiness.self, forKey: .outgoingCalls)
         textMessages = try values.decode(Readiness.self, forKey: .textMessages)
@@ -92,6 +98,8 @@ struct AccountPhoneNumber: Decodable, Sendable, Equatable {
         guard hasNumber == (number != nil), number.map(PhoneCall.validNumber) ?? true,
               !canEnsure || state == .notAssigned || state == .pending || state == .assigned,
               !canRelease || hasNumber,
+              setupToken.map(Self.validSetupToken) ?? true,
+              setupToken == nil || (state == .notAssigned && canEnsure),
               !automaticFaxDetectionEnabled || state == .assigned || state == .suspended,
               !automaticFaxDetectionAvailable || state == .assigned,
               state == .assigned || ![calls, outgoingCalls, textMessages, receivingTexts, receivingFaxes].contains(.ready)
@@ -99,6 +107,10 @@ struct AccountPhoneNumber: Decodable, Sendable, Equatable {
     }
 
     var hasNumberToManage: Bool { state != .notAssigned && state != .released }
+
+    static func validSetupToken(_ token: String) -> Bool {
+        token.utf8.count == 64 && token.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
 
     // Settings describes an actually receiving service, not an outgoing caller
     // identity, private verification number or an ability to buy/ensure one.
@@ -191,6 +203,7 @@ struct PhoneNumberSetupView: View {
     @State private var operationID = UUID()
     @State private var failure: String?
     @State private var confirmsRelease = false
+    @State private var setupReview: AccountPhoneNumber?
     @State private var faxConsentNumber: String?
     private var displayedStatus: AccountPhoneNumber? {
         current ?? (failure == nil ? state.cachedAccountPhoneNumber : nil)
@@ -244,8 +257,14 @@ struct PhoneNumberSetupView: View {
                 }
                 if current.canEnsure {
                     Section {
-                        Button(localized(current.state == .notAssigned ? "Set up my number" : "Check setup")) { perform(.ensure) }
-                            .accessibilityIdentifier("phone-number-ensure")
+                        Button(localized(current.state == .notAssigned ? "Set up my number" : "Check setup")) {
+                            if current.state == .notAssigned { setupReview = current }
+                            else { perform(.checkSetup) }
+                        }
+                        .disabled(operation != nil || failure != nil || self.current != current)
+                        .accessibilityIdentifier("phone-number-ensure")
+                    } footer: {
+                        if current.releaseOnExpiry { Text(numberReleaseTerms) }
                     }
                 } else if current.state == .releasePending {
                     Section {
@@ -276,6 +295,20 @@ struct PhoneNumberSetupView: View {
         } message: {
             Text(localized("Calls and texts to this number will stop. You may not be able to get the same number again."))
         }
+        .confirmationDialog(localized("Set up my number"), isPresented: Binding(
+            get: { setupReview != nil },
+            set: { if !$0 { setupReview = nil } }
+        ), titleVisibility: .visible, presenting: setupReview) { reviewed in
+            Button(localized("Set up my number")) {
+                guard current == reviewed, state.cachedAccountPhoneNumber == reviewed,
+                      reviewed.state == .notAssigned, reviewed.canEnsure, failure == nil else { return }
+                perform(.setUp(token: reviewed.setupToken))
+            }
+            .accessibilityIdentifier("phone-number-confirm-setup")
+            Button(localized("Cancel"), role: .cancel) {}
+        } message: { _ in
+            Text(numberReleaseTerms)
+        }
         .alert(localized("Turn On Fax Detection?"), isPresented: Binding(
             get: { faxConsentNumber != nil },
             set: { if !$0 { faxConsentNumber = nil } }
@@ -288,12 +321,16 @@ struct PhoneNumberSetupView: View {
         .onChange(of: state.presentationPublicationFence()) {
             operationID = UUID()
             operation?.cancel(); operation = nil; current = nil; failure = nil; confirmsRelease = false
-            faxConsentNumber = nil
+            faxConsentNumber = nil; setupReview = nil
         }
         .onDisappear {
             operationID = UUID()
-            operation?.cancel(); operation = nil; current = nil; faxConsentNumber = nil
+            operation?.cancel(); operation = nil; current = nil; faxConsentNumber = nil; setupReview = nil
         }
+    }
+
+    private var numberReleaseTerms: String {
+        localized("Your number stays yours through the paid period and any renewal grace period. After that, it is released and may be assigned to someone else.")
     }
 
     private func readiness(_ title: String, _ value: AccountPhoneNumber.Readiness) -> some View {

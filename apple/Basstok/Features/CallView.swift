@@ -135,7 +135,8 @@ struct ForegroundPhoneView: View {
     private var remainingMinutes: UInt64? {
         guard !phone.closed, phone.call?.direction != .incoming,
               let dial = phone.lastDial, case let .preview(preview) = dial.source,
-              case let .basstok(_, usage, _) = preview.allowance, !usage.reconciliationRequired else { return nil }
+              preview.trial == nil, case let .basstok(_, usage, _, _) = preview.allowance,
+              !usage.reconciliationRequired else { return nil }
         // This is the server's Account balance, never maximum_connected_seconds
         // (a call ceiling) or a conversion of retail currency/rate.
         return usage.current?.callingMinutesAvailable
@@ -1710,6 +1711,7 @@ struct KeypadView: View {
     @State private var linesRefresh = UUID()
     @State private var operation: Task<Void, Never>?
     @State private var showsCallError = false
+    @State private var showsTrialError = false
     @State private var numberEditor = KeypadNumberEditor()
     @State private var dialViewportHeight: CGFloat = 0
     @State private var preview = PhoneCallPreviewRead()
@@ -1905,7 +1907,7 @@ struct KeypadView: View {
     }
     private var canRequestCall: Bool {
         operation == nil && linesSelection.active && !savingPickedContact && !destinationNotIncluded && !callerIDUnavailable &&
-            displayedPreview?.allowance.available != false &&
+            displayedPreview?.available != false &&
             (number.isEmpty || ((callerIDReady || !linesReady) && dialNumber.e164 != nil &&
                 (linesPhase == .failed || linesPhase == .cancelled || !availableSelections.isEmpty)))
     }
@@ -1956,6 +1958,22 @@ struct KeypadView: View {
                     EmptyView()
                 } identity: {
                     callingLinePicker
+                    if let reviewed = displayedPreview {
+                        let details = phoneCallQuoteTerms(reviewed)
+                        if !details.isEmpty {
+                            VStack(spacing: 4) {
+                                ForEach(details, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+                            }
+                            .multilineTextAlignment(.center).accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("keypad-call-quote")
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    if let current = currentPreview, current.trial == .eligible {
+                        Button(localized("Try a phone call")) { claimTrial(current) }
+                            .font(.subheadline).disabled(operation != nil)
+                            .accessibilityIdentifier("phone-trial-claim")
+                    }
                     if callerIDUnavailable {
                         VStack(spacing: 4) {
                             Text(localized("The selected caller ID is unavailable for this destination."))
@@ -2047,12 +2065,15 @@ struct KeypadView: View {
         .alert(localized("Couldn’t start this call. Try again."), isPresented: $showsCallError) {
             Button(localized("OK"), role: .cancel) {}
         }
+        .alert(localized("The trial could not be confirmed. Try again."), isPresented: $showsTrialError) {
+            Button(localized("OK"), role: .cancel) {}
+        }
         .onChange(of: state.sessionAuthorizationContextID) {
             dialFeedback.stop()
             previewRead = nil; preview.clear()
             chosenRecipient = nil; pickedContact = nil; selectedContact = nil
             clearContactChoices()
-            number = ""; showsCallError = false; lines = []; sharedLines = []; selection = nil
+            number = ""; showsCallError = false; showsTrialError = false; lines = []; sharedLines = []; selection = nil
             linesRead = nil; callerIDRead = nil; linesPhase = .idle; operation?.cancel(); operation = nil
         }
         .onChange(of: state.personalPresentationScope) {
@@ -2253,7 +2274,7 @@ struct KeypadView: View {
     }
 
     private func cancelCall() {
-        operation?.cancel(); operation = nil; showsCallError = false
+        operation?.cancel(); operation = nil; showsCallError = false; showsTrialError = false
     }
 
     private func openCallInfo(number: String, preview reviewed: PhoneCallPreview?) {
@@ -2310,16 +2331,59 @@ struct KeypadView: View {
             previewRead = requested
             if reviewed == nil { await loadPreview(requested, forCall: true) }
             guard !Task.isCancelled, requested == previewSelection else { return }
-            guard let selectedPreview = currentPreview, selectedPreview.allowance.available else {
-                showsCallError = !destinationNotIncluded && !callerIDUnavailable && displayedPreview?.allowance.available != false
+            guard let selectedPreview = currentPreview, selectedPreview.available else {
+                showsCallError = !destinationNotIncluded && !callerIDUnavailable && displayedPreview?.available != false
                 return
             }
+            if reviewed == nil && selectedPreview.needsQuoteReview { return }
             if !state.phoneMicrophoneAllowed { await state.enablePhonePush() }
             guard !Task.isCancelled, requested.sameTarget(as: previewSelection), linesSelection.active,
                   state.phoneMicrophoneAllowed else { return }
             showsCallError = !state.dialPreviewedPhoneCall(selectedPreview, context: requested.context, recipient: selectedRecipient)
         }
     }
+
+    private func claimTrial(_ eligible: PhoneCallPreview) {
+        guard operation == nil, currentPreview == eligible, eligible.trial == .eligible else { return }
+        let requested = previewSelection
+        let refresh = previewRefresh
+        operation = Task {
+            defer {
+                if !Task.isCancelled, previewRefresh == refresh {
+                    operation = nil
+                    previewRefresh = UUID()
+                }
+            }
+            do {
+                try await state.claimPhoneTrial(eligible, context: requested.context)
+            } catch {
+                if !Task.isCancelled, !(error is CancellationError), requested == previewSelection { showsTrialError = true }
+            }
+        }
+    }
+}
+
+
+func phoneCallQuoteTerms(_ preview: PhoneCallPreview) -> [String] {
+    guard case let .basstok(rate, _, maximum, quote) = preview.allowance else { return [] }
+    func time(_ seconds: UInt64) -> String {
+        Duration.seconds(Int64(seconds)).formatted(.units(allowed: [.hours, .minutes, .seconds],
+            width: .abbreviated).locale(AppLocalization.locale))
+    }
+    if let trial = preview.trial {
+        if trial == .active { return [localized("Free trial"), localized("Up to {0} per call", time(maximum))] }
+        return [localized("Free trial")]
+    }
+    guard let quote else { return [] }
+    var terms: [String] = []
+    if rate.usdMicrosPerMinute > 0 {
+        terms.append(localized("{0} per started minute", callingDollars(rate.usdMicrosPerMinute)))
+    }
+    terms.append(localized("Up to {0} per call", time(maximum)))
+    if quote.includedSeconds > 0 {
+        terms.append(localized("{0} included with Monthly", time(quote.includedSeconds)))
+    }
+    return terms
 }
 
 
@@ -2398,9 +2462,14 @@ struct KeypadCallInfoView: View {
                                     .textSelection(.enabled).accessibilityIdentifier("calls-caller-id")
                             }
                             switch preview.allowance {
-                            case let .basstok(_, usage, _):
-                                LabeledContent(localized("Available"), value: usage.callingDescription ?? localized("Not reported"))
-                                    .accessibilityIdentifier("call-info-allowance")
+                            case let .basstok(_, usage, _, _):
+                                let details = phoneCallQuoteTerms(preview)
+                                if details.isEmpty {
+                                    LabeledContent(localized("Available"), value: usage.callingDescription ?? localized("Not reported"))
+                                        .accessibilityIdentifier("call-info-allowance")
+                                } else {
+                                    ForEach(details, id: \.self) { Text($0) }
+                                }
                             case .provider:
                                 Text(localized("Your phone service’s charges apply"))
                             }

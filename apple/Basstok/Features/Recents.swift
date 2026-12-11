@@ -1757,6 +1757,7 @@ private struct RecentPhoneCallAction: View {
     @State private var request: Request?
     @State private var operation: Task<Void, Never>?
     @State private var alternateAlert: UIAlertController?
+    @State private var reviewedCall: PhoneCallPreview?
     @State private var failed = false
     @State private var destinationNotIncluded = false
     @State private var callerIDUnavailable = false
@@ -1772,14 +1773,7 @@ private struct RecentPhoneCallAction: View {
     var body: some View {
         if let number = call.callbackNumber,
            BasstokDistribution.includesPaidOffer || selection != .managed {
-            Button { start(number) } label: {
-                RecentCallActionLabel(title: localized(call.call.direction == .incoming ? "Call Back" : "Call"),
-                    symbol: "phone.fill", inList: inList)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(localized(call.call.direction == .incoming ? "Call Back" : "Call") + " " + name)
-            .accessibilityIdentifier(inList ? "recent-call-dial-" + call.id : "recent-call-start")
-            .disabled(request != nil || operation != nil || (continuesRecentsIntent && history.pendingTelephoneDial != nil))
+            quoteReviewedButton(number)
             .alert(localized(callerIDUnavailable ? "The selected caller ID is unavailable for this destination." :
                 destinationNotIncluded ? "This number isn’t included" : "Couldn’t start the call"), isPresented: $failed) {
                 // An unavailable saved selection which was not reviewed as an
@@ -1795,12 +1789,35 @@ private struct RecentPhoneCallAction: View {
             }
             .onChange(of: state.phoneNavigationRevision) { if request?.phoneNavigation != nil { retire() } }
             .onChange(of: state.selectedTab) { if let request, request.tab != state.selectedTab { retire() } }
-            .onChange(of: scenePhase) { if scenePhase == .background { retire() } }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { retire() } }
             .onChange(of: history.pendingTelephoneDial) { _, identity in
                 if let request, request.phoneNavigation != nil, request.id != identity { retire() }
             }
             .onChange(of: call.callbackNumber) { retire() }
             .onChange(of: selection) { retire() }
+        }
+    }
+
+    private func quoteReviewedButton(_ number: String) -> some View {
+        let title = localized(call.call.direction == .incoming ? "Call Back" : "Call")
+        let review = Binding<Bool>(
+            get: { reviewedCall != nil },
+            set: { if !$0, reviewedCall != nil, let request { finish(request, includingReview: true) } }
+        )
+        return Button { start(number) } label: {
+            RecentCallActionLabel(title: title, symbol: "phone.fill", inList: inList)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title + " " + name)
+        .accessibilityIdentifier(inList ? "recent-call-dial-" + call.id : "recent-call-start")
+        .disabled(request != nil || operation != nil || (continuesRecentsIntent && history.pendingTelephoneDial != nil))
+        .alert(localized("Call") + " " + name, isPresented: review, presenting: reviewedCall) { quote in
+            Button(localized("Call")) { confirmQuote(quote) }
+            Button(localized("Cancel"), role: .cancel) {
+                if let request { finish(request, includingReview: true) }
+            }
+        } message: { quote in
+            Text(phoneCallQuoteTerms(quote).joined(separator: "\n"))
         }
     }
 
@@ -1828,10 +1845,11 @@ private struct RecentPhoneCallAction: View {
             target.number == call.callbackNumber && target.selection == selection
     }
 
-    private func finish(_ target: Request) {
+    private func finish(_ target: Request, includingReview: Bool = false) {
         guard request?.id == target.id else { return }
         operation = nil
-        if alternateAlert == nil {
+        if includingReview { reviewedCall = nil }
+        if alternateAlert == nil && reviewedCall == nil {
             request = nil
             if target.phoneNavigation != nil { history.finishTelephoneDial(target.id) }
         }
@@ -1839,6 +1857,7 @@ private struct RecentPhoneCallAction: View {
 
     private func retire() {
         operation?.cancel(); operation = nil
+        reviewedCall = nil
         if let alert = alternateAlert {
             alternateAlert = nil
             if alert.presentingViewController != nil { alert.dismiss(animated: false) }
@@ -1878,14 +1897,33 @@ private struct RecentPhoneCallAction: View {
                         throw error
                     }
                 }
-                try await dial(target, preview: preview)
+                try await reviewAndDial(target, preview: preview)
             } catch { report(error, for: target) }
+        }
+    }
+
+    private func reviewAndDial(_ target: Request, preview: PhoneCallPreview?) async throws {
+        guard current(target) else { return }
+        if let preview, preview.available, preview.needsQuoteReview {
+            reviewedCall = preview
+            return
+        }
+        try await dial(target, preview: preview)
+    }
+
+    private func confirmQuote(_ preview: PhoneCallPreview) {
+        guard let target = request, current(target), reviewedCall == preview else { return }
+        reviewedCall = nil
+        operation = Task {
+            defer { finish(target) }
+            do { try await dial(target, preview: preview) }
+            catch { report(error, for: target) }
         }
     }
 
     private func dial(_ target: Request, preview: PhoneCallPreview?) async throws {
         guard current(target) else { return }
-        if let preview, !preview.allowance.available { failed = true; return }
+        if let preview, !preview.available { failed = true; return }
         if !state.phoneMicrophoneAllowed { await state.enablePhonePush() }
         guard current(target), state.phoneMicrophoneAllowed else { return }
         let context = target.scope.publication.sessionAuthorizationContextID
@@ -1954,7 +1992,7 @@ private struct RecentPhoneCallAction: View {
                     let chosen = try await state.choosePhoneCallerID(.basstok)
                     guard current(target), chosen.intent == alternate, state.managedCallerIDIntent == alternate else { return }
                     let preview = try await state.previewPhoneCall(number: target.number, callerIDIntent: alternate)
-                    try await dial(target, preview: preview)
+                    try await reviewAndDial(target, preview: preview)
                 } catch { report(error, for: target) }
             }
         }

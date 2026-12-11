@@ -3567,11 +3567,12 @@
         "operationId": "ensureAccountPhoneNumber",
         "tags": ["Account"],
         "summary": "Explicitly request or check your number setup",
-        "description": "A new assignment requires the admitted verified-phone human Account creator and freshly verified Production monthly proof. Setup is disabled until separately approved recurring resource authorization is installed. Your private line belongs to your Account membership and does not create or require a Chat. Later requests check the existing immutable owner. Existing orders can be checked by the same admitted creator after plan expiry; checks never submit another order. Timeouts, rejection or an empty reconciliation result cannot authorize another purchase. Test purchases cannot create real resources. This does not grant Admin authority, enroll a text sender, promise service readiness or buy a second fax number. Browser cookie requests require the usual presence header.",
+        "description": "A new assignment requires the admitted verified-phone human Account creator and freshly verified Production monthly proof. For new setup the creator accepts release_on_expiry. The assignment stays reserved through the paid period and store-confirmed renewal grace. After fresh store confirmation of expiry the carrier may reassign it. A missing or false flag can only check a previously started setup. After a confirmed release and a later paid term, the creator can explicitly request a new number using the setup_token from the current status. Reading status, restoring a subscription and replaying the earlier setup never order a replacement. One personal US local number is selected nationwide. Inventory must explicitly support voice, HD voice, SMS, MMS, international SMS, fax and emergency-service eligibility. Setup and monthly quotes must fit the installed supplier authorization. Each service has independent operational readiness. Your private line belongs to your Account membership and does not create or require a Chat. Later requests check the existing immutable owner. Existing orders can be checked by the same admitted creator after plan expiry; checks never submit another order. Timeouts, rejection or an empty reconciliation result cannot authorize another purchase. Test purchases cannot create real resources. This does not grant Admin authority, enroll a text sender, promise service readiness or buy a second fax number. Browser cookie requests require the usual presence header.",
         "security": [{"memberBearer": []}],
         "requestBody": {"required": true, "content": {"application/json": {"schema": {
           "type": "object", "additionalProperties": false,
-          "properties": {}
+          "properties": {"release_on_expiry": {"type": "boolean", "description": "Required true for a new rental after the user sees the release terms."},
+            "setup_token": {"type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Echo the current offer token only when the user requests a new number following release."}}
         }}}},
         "responses": {
           "200": {"description": "Existing request and current readiness, including an unconfirmed outcome. No-store.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountPhoneNumber"}}}},
@@ -4146,7 +4147,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Private current plan; Cache-Control: no-store. A paid plan changes no permissions, verification, calling setup or usage allowance.",
+            "description": "Private current plan; Cache-Control: no-store. Verified production Monthly is eligible for personal number setup and included phone usage under their separate rules.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4188,7 +4189,7 @@
         },
         "responses": {
           "200": {
-            "description": "Private current plan; Cache-Control: no-store. A paid plan changes no permissions, verification, calling setup or usage allowance.",
+            "description": "Private current plan; Cache-Control: no-store. Monthly number setup and funded communication use separate authorized operations.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4237,6 +4238,68 @@
           "403": {"description": "Only the Account creator may manage the plan."},
           "409": {"description": "Wrong purchase binding, another owning store or concurrent plan change. Read current state and reconcile before retrying."},
           "503": {"description": "Verification or acknowledgement is unavailable or uncertain. The entitlement may already be saved. Reconcile the same purchase."},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/account/calling-credit": {
+      "get": {
+        "operationId": "getAccountCallingCredit",
+        "description": "Read the current human Account creator's prepaid outgoing calling credit. The retained USD balance excludes spent amounts, refunds and unresolved holds. An active verified production Monthly plan is required to buy or spend calling credit. Reconciliation product identifiers allow previously purchased units to be completed after a lapse. Obtain the localized purchase price from the store. No selectors, query parameters or body.",
+        "security": [{"memberBearer": []}],
+        "responses": {
+          "200": {"description": "Private current balance and offer discovery. Cache-Control: no-store.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountCallingCredit"}}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/account/calling-credit/apple": {
+      "post": {
+        "operationId": "verifyAppleCallingCredit",
+        "description": "Verify one Apple consumable transaction against the configured product and this Account's app_account_token. Use the exact transaction ID. Finish the StoreKit transaction after a credited, refunded or test result. Retry the same transaction after an uncertain response. No body-supplied entitlement, amount, product, binding or environment is accepted. Browser mutation presence protection applies.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["transaction_id"], "properties": {
+            "transaction_id": {"type": "string", "pattern": "^[1-9][0-9]{0,31}$"}
+          }}}}
+        },
+        "responses": {
+          "200": {"description": "Durable reconciliation result. Cache-Control: no-store.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountCallingCredit"}}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/account/calling-credit/google": {
+      "post": {
+        "operationId": "verifyGoogleCallingCredit",
+        "description": "Verify one Google Play consumable bound to this Account's obfuscated account ID. The server publishes the verified credit before consuming the purchase. Credit may already be saved when consumption is uncertain. A pending payment authorizes zero credit. The client never consumes, acknowledges or exposes the token. Retry the same purchase after an uncertain response. Browser mutation presence protection applies.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["purchase_token"], "properties": {
+            "purchase_token": {"type": "string", "pattern": "^[!-~]+$", "minLength": 1, "maxLength": 4096}
+          }}}}
+        },
+        "responses": {
+          "200": {"description": "Current exact purchase result. Cache-Control: no-store.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountCallingCredit"}}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v1/account/phone-trial/claim": {
+      "post": {
+        "operationId": "claimAccountPhoneTrial",
+        "description": "Explicitly request this verified Account creator's once-only Free outgoing shared-caller-ID calling trial for an eligible destination. Retry an uncertain request with the same destination. A successful claim authorizes no call. Review a fresh exact phone call preview before dialing.",
+        "security": [{"memberBearer": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["number"], "properties": {
+            "number": {"type": "string", "pattern": "^\\+[1-9][0-9]{6,14}$"}
+          }}}}
+        },
+        "responses": {
+          "204": {"description": "This owner has claimed the trial. Cache-Control: no-store."},
           "default": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -24895,14 +24958,16 @@
           {"type": "object", "additionalProperties": false, "required": ["type", "currency", "rate", "usage", "maximum_connected_seconds"], "properties": {
             "type": {"const": "basstok"}, "currency": {"type": "string", "const": "USD"},
             "rate": {"type": "object", "additionalProperties": false,
-              "description": "The selected balance's effective voice tariff. Paid calling charges answered calls in whole started minutes. Separate sponsorship may cover the displayed tariff for this route.",
+              "description": "Effective route tariff. When a prepaid tariff is configured it applies only after the included portion. Answered paid calls are charged in whole started minutes. Separate sponsorship may cover the route.",
               "required": ["usd_micros_per_minute", "connection_usd_micros", "minimum_seconds", "increment_seconds"], "properties": {
                 "usd_micros_per_minute": {"type": "integer", "minimum": 0}, "connection_usd_micros": {"type": "integer", "minimum": 0},
                 "minimum_seconds": {"type": "integer", "minimum": 1}, "increment_seconds": {"type": "integer", "minimum": 1}
               }},
-            "usage": {"$ref": "#/components/schemas/AccountUsage", "description": "This voice quote includes any funding covering the selected route. General Account usage reports plan allowances separately."},
+            "usage": {"$ref": "#/components/schemas/AccountUsage", "description": "Account plan usage. When both paid quote fields are present, maximum_connected_seconds includes all available funding for the route, independently of the included plan allowance in usage. Other managed funding may be reflected in usage."},
             "maximum_connected_seconds": {"type": "integer", "minimum": 0, "maximum": 14400,
-              "description": "Current route-specific and retail allowance upper bound, including zero. Advisory only; dispatch rechecks admission and spending."}
+              "description": "Current route-specific and retail allowance upper bound, including zero. Advisory only; dispatch rechecks admission and spending."},
+            "included_voice_seconds": {"type": "integer", "minimum": 0, "maximum": 14400, "description": "The initial connected duration funded by Monthly included minutes. Present together with prepaid_available_usd_micros for an ordinary paid route."},
+            "prepaid_available_usd_micros": {"type": "integer", "minimum": 0, "description": "Additional usable prepaid balance for this rate, after pending holds and refunds. Zero without an active verified Monthly plan or a prepaid tariff on the route."}
           }},
           {"type": "object", "additionalProperties": false, "required": ["type"], "properties": {"type": {"const": "provider"}}}
         ],
@@ -24916,7 +24981,8 @@
           "number": {"type": "string", "pattern": "^\\+[1-9][0-9]{6,14}$"},
           "route": {"$ref": "#/components/schemas/PhoneCallPreviewRoute"},
           "outgoing_identity": {"$ref": "#/components/schemas/PhoneOutgoingIdentity"},
-          "allowance": {"$ref": "#/components/schemas/PhoneCallPreviewAllowance"}
+          "allowance": {"$ref": "#/components/schemas/PhoneCallPreviewAllowance"},
+          "trial": {"type": "string", "enum": ["eligible", "active"], "description": "An eligible destination can claim the one-time outbound trial. An active trial is reflected in this route's current funded preview."}
         }
       },
       "PhoneCallDialInput": {
@@ -24983,9 +25049,11 @@
           "automatic_fax_detection_enabled", "automatic_fax_detection_available"],
         "properties": {
           "state": {"type": "string", "enum": ["not_assigned", "pending", "assigned", "suspended", "release_pending", "released"]},
+          "setup_token": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$", "description": "Present on eligible setup following a confirmed release and a subsequent paid term."},
           "number": {"type": ["string", "null"], "pattern": "^\\+[1-9][0-9]{1,14}$", "description": "The confirmed assignment, never an unconfirmed inventory candidate or the private verification number."},
           "can_ensure": {"type": "boolean", "description": "An explicit setup/check mutation is currently available; this read never submits it."},
           "can_release": {"type": "boolean"},
+          "release_on_expiry": {"type": "boolean", "description": "True when automatic release after verified expiry was accepted for this assignment."},
           "outgoing_calls": {"$ref": "#/components/schemas/PhoneNumberReadiness", "description": "Calling with the assigned number when routable and actually ready. Shared fax remains separate."},
           "calls": {"$ref": "#/components/schemas/PhoneNumberReadiness", "description": "Receiving calls on the current connected line; not an outgoing caller-ID or background notification guarantee."},
           "text_messages": {"$ref": "#/components/schemas/PhoneNumberReadiness", "description": "Sending text readiness, separate from number capability and receiving."},
@@ -29505,6 +29573,22 @@
           }
         },
         "description": "A bounded private presentation of the Account's customer allowance and observed activity. Money is retail micro-USD, independent of supplier costs. Spent excludes pending holds; remaining excludes both. A current paid allowance may be derived from saved verified production proof without issuing a grant or writing any state. Current source is absent only when reconciliation is required. Call/fax allowance availability describes funding alone, never service readiness or a fixed number of remaining minutes. Subscription verification time is shown; this read makes no store request. Calendar activity uses UTC admission months and remains separate from paid periods."
+      },
+      "AccountCallingCredit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["currency", "available_usd_micros", "credit_usd_micros", "app_account_token"],
+        "properties": {
+          "currency": {"type": "string", "const": "USD"},
+          "available_usd_micros": {"type": "integer", "minimum": 0, "description": "Retained balance after spent amounts, refunds and unresolved holds. Spending resumes when a verified Monthly plan is active."},
+          "credit_usd_micros": {"type": "integer", "const": 5000000, "description": "Calling credit credited for one verified, settled production unit. Use the store-localized purchase price."},
+          "app_account_token": {"type": "string", "format": "uuid"},
+          "apple_product_id": {"type": "string", "minLength": 1, "maxLength": 255, "description": "Active production Monthly Account offer when Apple purchasing is configured."},
+          "google_product_id": {"type": "string", "minLength": 1, "maxLength": 253, "description": "Active production Monthly Account offer when Google Play purchasing is configured."},
+          "apple_reconciliation_product_id": {"type": "string", "minLength": 1, "maxLength": 255, "description": "Configured Apple product for reconciliation, including after Monthly lapse."},
+          "google_reconciliation_product_id": {"type": "string", "minLength": 1, "maxLength": 253, "description": "Configured Google Play product for reconciliation, including after Monthly lapse."},
+          "purchase_status": {"type": "string", "enum": ["credited", "pending", "refunded", "test"], "description": "Present on verification. Exact replays report the reconciled state without applying another credit. Test and pending purchases carry no production credit."}
+        }
       },
       "AccountPlan": {
         "type": "object",

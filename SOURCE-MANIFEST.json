@@ -13,7 +13,7 @@
     "README.md": {
       "bytes": 5418,
       "executable": false,
-      "sha256": "fcaa0e9b2d6cdbdedd7d5203a3aeafbcaa69a1d2fa61b24c24ae2afb0f3e1088"
+      "sha256": "abfb748fbfbdecb4bc4d876d90dcf3798e76af444387b7e3150240020227c145"
     },
     "android/app/build.gradle.kts": {
       "bytes": 8524,
@@ -1401,9 +1401,9 @@
       "sha256": "231b3b003bac899099d95407fffd785349ccb4c920048f04f9eedbdec32d8ed5"
     },
     "apple/Basstok/App/AppState.swift": {
-      "bytes": 555331,
+      "bytes": 556332,
       "executable": false,
-      "sha256": "c9ff188f9fad6486231072ef3b4c45d89ffb17e3b169185a3823fe95a138686d"
+      "sha256": "dbb91052966ec61a538be4b16f32088dda70c9e4dd8609bb50e275902cd11530"
     },
     "apple/Basstok/App/BasstokApp.swift": {
       "bytes": 50508,
@@ -1421,9 +1421,9 @@
       "sha256": "75fdf8276698c3c2dd38d2ed3e0d5557d2d7e04d0485f047663074596846f40a"
     },
     "apple/Basstok/Core/APIClient.swift": {
-      "bytes": 294755,
+      "bytes": 296543,
       "executable": false,
-      "sha256": "14304d1e201ad478d511ce88781bd6df1a165ecc2d9ec09485a2c07877ddaae9"
+      "sha256": "145578f47b00b9aec3ca600ce9e86cbc6a51a0971165b5e011afcf61077dc874"
     },
     "apple/Basstok/Core/AccountUsageModel.swift": {
       "bytes": 12835,
@@ -1456,9 +1456,9 @@
       "sha256": "db900ab427a591268ef28a8e1c24de0f73b0f534fb8bf59823fe1af86e0f73fd"
     },
     "apple/Basstok/Core/ExternalPhone.swift": {
-      "bytes": 37723,
+      "bytes": 40414,
       "executable": false,
-      "sha256": "a421f46c92678b8a9cd974429c924a5203da3e0dda54caaf6ee579e266ee6e61"
+      "sha256": "0b64ec0cc372f7d7b3afe62c98875867f6a7dc9daab5c28ef940a02d18093700"
     },
     "apple/Basstok/Core/ExternalSMS.swift": {
       "bytes": 19700,
@@ -1506,9 +1506,9 @@
       "sha256": "01eeb76d6d96cd94843d93072b078982ac7005be9752229b75212a640ba5ad18"
     },
     "apple/Basstok/Core/Models.swift": {
-      "bytes": 202163,
+      "bytes": 204214,
       "executable": false,
-      "sha256": "101ca3c394a09c6f1f621e1c47e9c321f4532ed1fd94e0fa106689e06e4a0724"
+      "sha256": "9770b670da3bcb3a1f3005acddc8ae8ad1b05c4a4c8f8830e632bace312b9976"
     },
     "apple/Basstok/Core/NativeAppVerification.swift": {
       "bytes": 4577,
@@ -1556,9 +1556,9 @@
       "sha256": "3070dc0950ab01f35029afd0bb596243774a926e21c8418057bc92e038aa85c8"
     },
     "apple/Basstok/Core/PhoneRuntime.swift": {
-      "bytes": 23612,
+      "bytes": 23946,
       "executable": false,
-      "sha256": "64d074368337a99592b1fe6d4c4db8f5c5c8fbaeee435692555bc1b00fee4fb3"
+      "sha256": "9b618458c04149597e44ad8c42a5a89716aab9bd9c013e3b749e50aada3cc10e"
     },
     "apple/Basstok/Core/PrivateContacts.swift": {
       "bytes": 107219,
@@ -1661,9 +1661,9 @@
       "sha256": "350303a87510807c15fe367d1585f70ffe9f6a98b4b1a9df4d2edf2b4e4c7e7d"
     },
     "apple/Basstok/Features/AccountPlan.swift": {
-      "bytes": 17454,
+      "bytes": 29316,
       "executable": false,
-      "sha256": "955b75a7208120c2975d8fdb631c27ebe887bfdfbf651cbe685d600654bda819"
+      "sha256": "324dc315ca6da665183c4e811a9dc8909bcf5850d566d6eab846cc663fa6bf91"
     },
     "apple/Basstok/Features/AccountUsage.swift": {
       "bytes": 13119,
@@ -1681,9 +1681,9 @@
       "sha256": "136ffd4e428eee69545db41f2a10580065eb686a444a0c4aaad00751c1eef00c"
     },
     "apple/Basstok/Features/CallView.swift": {
-      "bytes": 197452,
+      "bytes": 200847,
       "executable": false,
-      "sha256": "cf08a1ca0b89c075f21be811fa2cd69d941799c166f10b68cd6b9d84fde561cc"
+      "sha256": "0cab715bc341b41228d973987ba882f3c885a28d8b0ac0c07fcbba776cf4a24d"
     },
     "apple/Basstok/Features/ChannelStatisticsView.swift": {
       "bytes": 18019,
@@ -1866,9 +1866,9 @@
       "sha256": "b599c17937b20bf5d4d1bfebce470eb5ad56db12536038aba649a1ee74094ae0"
     },
     "apple/Basstok/Features/PhoneNumberSetup.swift": {
-      "bytes": 16214,
+      "bytes": 18307,
       "executable": false,
-      "sha256": "851a186b96aa4c3cc5cc14cf5bf39548ae78eaedb434f42bb5fbb90ea7f45d4d"
+      "sha256": "ef80548184a529bd5d75b1da74f7e7a67a4f9b7cda68042c322ba09a2c5ef63f"
     },
     "apple/Basstok/Features/PrivateChatImport.swift": {
       "bytes": 14483,
@@ -1891,9 +1891,9 @@
       "sha256": "25f910c091bff43e93b7f1d481b35824f534dae6f27ed3651cf430e58885a7a4"
     },
     "apple/Basstok/Features/Recents.swift": {
-      "bytes": 99087,
+      "bytes": 100643,
       "executable": false,
-      "sha256": "70b56570a5dcf5f8012ddd9786ba9c69fd74093ddaeee05be86f5c3109ad3605"
+      "sha256": "bd2f8d0b967d4ff3a002830cb9e946bfc9e763d74fcfe473f61ce59204cc5d53"
     },
     "apple/Basstok/Features/RecipientField.swift": {
       "bytes": 41112,
@@ -2506,9 +2506,9 @@
       "sha256": "d6ef39d1c7d0e92ba153785f5502678a420b3714c26d62da74a1a7b7330f81de"
     },
     "apple/Basstok/Resources/Localizable.xcstrings": {
-      "bytes": 3804807,
+      "bytes": 3816474,
       "executable": false,
-      "sha256": "ccd6633953d2f90119c280c363ca21b7219b5b6e067352b694b13cbf5b548263"
+      "sha256": "f09c7dd28a2a056d0382ea392ba3a5dca847803bec8bb196af5800d4649b30c0"
     },
     "apple/Basstok/Resources/MediaEditor-LICENSE.txt": {
       "bytes": 1160,
@@ -2736,9 +2736,9 @@
       "sha256": "ffb96f663c5b4830e093c2d5b67b0d62758f886d78e9bf9b72c925db96ad3635"
     },
     "docs/openapi.json": {
-      "bytes": 1490335,
+      "bytes": 1498753,
       "executable": false,
-      "sha256": "2fdcb5f4c36582846d2718f85779262fa99f729cddfb476d8535b90722dd37e0"
+      "sha256": "910afd1fe25cb63b8a6e29bae008acd49166bbec34df27700013a0547b3ee402"
     },
     "native/numbering/CMakeLists.txt": {
       "bytes": 9566,
@@ -2847,6 +2847,6 @@
     }
   },
   "schema": 1,
-  "source_sha256": "32c049ce73d1de06e03a1bfaa36a700d4311f387c82cfb290e3060c0a96f9584",
+  "source_sha256": "129c06e79247f95fa49a5d63662689f16a677aa21b2276e969d5f8363f953560",
   "status": "licensed"
 }

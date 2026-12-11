@@ -1484,6 +1484,19 @@ actor BasstokAPI {
         try await jsonRequest("api/v1/account/plan/google", method: "POST", body: [String: String]())
     }
 
+    func callingCredit(transactionID: String? = nil) async throws -> CallingCredit {
+        if let transactionID {
+            guard AccountPlan.validTransactionID(transactionID) else { throw BasstokTransportError.invalidResponse }
+            let result: CallingCredit = try await jsonRequest("api/v1/account/calling-credit/apple", method: "POST",
+                                                              body: ["transaction_id": transactionID])
+            guard result.purchaseStatus != nil else { throw BasstokTransportError.invalidResponse }
+            return result
+        }
+        let result: CallingCredit = try await get("api/v1/account/calling-credit")
+        guard result.purchaseStatus == nil else { throw BasstokTransportError.invalidResponse }
+        return result
+    }
+
     func memberContacts() async throws -> MemberContacts {
         let book: MemberContacts = try await get("api/v1/member-access/contacts")
         guard book.isValid else { throw BasstokTransportError.invalidResponse }
@@ -3803,8 +3816,16 @@ actor BasstokAPI {
         let data: Data
         switch action {
         case .load: data = try await request(path, timeout: 20)
-        case .ensure:
+        case .checkSetup:
             data = try await request(path + "/ensure", method: "POST", body: encoder.encode([String: String]()),
+                contentType: "application/json", timeout: 30)
+        case let .setUp(token):
+            guard token.map(AccountPhoneNumber.validSetupToken) ?? true else { throw BasstokTransportError.invalidResponse }
+            struct Setup: Encodable {
+                let release_on_expiry = true
+                let setup_token: String?
+            }
+            data = try await request(path + "/ensure", method: "POST", body: encoder.encode(Setup(setup_token: token)),
                 contentType: "application/json", timeout: 30)
         case .release:
             data = try await request(path + "/release", method: "POST", body: encoder.encode(["confirm": true]),
@@ -3877,12 +3898,21 @@ actor BasstokAPI {
         return value
     }
 
+    func claimPhoneTrial(number: String) async throws {
+        guard PhoneCall.validNumber(number) else { throw BasstokTransportError.invalidResponse }
+        let (data, response) = try await dataRequest("api/v1/account/phone-trial/claim", method: "POST",
+            body: try encoder.encode(["number": number]), contentType: "application/json", timeout: 15)
+        guard (response as? HTTPURLResponse)?.statusCode == 204, data.isEmpty else {
+            throw BasstokTransportError.invalidResponse
+        }
+    }
+
     private func checkedPhoneCallPreview(number: String, selection: PhoneCallSelection = .managed,
                                          preview: PhoneCallPreview?) async throws -> PhoneCallPreview {
         let selected: PhoneCallPreview
         if let preview { selected = preview }
         else { selected = try await phoneCallPreview(number: number, selection: selection) }
-        guard selected.valid, selected.number == number, selected.route.selection == selection, selected.allowance.available else { throw BasstokTransportError.invalidResponse }
+        guard selected.valid, selected.number == number, selected.route.selection == selection, selected.available else { throw BasstokTransportError.invalidResponse }
         return selected
     }
 

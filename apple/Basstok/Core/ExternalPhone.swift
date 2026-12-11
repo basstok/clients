@@ -244,6 +244,8 @@ enum SharedCallingAction: Sendable {
 }
 
 struct PhoneCallPreview: Decodable, Equatable, Sendable {
+    enum Trial: String, Decodable, Sendable { case eligible, active }
+
     enum Route: Decodable, Equatable, Sendable {
         case managed(String, assigned: Bool)
         case privateLine(String, connection: String)
@@ -290,9 +292,17 @@ struct PhoneCallPreview: Decodable, Equatable, Sendable {
         }
     }
     enum Allowance: Decodable, Equatable, Sendable {
-        case basstok(Rate, AccountUsage, maximumSeconds: UInt64)
+        struct PaidQuote: Equatable, Sendable {
+            let includedSeconds: UInt64
+            let prepaidAvailableUSDMicros: UInt64
+        }
+
+        case basstok(Rate, AccountUsage, maximumSeconds: UInt64, quote: PaidQuote? = nil)
         case provider
-        private enum Keys: String, CodingKey { case type, currency, rate, usage, maximumSeconds = "maximum_connected_seconds" }
+        private enum Keys: String, CodingKey {
+            case type, currency, rate, usage, maximumSeconds = "maximum_connected_seconds"
+            case includedSeconds = "included_voice_seconds", prepaidAvailable = "prepaid_available_usd_micros"
+        }
         init(from decoder: any Decoder) throws {
             let values = try decoder.container(keyedBy: Keys.self)
             switch try values.decode(String.self, forKey: .type) {
@@ -305,32 +315,52 @@ struct PhoneCallPreview: Decodable, Equatable, Sendable {
                     throw BasstokTransportError.invalidResponse
                 }
                 let usage = try values.decode(AccountUsage.self, forKey: .usage)
-                guard usage.current?.callingMinutesAvailable == nil ||
-                        (rate.minimumSeconds == 60 && rate.incrementSeconds == 60 &&
-                         rate.connectionUSDMicros == 0 && rate.usdMicrosPerMinute > 0) else {
+                let quoted = values.contains(.includedSeconds) || values.contains(.prepaidAvailable)
+                let wholeMinutes = rate.minimumSeconds == 60 && rate.incrementSeconds == 60 &&
+                    rate.connectionUSDMicros == 0
+                guard usage.current?.callingMinutesAvailable == nil || rate.usdMicrosPerMinute == 0 || wholeMinutes
+                else {
                     throw BasstokTransportError.invalidResponse
                 }
-                self = .basstok(rate, usage, maximumSeconds: maximum)
-            case "provider": self = .provider
+                let quote: PaidQuote?
+                if quoted {
+                    let included = try values.decode(UInt64.self, forKey: .includedSeconds)
+                    let prepaid = try values.decode(UInt64.self, forKey: .prepaidAvailable)
+                    guard wholeMinutes, included <= maximum,
+                          maximum == 0 || rate.usdMicrosPerMinute > 0 else { throw BasstokTransportError.invalidResponse }
+                    quote = .init(includedSeconds: included, prepaidAvailableUSDMicros: prepaid)
+                } else {
+                    if rate.usdMicrosPerMinute > 0, let available = usage.callingSecondsAvailable, maximum > available {
+                        throw BasstokTransportError.invalidResponse
+                    }
+                    quote = nil
+                }
+                self = .basstok(rate, usage, maximumSeconds: maximum, quote: quote)
+            case "provider":
+                guard !values.contains(.includedSeconds), !values.contains(.prepaidAvailable)
+                else { throw BasstokTransportError.invalidResponse }
+                self = .provider
             default: throw BasstokTransportError.invalidResponse
             }
         }
         var available: Bool {
             switch self {
-            case let .basstok(_, usage, maximum): maximum > 0 && !usage.reconciliationRequired && usage.current?.callingMinutesAvailable != 0
+            case let .basstok(rate, usage, maximum, quote):
+                rate.usdMicrosPerMinute > 0 && maximum > 0 &&
+                    (quote != nil || !usage.reconciliationRequired && usage.current?.callingMinutesAvailable != 0)
             case .provider: true
             }
         }
         // Low balance is not the per-call time ceiling.
         var lowBalanceDescription: String? {
-            guard case let .basstok(_, usage, maximum) = self, maximum > 0,
+            guard case let .basstok(_, usage, maximum, nil) = self, maximum > 0,
                   !usage.reconciliationRequired, let minutes = usage.current?.callingMinutesAvailable,
                   minutes == 1 else { return nil }
             return localized("1 minute left")
         }
         var description: String {
             switch self {
-            case let .basstok(_, usage, maximum):
+            case let .basstok(_, usage, maximum, _):
                 if usage.reconciliationRequired { localized("Calling allowance is being confirmed") }
                 else if maximum == 0 { localized("Calling is unavailable") }
                 else { usage.callingDescription ?? localized("Calling allowance is being confirmed") }
@@ -343,10 +373,20 @@ struct PhoneCallPreview: Decodable, Equatable, Sendable {
     let route: Route
     let outgoingIdentity: PhoneOutgoingIdentity
     let allowance: Allowance
+    let trial: Trial?
     // Captured from the exact request, never decoded from a supplier response.
     var callerIDChoice: PhoneCallerIDChoice? = nil
     enum CodingKeys: String, CodingKey {
-        case previewID = "preview_id", number, route, outgoingIdentity = "outgoing_identity", allowance
+        case previewID = "preview_id", number, route, outgoingIdentity = "outgoing_identity", allowance, trial
+    }
+    var available: Bool {
+        if let trial { return trial == .active && valid }
+        return allowance.available
+    }
+    var needsQuoteReview: Bool {
+        if trial == .active { return true }
+        if case .basstok(_, _, _, .some) = allowance { return true }
+        return false
     }
     var valid: Bool {
         guard previewID.utf8.count == 64, previewID.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
@@ -355,6 +395,17 @@ struct PhoneCallPreview: Decodable, Equatable, Sendable {
             guard case .basstok = allowance else { return false }
         } else {
             guard callerIDChoice == nil, case .providerControlled = outgoingIdentity, case .provider = allowance else { return false }
+        }
+        if let trial {
+            guard case .managed(_, assigned: false) = route, case .number(_, .shared) = outgoingIdentity,
+                  case let .basstok(rate, usage, maximum, nil) = allowance,
+                  rate.usdMicrosPerMinute == 0, rate.connectionUSDMicros == 0,
+                  rate.minimumSeconds == 1, rate.incrementSeconds == 1,
+                  usage.callingSecondsAvailable == maximum, usage.callAllowanceAvailable == (maximum > 0),
+                  (trial == .active) == (maximum > 0) else { return false }
+        } else if case let .basstok(rate, usage, _, nil) = allowance,
+                  usage.current?.callingMinutesAvailable != nil, rate.usdMicrosPerMinute == 0 {
+            return false
         }
         if let callerIDChoice {
             guard case .number(_, let source) = outgoingIdentity,

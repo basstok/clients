@@ -274,15 +274,19 @@ final class PhoneRuntime {
                 try await current(selected)
                 let sameTerms: Bool
                 switch (reviewed.allowance, refreshed.allowance) {
-                case let (.basstok(old, _, _), .basstok(new, _, _)): sameTerms = old == new
+                case let (.basstok(old, _, before, previousQuote), .basstok(new, _, after, nextQuote)):
+                    sameTerms = old == new && (previousQuote == nil) == (nextQuote == nil) &&
+                        ((previousQuote == nil && reviewed.trial == nil) || before == after) &&
+                        previousQuote?.includedSeconds == nextQuote?.includedSeconds
                 case (.provider, .provider): sameTerms = true
                 default: sameTerms = false
                 }
-                guard reviewed.route == refreshed.route, reviewed.outgoingIdentity == refreshed.outgoingIdentity, sameTerms else {
+                guard reviewed.route == refreshed.route, reviewed.outgoingIdentity == refreshed.outgoingIdentity,
+                      reviewed.trial == refreshed.trial, sameTerms else {
                     throw BasstokAPIError(status: 409, code: "call_preview_changed",
                         message: "Calling terms changed", retryable: false, retryAfter: nil)
                 }
-                guard refreshed.allowance.available else {
+                guard refreshed.available else {
                     throw BasstokAPIError(status: 402, code: "allowance_exhausted",
                         message: "Calling allowance is used up", retryable: false, retryAfter: nil)
                 }
